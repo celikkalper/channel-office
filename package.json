@@ -1,6 +1,6 @@
 {
   "name": "channel-office",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
@@ -22,6 +22,7 @@
     "test": "npm --prefix apps/web test && npm --prefix apps/server test",
     "fetch": "node scripts/fetch-file.mjs",
     "take": "node scripts/take-download.mjs",
-    "youtube": "node scripts/youtube.mjs"
+    "youtube": "node scripts/youtube.mjs",
+    "banner": "node apps/render/banner.mjs"
   }
 }

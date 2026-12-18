@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.2.1
+
+- Banner: `npm run banner` builds the banner once, at TV size (2560 x 1440), with the logo, channel name and tagline always inside the central 1546 x 423 area that phones show. It also writes `brand/previews/` (TV, desktop, tablet, mobile). The image provider only makes the text-free background. `youtube brand` refuses a banner that is not 2560 x 1440.
+
 ## 1.2.0
 
 - Agent settings: open any agent on the office screen to switch it off, choose its model (Haiku, Sonnet, Opus) or give it standing notes. Claude reads them at the start of every job (`office_agent_settings`) and applies them when it briefs the agent.

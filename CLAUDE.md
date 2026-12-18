@@ -120,7 +120,7 @@ The `office` MCP server keeps the screen up to date:
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
-| `brand/` | `logo.png`, `banner.png`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
+| `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
 | `videos/<video-slug>/` | `research.md`, `script.md`, `scenes.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
@@ -147,8 +147,8 @@ Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` N
 2. **Niche:** `niche-researcher` proposes three niches (`research/niches.md`); `trend-analyst` looks at breakout videos in each. Get approval before spending credits.
 3. **Niche choice:** `office_request_approval` kind `idea`, the three niches as options.
 4. **Brand and plan:** you write `profile.md` (offer three channel names). `cover-designer` writes `style.md`, `planner` writes `plan.md` (first 10 ideas). For the voice, list voices with the configured voice provider's tools, offer two or three, and write the choice to `style.md`.
-5. **Channel identity:** `cover-designer` makes `brand/` (logo, banner, watermark, `brand.json`) as in its brief "channel identity"; give it "credits approved" only after the user approved the estimate. Never skip this stage: a channel must not get its first video without a logo and a banner.
-6. **Identity approval:** kind `report`, `media`: `brand/logo.png`, `brand/banner.png`; body: the description and keywords that will go on the channel. When approved and YouTube is connected, run `npm run youtube -- brand "<channel folder>"` (banner, description, keywords, watermark). The API cannot set the profile picture, so tell the user to upload `brand/logo.png` in Studio → Customization → Branding → Profile picture and wait until they say it is done. Without a YouTube connection give them the same Studio steps for all of it.
+5. **Channel identity:** `cover-designer` makes `brand/` (logo, banner, watermark, `brand.json`) as in its brief "channel identity". **Banner rule:** the file is always 2560 x 1440 (TV), but desktop, tablet and mobile show only a strip across the middle (2560 x 423, 1855 x 423, 1546 x 423), so the name, logo and tagline must sit inside the central 1546 x 423. This is done by `npm run banner -- "<channel folder>"`, never by hand: the image provider makes only the text-free background (`brand/banner-art.png`) and the script places everything else and writes `brand/previews/`. Don't ask the user to resize or fix a banner; give it "credits approved" only after the user approved the estimate. Never skip this stage: a channel must not get its first video without a logo and a banner.
+6. **Identity approval:** kind `report`, `media`: `brand/logo.png`, `brand/banner.png`, `brand/previews/mobile.png` (what phones show); body: the description and keywords that will go on the channel. When approved and YouTube is connected, run `npm run youtube -- brand "<channel folder>"` (banner, description, keywords, watermark). The API cannot set the profile picture, so tell the user to upload `brand/logo.png` in Studio → Customization → Branding → Profile picture and wait until they say it is done. Without a YouTube connection give them the same Studio steps for all of it.
 7. **Setup approval:** kind `report`, body: summary of profile, style, plan and identity. The user creates the channel on YouTube first if it doesn't exist yet; tell them the steps.
 
 ### Existing channel
@@ -226,4 +226,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run youtube -- connect|status|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run youtube -- connect|status|videos|brand|upload`, `npm test`.

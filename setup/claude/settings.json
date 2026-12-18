@@ -17,6 +17,7 @@
       "Bash(npm run fetch *)",
       "Bash(npm run take *)",
       "Bash(npm run youtube -- status)",
+      "Bash(npm run banner -- *)",
       "Bash(npm run youtube -- videos *)"
     ]
   },

@@ -82,6 +82,15 @@ if (command === 'connect') {
   const banner = path.join(brandDir, 'banner.png');
   const watermark = path.join(brandDir, 'watermark.png');
   if (!existsSync(banner) && !meta.description) fail(msg('brand/banner.png veya brand/brand.json yok; önce kapak ve marka tasarımcısı kanal kimliğini hazırlamalı.', 'brand/banner.png or brand/brand.json is missing; the cover and brand designer prepares the channel identity first.'));
+  if (existsSync(banner)) {
+    // PNG header: width and height are the two numbers right after "IHDR".
+    const head = readFileSync(banner).subarray(0, 24);
+    const [width, height] = [head.readUInt32BE(16), head.readUInt32BE(20)];
+    if (width !== 2560 || height !== 1440) {
+      fail(msg(`banner.png ${width}x${height} boyutunda; 2560x1440 olmalı. \`npm run banner -- "<kanal klasörü>"\` doğru boyutu ve güvenli alanı kendisi hazırlar.`,
+        `banner.png is ${width}x${height}; it must be 2560x1440. \`npm run banner -- "<channel folder>"\` builds the right size and safe area for you.`));
+    }
+  }
   const token = await accessToken().catch((error) => fail(error.message));
   const result = await applyChannelBranding({
     banner: existsSync(banner) ? banner : null, watermark: existsSync(watermark) ? watermark : null,
