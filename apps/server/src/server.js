@@ -1,9 +1,12 @@
+import path from 'node:path';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
-import { allowedOrigins } from './config.js';
+import { projectRoot, allowedOrigins } from './config.js';
 import { translateHook } from './hookTranslator.js';
 import { serveMedia, toMediaPath } from './media.js';
+import { createPromptLibrary } from './prompts.js';
+import { createVersionStore } from './versions.js';
 import { configFile as defaultConfigFile, configLanguage, readConfig, updateConfig } from './officeConfig.js';
 
 const maxBody = 5_000_000;
@@ -38,13 +41,26 @@ function send(response, status, body, origin) {
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(store, { configFile = defaultConfigFile } = {}) {
+export function createOfficeServer(store, { configFile = defaultConfigFile, promptsDir, versions = createVersionStore() } = {}) {
+  const prompts = createPromptLibrary({ dir: promptsDir, configFile });
+  /** The current job's folder (under workspace/channels): from the latest event that named one. */
+  const jobFolder = () => [...store.events].reverse().find((event) => event.folder || event.type === 'job.started')?.folder ?? null;
+  const jobInfo = () => {
+    const started = [...store.events].reverse().find((event) => event.type === 'job.started');
+    const renamed = [...store.events].reverse().find((event) => event.type === 'job.renamed');
+    return { title: renamed?.title ?? started?.title ?? null, stages: started?.stages ?? [] };
+  };
+  const folderField = (value) => {
+    const absolute = versions.resolveFolder(value);
+    return absolute ? { folder: path.relative(projectRoot, absolute).split(path.sep).join('/') } : {};
+  };
+  const agentWorking = () => [...new Set(store.events.filter((event) => event.agentId).map((event) => event.agentId))].some((id) => store.isAgentWorking(id));
   const server = createServer(async (request, response) => {
     const origin = request.headers.origin;
     if (origin && !allowedOrigins.has(origin)) return send(response, 403, { error: 'Access from this origin is not allowed' });
     if (request.method === 'OPTIONS') {
       response.writeHead(204, {
-        'access-control-allow-origin': origin ?? '', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', vary: 'Origin',
+        'access-control-allow-origin': origin ?? '', 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'content-type', vary: 'Origin',
       });
       return response.end();
     }
@@ -57,7 +73,44 @@ export function createOfficeServer(store, { configFile = defaultConfigFile } = {
         return;
       }
       if (request.method === 'GET' && url.pathname === '/config') return send(response, 200, readConfig(configFile), origin);
-      if (request.method === 'POST' && url.pathname === '/config') return send(response, 200, updateConfig(await readJson(request), configFile), origin);
+      if (request.method === 'POST' && url.pathname === '/config') {
+        const { language, providers } = await readJson(request);
+        return send(response, 200, updateConfig({ language, providers }, configFile), origin);
+      }
+      if (request.method === 'GET' && url.pathname === '/versions') {
+        const folder = url.searchParams.get('folder') || jobFolder();
+        const items = folder ? versions.list(folder).map(({ files, ...point }) => ({ ...point, fileCount: Object.keys(files).length })) : [];
+        return send(response, 200, { folder, items }, origin);
+      }
+      if (request.method === 'POST' && url.pathname === '/versions') {
+        const { folder, label } = await readJson(request);
+        const target = folder || jobFolder();
+        const point = target ? await versions.save(target, { label: text(label, 80), jobTitle: jobInfo().title, reason: 'manual' }) : null;
+        return point ? send(response, 200, { id: point.id }, origin) : send(response, 404, { error: 'No job folder to save' }, origin);
+      }
+      const restoreMatch = url.pathname.match(/^\/versions\/([0-9]+-[0-9a-f]{6})\/restore$/);
+      if (restoreMatch && request.method === 'POST') {
+        if (agentWorking()) return send(response, 409, { error: 'An agent is still working; restore once it has finished' }, origin);
+        const result = await versions.restore(restoreMatch[1]);
+        if (!result) return send(response, 404, { error: 'Not found' }, origin);
+        store.emit({ type: 'version.restored', label: result.restored.label, pointAt: result.restored.at });
+        return send(response, 200, { ok: true, backup: result.backup?.id ?? null }, origin);
+      }
+      if (request.method === 'GET' && url.pathname === '/prompts') return send(response, 200, prompts.list(), origin);
+      if (request.method === 'POST' && url.pathname === '/prompts') return send(response, 200, prompts.save(await readJson(request)), origin);
+      if (request.method === 'POST' && url.pathname === '/prompts/active') {
+        const { id } = await readJson(request);
+        const config = prompts.activate(id ?? null);
+        return config ? send(response, 200, config, origin) : send(response, 404, { error: 'Not found' }, origin);
+      }
+      const promptMatch = url.pathname.match(/^\/prompts\/([a-z0-9-]+)$/);
+      if (promptMatch && request.method === 'GET') {
+        const body = prompts.read(promptMatch[1]);
+        return body === null ? send(response, 404, { error: 'Not found' }, origin) : send(response, 200, { text: body }, origin);
+      }
+      if (promptMatch && request.method === 'DELETE') {
+        return prompts.remove(promptMatch[1]) ? send(response, 200, { ok: true }, origin) : send(response, 404, { error: 'Not found' }, origin);
+      }
       if (request.method === 'GET' && url.pathname === '/health') return send(response, 200, { ok: true }, origin);
       if (request.method === 'GET' && url.pathname.startsWith('/media/')) {
         const headers = origin ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {};
@@ -82,17 +135,27 @@ export function createOfficeServer(store, { configFile = defaultConfigFile } = {
         store.emit({
           type: 'job.started', kind: text(body.kind, 40) || 'custom', title: text(body.title, 120) || 'New job', stages,
           ...(body.promptName ? { promptName: text(body.promptName, 120) } : {}),
+          ...folderField(body.folder),
         });
         return send(response, 200, { ok: true }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/stage') {
-        const { stageId } = await readJson(request);
-        store.emit({ type: 'stage.entered', stageId: text(stageId, 60) });
-        return send(response, 200, { ok: true }, origin);
+        const { stageId, folder } = await readJson(request);
+        const id = text(stageId, 60);
+        const named = folderField(folder);
+        store.emit({ type: 'stage.entered', stageId: id, ...named });
+        // A restore point before the stage's work starts, so the stage can be undone.
+        const current = named.folder ?? jobFolder();
+        let point = null;
+        if (current) {
+          const { title, stages } = jobInfo();
+          point = await versions.save(current, { label: stages.find((stage) => stage.id === id)?.label ?? id, stageId: id, jobTitle: title }).catch(() => null);
+        }
+        return send(response, 200, { ok: true, ...(point ? { restorePoint: point.id } : {}) }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/rename') {
-        const { title } = await readJson(request);
-        store.emit({ type: 'job.renamed', title: text(title, 120) });
+        const { title, folder } = await readJson(request);
+        store.emit({ type: 'job.renamed', title: text(title, 120), ...folderField(folder) });
         return send(response, 200, { ok: true }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/finish') {

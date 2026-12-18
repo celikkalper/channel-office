@@ -3,7 +3,7 @@ export type DepartmentId = 'strategy' | 'content' | 'production' | 'design' | 'p
 export type AgentId =
   | 'nicheResearcher' | 'trendAnalyst' | 'planner'
   | 'researcher' | 'scriptwriter' | 'factChecker'
-  | 'visualDirector' | 'voiceArtist' | 'editor'
+  | 'visualDirector' | 'voiceArtist' | 'soundDesigner' | 'editor'
   | 'coverDesigner'
   | 'seoSpecialist' | 'publishPlanner' | 'commentAssistant'
   | 'statsAnalyst' | 'qualityChecker';
@@ -62,9 +62,10 @@ export interface ApprovalDecision {
 /** The office screen changes only through these events; in live mode they come from Claude Code hooks. */
 export type OfficeEvent =
   | { type: 'job.started'; kind: JobKind | string; title: string; stages: StageInfo[]; masterPrompt?: string; promptName?: string }
-  | { type: 'job.renamed'; title: string }
+  | { type: 'job.renamed'; title: string; folder?: string }
   | { type: 'job.finished' }
-  | { type: 'stage.entered'; stageId: string }
+  | { type: 'stage.entered'; stageId: string; folder?: string }
+  | { type: 'version.restored'; label: string; pointAt: number }
   | { type: 'agent.started'; agentId: AgentId; task: string }
   | { type: 'agent.progressed'; agentId: AgentId; text: string }
   | { type: 'agent.finished'; agentId: AgentId; output: string; verdict?: Verdict }

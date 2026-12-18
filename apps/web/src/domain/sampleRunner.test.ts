@@ -36,9 +36,9 @@ describe('örnek işler', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it('altı departmanda 15 ajan vardır ve her departmanın ajanı bulunur', () => {
+  it('altı departmanda 16 ajan vardır ve her departmanın ajanı bulunur', () => {
     expect(departments).toHaveLength(6);
-    expect(agents).toHaveLength(15);
+    expect(agents).toHaveLength(16);
     expect(departments.every((department) => agentsOf(department.id).length > 0)).toBe(true);
   });
 
@@ -51,7 +51,7 @@ describe('örnek işler', () => {
     expect(office.state.approval?.kind).toBe('idea');
   });
 
-  it('video baştan sona biter, bir kez DÜZELT alır ve aynı anda en fazla iki ajan çalışır', async () => {
+  it('video baştan sona biter, bir kez DÜZELT alır ve aynı anda en fazla üç ajan çalışır', async () => {
     const office = setup();
     void office.runner.start('video');
     await approveAll(office, 'video');
@@ -59,7 +59,7 @@ describe('örnek işler', () => {
     expect(office.state.jobTitle).toBe('Ekmek neden bayatlar?');
     expect(office.events.filter((event) => event.type === 'agent.finished' && event.verdict === 'fix')).toHaveLength(1);
     expect(office.state.agents.scriptwriter.runs).toHaveLength(2);
-    expect(office.maxBusy).toBe(2);
+    expect(office.maxBusy).toBe(3);
   });
 
   it('geri gönderilen iş, notuyla birlikte doğru ajana döner', async () => {

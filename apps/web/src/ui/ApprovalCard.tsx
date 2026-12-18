@@ -50,7 +50,7 @@ export function ApprovalCard({ approval, jobTitle, onDecide }: ApprovalCardProps
         </form>
       ) : (
         <div className="actions">
-          <button type="button" className="primary" onClick={() => onDecide({ approved: true, optionId })}>{s.approveText[approval.kind] ?? s.approve}</button>
+          <button type="button" className="primary" onClick={() => onDecide({ approved: true, optionId })}>{approval.kind === 'upload' && approval.options?.length ? s.approveChoice : (s.approveText[approval.kind] ?? s.approve)}</button>
           {approval.kind !== 'upload' && <button type="button" onClick={() => setReturning(true)}>{s.sendBack}</button>}
         </div>
       )}

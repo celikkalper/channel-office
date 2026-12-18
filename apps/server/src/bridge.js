@@ -52,7 +52,7 @@ const stageSchema = z.object({
   kind: z.enum(['work', 'approval']),
 });
 
-const server = new McpServer({ name: 'office', version: '1.0.0' });
+const server = new McpServer({ name: 'office', version: '1.1.0' });
 
 server.registerTool('office_start_job', {
   description: 'Starts a new job on the office screen and shows its stages. Call once at the start of every job.',
@@ -61,18 +61,41 @@ server.registerTool('office_start_job', {
     title: z.string().describe('Job title in the office language, e.g. "Script: Why does bread go stale?"'),
     stages: z.array(stageSchema).min(1).max(40),
     promptName: z.string().optional().describe('Name of the master prompt file used, if any'),
+    folder: z.string().optional().describe('The job\'s folder under workspace/channels (channel or video folder). Restore points are saved for it at every stage.'),
   },
 }, (input) => guarded(async () => { await call('/jobs/start', input); return 'Job started in the office.'; }));
 
 server.registerTool('office_enter_stage', {
-  description: 'Tells the office which stage the job moved to. Call when entering every stage.',
-  inputSchema: { stageId: z.string() },
-}, ({ stageId }) => guarded(async () => { await call('/jobs/stage', { stageId }); return `Stage: ${stageId}`; }));
+  description: 'Tells the office which stage the job moved to. Call when entering every stage, before the stage\'s work starts: '
+    + 'the office saves a restore point of the job folder first.',
+  inputSchema: { stageId: z.string(), folder: z.string().optional().describe('Set or change the job folder, e.g. once the video folder exists') },
+}, ({ stageId, folder }) => guarded(async () => {
+  const result = await call('/jobs/stage', { stageId, folder });
+  return `Stage: ${stageId}${result.restorePoint ? ` (restore point ${result.restorePoint})` : ' (no job folder yet, so no restore point)'}`;
+}));
 
 server.registerTool('office_rename_job', {
   description: 'Renames the job, e.g. after the topic is chosen.',
-  inputSchema: { title: z.string() },
-}, ({ title }) => guarded(async () => { await call('/jobs/rename', { title }); return 'Job renamed.'; }));
+  inputSchema: { title: z.string(), folder: z.string().optional().describe('The job folder, if it was just created') },
+}, ({ title, folder }) => guarded(async () => { await call('/jobs/rename', { title, folder }); return 'Job renamed.'; }));
+
+server.registerTool('office_list_versions', {
+  description: 'Lists the restore points of the current job folder (or the given one), newest first.',
+  inputSchema: { folder: z.string().optional() },
+}, ({ folder }) => guarded(async () => {
+  const { items } = await call(`/versions${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`, null, 'GET');
+  if (!items.length) return 'No restore points yet.';
+  return items.map((item) => `${item.id} · ${new Date(item.at).toISOString()} · ${item.reason === 'beforeRestore' ? 'before a restore' : `before ${item.label || item.stageId || 'manual'}`} · ${item.fileCount} files`).join('\n');
+}));
+
+server.registerTool('office_restore_version', {
+  description: 'Returns the job folder to a restore point. Only when the user asked for it. The current state is saved first, '
+    + 'and files that did not exist at that point are moved to workspace/.versions/moved-aside, not deleted.',
+  inputSchema: { id: z.string() },
+}, ({ id }) => guarded(async () => {
+  const result = await call(`/versions/${encodeURIComponent(id)}/restore`, {});
+  return `Restored. The previous state was saved as ${result.backup}.`;
+}));
 
 server.registerTool('office_note', {
   description: 'Writes a short progress note on an agent\'s desk.',

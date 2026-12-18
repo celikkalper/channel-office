@@ -1,5 +1,6 @@
 // Usage: npm run render -- <video folder>
-// Reads scenes.json in the video folder; joins visuals and audio into output/video.mp4 and output/captions.srt.
+// Reads scenes.json (and sound.json, if the sound designer wrote one) in the video folder;
+// joins visuals, voice, music and effects into output/video.mp4 and output/captions.srt.
 import { bundle } from '@remotion/bundler';
 import { nodeReader } from '@remotion/media-parser/node';
 import { parseMedia } from '@remotion/media-parser';
@@ -37,15 +38,29 @@ const durationOf = async (file) => {
   return durationInSeconds ?? 0;
 };
 
+// sound.json: { "music": { "file": "sound/music.mp3", "volume": 0.15 }, "sfx": [{ "scene": 3, "at": 0.2, "file": "sound/whoosh.mp3", "volume": 0.6 }] }
+const sound = existsSync(path.join(videoDir, 'sound.json')) ? JSON.parse(readFileSync(path.join(videoDir, 'sound.json'), 'utf8')) : {};
+const level = (value, fallback) => Math.min(1, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : fallback));
+const musicSpec = sound.music ?? (typeof plan.music === 'string' ? { file: plan.music } : plan.music);
+const effects = Array.isArray(sound.sfx) ? sound.sfx : [];
+
 const scenes = [];
 for (const [index, scene] of (plan.scenes ?? []).entries()) {
   const id = String(scene.id ?? index + 1).padStart(2, '0');
   const seconds = Number(scene.durationInSeconds) || (scene.audio ? (await durationOf(scene.audio)) + 0.35 : 4);
-  scenes.push({ id, visual: stage(scene.visual), audio: stage(scene.audio), text: scene.text, durationInFrames: Math.round(seconds * fps) });
+  const durationInFrames = Math.round(seconds * fps);
+  const sfx = [...(scene.sfx ?? []), ...effects.filter((effect) => String(effect.scene).padStart(2, '0') === id)]
+    .filter((effect) => effect?.file)
+    .map((effect) => ({ src: stage(effect.file), from: Math.min(durationInFrames - 1, Math.max(0, Math.round((Number(effect.at) || 0) * fps))), volume: level(effect.volume, 0.6) }));
+  scenes.push({ id, visual: stage(scene.visual), audio: stage(scene.audio), text: scene.text, durationInFrames, ...(sfx.length ? { sfx } : {}) });
 }
 if (!scenes.length) fail('scenes.json has no scenes.');
 
-const inputProps = { scenes, music: stage(plan.music), captions: plan.burnCaptions !== false, ...size };
+const music = musicSpec?.file ? {
+  src: stage(musicSpec.file), volume: level(musicSpec.volume, 0.15),
+  fadeInFrames: Math.round((Number(musicSpec.fadeIn) || 1.5) * fps), fadeOutFrames: Math.round((Number(musicSpec.fadeOut) || 3) * fps),
+} : undefined;
+const inputProps = { scenes, ...(music ? { music } : {}), captions: plan.burnCaptions !== false, ...size };
 console.log(`${scenes.length} scenes, ${(scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0) / fps).toFixed(1)} seconds. Rendering...`);
 
 const serveUrl = await bundle({ entryPoint: path.join(here, 'src', 'index.ts'), publicDir });

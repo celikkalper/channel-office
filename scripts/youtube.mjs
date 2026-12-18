@@ -1,0 +1,110 @@
+// Usage:
+//   npm run youtube -- connect                 connects your YouTube channel (opens Google in the browser)
+//   npm run youtube -- status                  shows which channel is connected
+//   npm run youtube -- upload "<video folder>"  uploads output/video.mp4 with publish.json, thumbnail and captions
+//   npm run youtube -- videos "<channel folder>" saves the connected channel's videos and stats to research/my-videos.json and .md
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { accessToken, addCaptions, myVideos, authorize, readClient, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
+import { msg } from './lang.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const channels = path.join(root, 'workspace', 'channels');
+const [command, target, ...flags] = process.argv.slice(2);
+
+function fail(text) {
+  console.error(text);
+  process.exit(1);
+}
+
+function openBrowser(url) {
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url.replace(/&/g, '^&')]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
+
+const setupHelp = msg(
+  `YouTube bağlantısı için önce kendi Google Cloud istemcini oluştur:
+1. https://console.cloud.google.com adresinde yeni bir proje aç.
+2. "APIs & Services > Library" bölümünden "YouTube Data API v3"ü etkinleştir.
+3. "OAuth consent screen"de uygulamayı "External" olarak kur ve kendi Google hesabını "Test users" listesine ekle.
+4. "Credentials > Create credentials > OAuth client ID" ile türü "Desktop app" olan bir istemci oluştur ve JSON dosyasını indir.
+5. O dosyayı şu adla kaydet: ${path.join(secretsDir, 'google-client.json')}
+Sonra tekrar çalıştır: npm run youtube -- connect`,
+  `To connect YouTube, first create your own Google Cloud client:
+1. Create a new project at https://console.cloud.google.com.
+2. Under "APIs & Services > Library", enable "YouTube Data API v3".
+3. Set up the "OAuth consent screen" as "External" and add your own Google account under "Test users".
+4. Under "Credentials > Create credentials > OAuth client ID", create a "Desktop app" client and download its JSON file.
+5. Save that file as: ${path.join(secretsDir, 'google-client.json')}
+Then run again: npm run youtube -- connect`,
+);
+
+if (command === 'connect') {
+  if (!readClient()) fail(setupHelp);
+  console.log(msg('Tarayıcıda Google açılıyor. YouTube kanalının hesabını seç ve izin ver:', 'Opening Google in your browser. Choose your YouTube channel\'s account and allow access:'));
+  await authorize({ open: openBrowser });
+  const channelsFound = await whoAmI({ token: await accessToken() });
+  console.log(msg(`Bağlandı: ${channelsFound.map((item) => item.title).join(', ') || 'kanal bulunamadı'}`, `Connected: ${channelsFound.map((item) => item.title).join(', ') || 'no channel found'}`));
+} else if (command === 'status') {
+  if (!readClient()) fail(setupHelp);
+  const found = await whoAmI({ token: await accessToken() }).catch((error) => fail(error.message));
+  for (const item of found) console.log(`${item.title} (${item.id}) · ${item.subscribers ?? '?'} ${msg('abone', 'subscribers')} · ${item.videos ?? '?'} video`);
+} else if (command === 'videos') {
+  const folder = path.resolve(root, target ?? '');
+  if (!target || !folder.startsWith(channels + path.sep)) fail(msg('Kanal klasörü workspace/channels altında olmalı.', 'The channel folder must be under workspace/channels.'));
+  const token = await accessToken().catch((error) => fail(error.message));
+  const { channel, videos } = await myVideos({ token }).catch((error) => fail(error.message));
+  if (!channel) fail(msg('Bu hesapta YouTube kanalı bulunamadı.', 'No YouTube channel found on this account.'));
+  mkdirSync(path.join(folder, 'research'), { recursive: true });
+  writeFileSync(path.join(folder, 'research', 'my-videos.json'), `${JSON.stringify({ channel, fetchedAt: new Date().toISOString(), videos }, null, 2)}\n`);
+  const rows = videos.map((video) => `| ${video.publishedAt.slice(0, 10)} | ${video.title.replace(/\|/g, '/')} | ${video.duration.replace('PT', '').toLowerCase()} | ${video.views} | ${video.likes} | ${video.comments} |`);
+  writeFileSync(path.join(folder, 'research', 'my-videos.md'), `# ${channel.title}\n\n| Date | Title | Length | Views | Likes | Comments |\n| --- | --- | --- | --- | --- | --- |\n${rows.join('\n')}\n`);
+  console.log(msg(`${videos.length} video kaydedildi: research/my-videos.json`, `${videos.length} videos saved: research/my-videos.json`));
+} else if (command === 'upload') {
+  const folder = path.resolve(root, target ?? '');
+  if (!target || !folder.startsWith(channels + path.sep)) fail(msg('Video klasörü workspace/channels altında olmalı.', 'The video folder must be under workspace/channels.'));
+  const metaFile = path.join(folder, 'publish.json');
+  const video = path.join(folder, 'output', 'video.mp4');
+  if (!existsSync(metaFile)) fail(msg('publish.json yok; önce SEO uzmanı yayın paketini hazırlamalı.', 'publish.json is missing; the SEO specialist prepares it first.'));
+  if (!existsSync(video)) fail(msg('output/video.mp4 yok.', 'output/video.mp4 is missing.'));
+  const resultFile = path.join(folder, 'upload.json');
+  if (existsSync(resultFile) && !flags.includes('--again')) {
+    const previous = JSON.parse(readFileSync(resultFile, 'utf8'));
+    fail(msg(`Bu video zaten yüklendi: ${previous.url}. Yine de yüklemek için --again ekle.`, `This video was already uploaded: ${previous.url}. Add --again to upload it anyway.`));
+  }
+  const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+  const resource = videoResource(meta);
+  const token = await accessToken().catch((error) => fail(error.message));
+  console.log(msg(`Yükleniyor (${(statSync(video).size / 1e6).toFixed(0)} MB, ${resource.status.privacyStatus})...`, `Uploading (${(statSync(video).size / 1e6).toFixed(0)} MB, ${resource.status.privacyStatus})...`));
+  let shown = -1;
+  const uploaded = await uploadVideo({
+    file: video, resource, token,
+    onProgress: (share) => { const percent = Math.floor(share * 10) * 10; if (percent > shown) { shown = percent; console.log(`%${percent}`); } },
+  }).catch((error) => fail(error.message));
+  const result = { videoId: uploaded.id, url: `https://youtu.be/${uploaded.id}`, studio: `https://studio.youtube.com/video/${uploaded.id}/edit`, privacy: uploaded.status?.privacyStatus, uploadedAt: new Date().toISOString(), notes: [] };
+
+  const thumbnail = path.join(folder, meta.thumbnail ?? 'covers/cover-1.png');
+  if (existsSync(thumbnail)) {
+    await setThumbnail({ videoId: uploaded.id, file: thumbnail, token })
+      .then(() => result.notes.push('thumbnail set'))
+      .catch((error) => result.notes.push(`thumbnail not set: ${error.message}`));
+  }
+  const captions = path.join(folder, 'output', 'captions.srt');
+  if (existsSync(captions) && meta.language && meta.uploadCaptions !== false) {
+    await addCaptions({ videoId: uploaded.id, file: captions, language: meta.language, name: meta.captionName ?? '', token })
+      .then(() => result.notes.push('captions added'))
+      .catch((error) => result.notes.push(`captions not added: ${error.message}`));
+  }
+  writeFileSync(resultFile, `${JSON.stringify(result, null, 2)}\n`);
+  console.log(msg(`Yüklendi: ${result.url} (${result.privacy})`, `Uploaded: ${result.url} (${result.privacy})`));
+  for (const note of result.notes) console.log(`- ${note}`);
+  if (result.privacy === 'private' && meta.privacy && meta.privacy !== 'private' && !meta.publishAt) {
+    console.log(msg('Not: video özel olarak kaldı. Google projen doğrulanmamışsa YouTube API yüklemelerini özel tutar; Studio\'dan herkese açık yapabilirsin.',
+      'Note: the video stayed private. If your Google project is not verified, YouTube keeps API uploads private; you can make it public in Studio.'));
+  }
+} else {
+  fail(msg('Komutlar: connect, status, videos "<kanal klasörü>", upload "<video klasörü>"', 'Commands: connect, status, videos "<channel folder>", upload "<video folder>"'));
+}

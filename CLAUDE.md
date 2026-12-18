@@ -7,7 +7,8 @@ An agent office that sets up and runs a YouTube channel from scratch. It runs in
 Settings live in `workspace/office.config.json`:
 
 ```json
-{ "language": "tr", "providers": { "voice": "ai33", "images": "flow", "video": "none" } }
+{ "language": "tr", "providers": { "voice": "ai33", "images": "flow", "video": "none", "music": "youtube", "sfx": "youtube" },
+  "activePrompt": { "id": "...", "name": "...", "file": "workspace/prompts/....md" } }
 ```
 
 - Talk to the user in `language` (`tr` Turkish, `en` English). If the file is missing, use the language the user writes in.
@@ -18,7 +19,7 @@ Settings live in `workspace/office.config.json`:
 
 ## Rules
 
-1. **Approval:** nothing is published and no credits or money are spent without the user's approval. Before any tool that spends credits (ai33, ElevenLabs, Flow, Higgsfield, Topview, NexLev, vidIQ…) show the estimated use and get approval.
+1. **Approval:** nothing is published or uploaded and no credits or money are spent without the user's approval. Before any tool that spends credits (ai33, ElevenLabs, Flow, Higgsfield, Topview, NexLev, vidIQ…) show the estimated use and get approval.
 2. **No secrets:** passwords, keys and tokens never go into any file.
 3. **No unsourced claims:** information without a source stays out of scripts and reports; if there is no data, say "no data".
 4. **Nobody approves their own work:** `fact-checker` and `quality-checker` only report; they don't change files.
@@ -35,6 +36,9 @@ The user may type these in either language.
 | Office settings | Ofis ayarları | Settings |
 | Open office / Close office | Ofisi aç / Ofisi kapat | Opening and closing |
 | New channel | Yeni kanal kur | New channel |
+| Connect existing channel | Mevcut kanalı bağla | Existing channel |
+| Connect YouTube | YouTube'u bağla | YouTube connection |
+| Go back / Restore | Geri al | Versions |
 | Channel analysis | Kanal analizi | Channel analysis |
 | Add existing document | Hazır doküman ekle | Add existing document |
 | New video | Yeni video | New video |
@@ -59,6 +63,8 @@ Ask, one question at a time, and write the answers to `workspace/office.config.j
 2. **Voice:** `ai33`, `elevenlabs` or `manual` (the user drops their own recordings in `audio/`).
 3. **Images:** `flow`, `higgsfield`, `topview` or `manual`.
 4. **Video clips** (optional moving shots instead of still images): `none`, `flow`, `higgsfield` or `topview`.
+5. **Music** and 6. **Sound effects:** `youtube` (YouTube Studio's Audio Library, through the user's browser signed in to YouTube), `library` (the user's own files in `workspace/library/music/` and `workspace/library/sfx/`), `elevenlabs` or `none`.
+7. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow.
 
 After each provider choice, check that its tools are available in this session. If not, tell the user how to connect it (table below) and that they need a new chat afterwards. The language can also be switched with the TR/EN buttons on the office screen; that writes the same file.
 
@@ -71,6 +77,8 @@ After each provider choice, check that its tools are available in this session. 
 | Flow | Images, clips | A local Google Flow MCP server | names containing `flow` |
 | Higgsfield | Images, clips | Custom connector to `https://mcp.higgsfield.ai/mcp`, sign in with Higgsfield (uses plan credits) | names containing `higgsfield` |
 | Topview | Images, clips | Custom connector to `https://mcp.topview.ai/mcp`, sign in with Topview | names containing `topview` |
+| YouTube Audio Library | Music, effects | Claude in Chrome (or the built-in browser) signed in to the YouTube account; downloads are taken in with `npm run take` | browser tools |
+| Own library | Music, effects | Files in `workspace/library/music/` and `workspace/library/sfx/` | none needed |
 
 When a provider returns a download link instead of a file, save it with `npm run fetch -- "<url>" "<file under workspace/channels>"`.
 
@@ -79,6 +87,17 @@ When a provider returns a download link instead of a file, save it with `npm run
 - "Open office": run `npm run office`. It starts the office in the background and opens it in the browser if it is closed; if it is open it does nothing. Don't open it in the side pane.
 - "Close office": `npm run office:stop`.
 - On Windows the user can also double-click `start-office.cmd` / `stop-office.cmd`.
+
+## Master prompt files
+
+The user adds master prompts on the office screen (Master prompt button). They are saved as `workspace/prompts/<id>.md`, and the selected one is `activePrompt` in `workspace/office.config.json`. When a flow uses a master prompt and the user didn't name another, use `activePrompt.file`, say its name in the chat, and pass `promptName` to `office_start_job`.
+
+## Versions (restore points)
+
+- Give `office_start_job` the job's `folder` (the channel folder, or the video folder once it exists). When a folder is created later, pass it to `office_enter_stage` or `office_rename_job`.
+- Call `office_enter_stage` before the stage's work starts: the office then saves a restore point of the folder, so every stage can be undone. Its reply says whether a point was saved.
+- When the user says "go back" / "geri al" (or names a stage), list the points with `office_list_versions`, confirm which one, then `office_restore_version`. The current state is saved first, so a restore can be undone. Never restore while an agent is working. The user can also restore from the Versions button on the screen.
+- After a restore, ask which stage to continue from and re-enter it.
 
 ## Office tools
 
@@ -127,6 +146,22 @@ Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` N
 4. **Brand and plan:** you write `profile.md` (offer three channel names). `cover-designer` writes `style.md`, `planner` writes `plan.md` (first 10 ideas). For the voice, list voices with the configured voice provider's tools, offer two or three, and write the choice to `style.md`.
 5. **Setup approval:** kind `report`, body: summary of profile, style and plan. The user creates the channel on YouTube; tell them the steps.
 
+### Existing channel
+
+For a channel that already has videos. Stages: `intake` Channel / Kanal · `data` Data / Veri · `review` Review / İnceleme · `files` Channel files / Kanal dosyaları · `setupApproval` Setup approval / Kurulum onayı (approval).
+
+1. **Channel:** ask for the channel URL or handle, the video language, what they want to improve, and whether they have a master prompt. Create `workspace/channels/<slug>/` and start the job with that folder.
+2. **Data:** if YouTube is connected (`npm run youtube -- status` works), run `npm run youtube -- videos "<channel folder>"` (own videos, views, likes, comments). Otherwise use public data (vidIQ or NexLev tools if available, else the public channel page) and ask the user to export from YouTube Studio (Analytics → Advanced mode → Export) into `research/studio/`.
+3. **Review:** `stats-analyst` writes `research/channel-review.md`; `trend-analyst` compares with similar channels (`research/trends.md`). With a master prompt, run "Channel analysis" instead and come back here for step 4.
+4. **Channel files:** you write `profile.md` from what the channel already is (name, niche, audience, tone, links); `cover-designer` writes `style.md` from the existing thumbnails and titles; `planner` writes `plan.md` with the next 10 ideas based on the review; record lessons in `lessons.md`.
+5. **Setup approval:** kind `report`, body: a summary of the review and the files. From then on "New video", "Video results" and the rest work for this channel.
+
+### YouTube connection
+
+1. Run `npm run youtube -- status`. If it prints the setup steps, show them to the user: they create their own Google Cloud project, enable YouTube Data API v3, add themselves as a test user and save a "Desktop app" OAuth client file to `~/.channel-office/google-client.json`. Never ask for the file's contents in the chat.
+2. Then run `npm run youtube -- connect`; Google opens in the browser and the user allows access. The token stays in `~/.channel-office/`, outside the project.
+3. Tell the user: uploads start as private unless they choose otherwise, and if their Google project is not verified YouTube may keep API uploads private until they change it in Studio.
+
 ### Channel analysis (with a master prompt)
 
 Stages: `brief` Brief / Yönerge · `planApproval` Work plan / İş planı (approval) · `research` Research / Araştırma · `check` Check / Kontrol · `reportApproval` Report approval / Rapor onayı (approval) · `apply` Apply to files / Dosyalara işleme.
@@ -149,18 +184,18 @@ Stages: `import` Document / Doküman · `split` Split / Bölme · `splitApproval
 
 ### New video
 
-Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `research` Research / Araştırma · `script` Script / Senaryo · `factCheck` Fact check / Doğruluk · `scriptApproval` Script approval / Senaryo onayı · `productionApproval` Production approval / Üretim onayı · `visuals` Visuals / Görsel · `voice` Voice / Ses · `edit` Edit and thumbnail / Kurgu ve kapak · `quality` Quality / Kalite · `videoApproval` Video approval / Video onayı · `package` Upload package / Yayın paketi · `upload` Upload / Yükleme (approvals are `approval`, the rest `work`).
+Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `research` Research / Araştırma · `script` Script / Senaryo · `factCheck` Fact check / Doğruluk · `scriptApproval` Script approval / Senaryo onayı · `productionApproval` Production approval / Üretim onayı · `visuals` Visuals / Görsel · `voice` Voice / Ses · `sound` Music and effects / Müzik ve efekt · `edit` Edit and thumbnail / Kurgu ve kapak · `quality` Quality / Kalite · `videoApproval` Video approval / Video onayı · `package` Upload package / Yayın paketi · `upload` Upload / Yükleme (approvals are `approval`, the rest `work`).
 
 1. **Idea:** `trend-analyst` and `planner` work; `planner` writes `ideas.json`. If the user gave the topic, skip these two stages.
 2. **Idea approval:** kind `idea`, options from `ideas.json`. Once chosen, create the video folder and call `office_rename_job`.
 3. **Research, script, fact check, script approval:** as in "New script".
-4. **Production approval:** estimate the number of scenes (script paragraphs), images or clips for the configured image/video provider and characters for the voice provider; show them with kind `plan`. If not approved, tell the user which folders they can fill with their own visuals and audio.
-5. **Visuals:** `visual-director` (`scenes.json` and `assets/`). **Voice:** `voice-artist` (`audio/`). Write "production approved" and the providers in the brief.
+4. **Production approval:** estimate the number of scenes (script paragraphs), images or clips for the configured image/video provider, characters for the voice provider, and the music and effects plan; show them with kind `plan`. If not approved, tell the user which folders they can fill with their own visuals and audio.
+5. **Visuals:** `visual-director` (`scenes.json` and `assets/`). **Voice:** `voice-artist` (`audio/`). **Music and effects:** `sound-designer` (`sound.json` and `sound/`), after the voice. Write "production approved" and the providers in the brief.
 6. **Edit and thumbnail:** `editor` and `cover-designer` can run in parallel.
 7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
-9. **Upload package:** `seo-specialist`, then `publish-planner`.
-10. **Upload:** kind `upload`, body: the upload checklist from `publish.md`. The user uploads; when they mark it done, set the status in `plan.md` to published and call `office_finish_job`.
+9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
+10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. On `auto`, run `npm run youtube -- upload "<video folder>"` and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
 
 ### New script
 
@@ -186,4 +221,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run youtube -- connect|status|videos|upload`, `npm test`.

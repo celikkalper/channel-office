@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.1.0 — 2026-12-18
+
+- Agents keep working (and animating) after a failed tool call such as a page that won't open; only a real stop marks them as failed.
+- Master prompt button on the office screen, in live mode too: add .md, .txt or .docx prompts, pick one; Claude uses the selected file.
+- Wider, responsive side panel.
+- Music and sound effects: new sound designer agent; YouTube Audio Library through the browser, your own library or ElevenLabs; music fades and per-scene effects in the edit; `npm run take` copies browser downloads into the channel folder.
+- Restore points: the job folder is saved at every stage (deduplicated); go back from the Versions panel or by asking Claude. Restores are undoable.
+- YouTube upload with your own Google Cloud OAuth client: `npm run youtube -- connect | status | videos | upload` (video, title, description, tags, thumbnail, captions; private by default).
+- Connect existing channel workflow: reads your channel's videos and stats, reviews them and builds the channel files.
+
 ## 1.0.0 — 2026-12-18
 
 First public release.

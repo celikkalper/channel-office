@@ -25,4 +25,4 @@ Without Claude the screen runs a sample job, which is enough for most UI work. T
 
 1. Add its id to `choices` in `apps/server/src/officeConfig.js`.
 2. Describe how to connect it and how to recognise its tools in the Providers table in `CLAUDE.md` and both READMEs.
-3. Tell `voice-artist`, `visual-director` and `cover-designer` how to use it, and where its files go.
+3. Tell `voice-artist`, `visual-director`, `cover-designer` or `sound-designer` how to use it, and where its files go.

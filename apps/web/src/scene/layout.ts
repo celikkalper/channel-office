@@ -7,7 +7,7 @@ export interface Placement {
   angle: number;
   radius: number;
   position: [number, number, number];
-  /** Yerel -z ekseni ofisin merkezine bakar. */
+  /** Local -z faces the centre of the office. */
   rotationY: number;
 }
 
@@ -22,6 +22,7 @@ const deskSpots: Record<number, { radius: number; offset: number }[]> = {
   1: [{ radius: 7, offset: 0 }],
   2: [{ radius: 7.1, offset: -13 }, { radius: 7.1, offset: 13 }],
   3: [{ radius: 5.9, offset: 0 }, { radius: 8, offset: -15 }, { radius: 8, offset: 15 }],
+  4: [{ radius: 6.1, offset: -10 }, { radius: 6.1, offset: 10 }, { radius: 8.4, offset: -16 }, { radius: 8.4, offset: 16 }],
 };
 
 export const deskPlacement = Object.fromEntries(

@@ -3,7 +3,7 @@ import type { ApprovalDecision, TimedEvent } from '../domain/types';
 
 export type LiveStatus = 'off' | 'connecting' | 'live' | 'offline';
 
-const serverUrl = 'http://127.0.0.1:5174';
+export const serverUrl = 'http://127.0.0.1:5174';
 
 /** The office server is only contacted from a page opened on this computer, never from a shared page. */
 export const canUseLive = () => ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -71,4 +71,18 @@ export async function saveLanguage(language: 'tr' | 'en') {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language }),
   });
   if (!response.ok) throw new Error(`config ${response.status}`);
+}
+
+export interface RestorePoint { id: string; at: number; label: string; stageId: string | null; jobTitle: string | null; reason: 'stage' | 'manual' | 'beforeRestore'; fileCount: number; folder: string }
+
+export async function loadVersions(): Promise<{ folder: string | null; items: RestorePoint[] }> {
+  const response = await fetch(`${serverUrl}/versions`);
+  if (!response.ok) throw new Error(`versions ${response.status}`);
+  return response.json();
+}
+
+export async function restoreVersion(id: string): Promise<void> {
+  const response = await fetch(`${serverUrl}/versions/${id}/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(response.status === 409 ? 'busy' : (body as { error?: string }).error ?? `HTTP ${response.status}`);
 }

@@ -149,6 +149,7 @@ const videoStages = (): Stage[] => [
     tasks: [
       { agentId: 'visualDirector', task: L('Sahneleri hazırlıyor', 'Preparing the scenes'), notes: [L('Senaryo sahnelere bölündü', 'Split the script into scenes'), L('Görseller sırayla üretiliyor', 'Generating visuals one by one')], output: L('Sahne görselleri assets klasöründe.', 'Scene visuals are in the assets folder.') },
       { agentId: 'voiceArtist', task: L('Senaryoyu seslendiriyor', 'Recording the voiceover'), notes: [L('Anlatım sahnelere bölündü', 'Split the narration by scene')], output: L('Ses dosyaları audio klasöründe.', 'Voice files are in the audio folder.') },
+      { agentId: 'soundDesigner', task: L('Müzik ve efekt seçiyor', 'Choosing music and effects'), notes: [L('Ses Kitaplığı\'nda sakin, merak uyandıran parçalar aranıyor', 'Searching the Audio Library for calm, curious tracks'), L('Geçişlere iki hafif efekt yerleştirildi', 'Placed two light effects on transitions')], output: L('Müzik ve efektler hazır: sound.json', 'Music and effects ready: sound.json') },
     ],
   },
   {

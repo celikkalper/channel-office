@@ -71,7 +71,8 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
         runs: [...agent.runs, { task: event.task, startedAt: event.at, notes: [] }],
       }));
     case 'agent.progressed':
-      return updateAgent(next, event.agentId, (agent) => updateLastRun(agent, (run) => ({ ...run, notes: [...run.notes, event.text] })));
+      // Any progress means the agent is at work, even after an earlier error or limit.
+      return updateAgent(next, event.agentId, (agent) => ({ ...updateLastRun(agent, (run) => ({ ...run, notes: [...run.notes, event.text] })), status: 'working' }));
     case 'agent.finished':
       return updateAgent(next, event.agentId, (agent) => ({
         ...updateLastRun(agent, (run) => ({ ...run, output: event.output, verdict: event.verdict })),
@@ -84,6 +85,8 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
       }));
     case 'approval.requested':
       return { ...next, approval: event.approval };
+    case 'version.restored':
+      return next;
     case 'approval.decided':
       return state.approval?.id === event.approvalId ? { ...next, approval: null } : next;
   }

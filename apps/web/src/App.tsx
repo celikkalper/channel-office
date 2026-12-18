@@ -7,17 +7,21 @@ import type { AgentId, ApprovalDecision, DepartmentId, TimedEvent } from './doma
 import type { TimeOfDay } from './scene/theme';
 import { AgentDetail } from './ui/AgentDetail';
 import { ApprovalCard } from './ui/ApprovalCard';
-import { NewJob, type StartRequest } from './ui/NewJob';
+import { NewJob, PromptSummary, type StartRequest } from './ui/NewJob';
+import { PromptPanel } from './ui/PromptPanel';
+import { VersionsPanel } from './ui/VersionsPanel';
+import { livePromptStore, localPromptStore, type PromptState } from './prompts/promptStore';
 import { DepartmentList, Feed, SimpleOffice, StageStrip } from './ui/Panels';
 import { getLang, setLang, type Lang } from './i18n/lang';
 import { t } from './i18n/strings';
 
-function LiveWelcome({ finished }: { finished: boolean }) {
+function LiveWelcome({ finished, prompts, onOpenPrompts }: { finished: boolean; prompts: PromptState; onOpenPrompts: () => void }) {
   const s = t();
   return (
     <section className="new-job">
       <h2>{finished ? s.jobDone : s.liveReady}</h2>
       <p>{s.liveHelp}</p>
+      <PromptSummary state={prompts} onOpen={onOpenPrompts} />
       <p className="hint">{s.youCanType}</p>
       <ul className="commands">
         {s.commands.map(([command, meaning]) => <li key={command}><code>{command}</code><span>{meaning}</span></li>)}
@@ -97,11 +101,19 @@ export function App() {
   const [focus, setFocus] = useState<DepartmentId | null>(null);
   const [selected, setSelected] = useState<AgentId | null>(null);
   const panel = useRef<HTMLElement>(null);
+  const [view, setView] = useState<'office' | 'prompts' | 'versions'>('office');
+  const emptyPrompts: PromptState = { items: [], activeId: null };
+  const [samplePrompts, setSamplePrompts] = useState<PromptState>(emptyPrompts);
+  const [livePrompts, setLivePrompts] = useState<PromptState>(emptyPrompts);
+  const promptStore = live ? livePromptStore : localPromptStore;
+  const prompts = live ? livePrompts : samplePrompts;
+  const setPrompts = live ? setLivePrompts : setSamplePrompts;
   const narrow = useNarrow();
   const [sheetOpen, setSheetOpen] = useState(true);
   const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
   useEffect(() => () => runner.stop(), [runner]);
+  useEffect(() => { promptStore.load().then(setPrompts).catch(() => {}); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { runner.speed = fast ? 4 : 1; }, [fast, runner]);
   useEffect(() => { document.documentElement.dataset.time = time; }, [time]);
   useEffect(() => { if (live && liveOffice.jobTitle && !liveOffice.jobFinished) setTab('feed'); }, [live, liveOffice.jobKind, liveOffice.jobFinished]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -119,7 +131,8 @@ export function App() {
     void runner.start(request.kind, request.prompt);
   };
   restartSample.current = () => start(lastJob);
-  const openAgent = (id: AgentId) => { setSelected(id); panel.current?.scrollTo({ top: 0 }); };
+  const openPrompts = () => { setSelected(null); setView('prompts'); panel.current?.scrollTo({ top: 0 }); };
+  const openAgent = (id: AgentId) => { setView('office'); setSelected(id); panel.current?.scrollTo({ top: 0 }); };
   const openApproval = () => { setSelected(null); setFocus(null); setSheetOpen(true); panel.current?.scrollTo({ top: 0 }); };
   const running = office.jobTitle !== null && !office.jobFinished;
   const decide = (decision: ApprovalDecision) => {
@@ -144,6 +157,10 @@ export function App() {
           {liveStatus === 'live' && (
             <button type="button" className="mode-switch" onClick={() => setShowSample(!showSample)}>{showSample ? s.backToLive : s.showSample}</button>
           )}
+          <button type="button" className="prompt-button" aria-pressed={view === 'prompts'} onClick={() => (view === 'prompts' ? setView('office') : openPrompts())}>
+            {s.masterPrompt}
+            {prompts.activeId && <span className="dot" aria-label={s.promptChosen} />}
+          </button>
           <div className="toggles">
             <div className="lang" role="group" aria-label={s.languageLabel}>
               {(['tr', 'en'] as const).map((code) => (
@@ -168,16 +185,25 @@ export function App() {
             <strong>{office.jobTitle ?? s.noJob}</strong>
             {running && !live && <button type="button" aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? s.normalSpeed : s.faster}</button>}
             {office.jobTitle && !live && <button type="button" onClick={() => start(lastJob)}>{s.restart}</button>}
+            {office.jobTitle && live && (
+              <button type="button" aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); }}>{s.versions}</button>
+            )}
           </div>
           <StageStrip office={office} />
         </footer>
       </main>
 
       <aside ref={panel} aria-label={s.panel}>
+        {view === 'prompts' && !selected ? (
+          <PromptPanel key={live ? 'live' : 'sample'} store={promptStore} live={live} onChange={setPrompts} onClose={() => setView('office')} />
+        ) : view === 'versions' && live && !selected ? (
+          <VersionsPanel busy={Object.values(office.agents).some((agent) => agent.status === 'working')} refreshKey={office.log.length} onClose={() => setView('office')} />
+        ) : (
+        <>
         {!narrow && !selected && approvalCard}
         {(!office.jobTitle || office.jobFinished) && !selected && (live
-          ? <LiveWelcome finished={office.jobFinished} />
-          : <NewJob finished={office.jobFinished} onStart={start} />)}
+          ? <LiveWelcome finished={office.jobFinished} prompts={prompts} onOpenPrompts={openPrompts} />
+          : <NewJob finished={office.jobFinished} prompts={prompts} onStart={start} onOpenPrompts={openPrompts} />)}
 
         {selected ? (
           <AgentDetail id={selected} state={office.agents[selected]} onClose={() => setSelected(null)} />
@@ -193,6 +219,8 @@ export function App() {
                 : <Feed office={office} />}
             </div>
           </section>
+        )}
+        </>
         )}
       </aside>
 

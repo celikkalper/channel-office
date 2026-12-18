@@ -7,7 +7,10 @@ import { readVerdict, translateHook } from '../src/hookTranslator.js';
 import { OfficeStore } from '../src/officeStore.js';
 import { createOfficeServer } from '../src/server.js';
 import { configLanguage, readConfig, updateConfig } from '../src/officeConfig.js';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createPromptLibrary } from '../src/prompts.js';
+import { createVersionStore } from '../src/versions.js';
+import { uploadVideo, videoResource } from '../src/youtube.js';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { serveMedia, toMediaPath } from '../src/media.js';
@@ -123,4 +126,72 @@ test('office settings keep only known values', () => {
   assert.deepEqual(readConfig(file), { language: 'tr', providers: { voice: 'elevenlabs', images: 'higgsfield' } });
   updateConfig({ language: 'de' }, file);
   assert.equal(configLanguage(file), 'tr');
+});
+
+test('a failed tool call keeps the agent working', () => {
+  const events = translateHook({ hook_event_name: 'PostToolUseFailure', agent_type: 'researcher', tool_name: 'WebFetch', error: '404' }, 'en');
+  assert.deepEqual(events, [{ type: 'agent.progressed', agentId: 'researcher', text: "Didn't work, trying another way: Reading a page" }]);
+});
+
+test('master prompts are stored as files and one can be active', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'prompts-'));
+  const configFile = path.join(root, 'office.config.json');
+  const library = createPromptLibrary({ dir: path.join(root, 'prompts'), configFile });
+  const item = library.save({ name: 'Kanal Analizi v3', text: '# Faz 1\nPazar', source: 'file' });
+  assert.match(item.id, /^kanal-analizi-v3-[0-9a-f]{6}$/);
+  assert.equal(library.read(item.id), '# Faz 1\nPazar\n');
+  library.activate(item.id);
+  assert.equal(readConfig(configFile).activePrompt.name, 'Kanal Analizi v3');
+  const { items, activeId } = library.list();
+  assert.equal(activeId, item.id);
+  assert.equal(items[0].words, 4);
+  assert.equal(library.read('../office.config'), null);
+  library.remove(item.id);
+  assert.equal(readConfig(configFile).activePrompt, undefined);
+  assert.throws(() => library.save({ name: 'x', text: '  ' }));
+});
+
+test('restore points bring a job folder back and keep what came after', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'versions-'));
+  const channelsDir = path.join(root, 'channels');
+  const video = path.join(channelsDir, 'demo', 'videos', 'bread');
+  mkdirSync(path.join(video, 'assets'), { recursive: true });
+  writeFileSync(path.join(video, 'research.md'), 'v1');
+  let clock = 1000;
+  const versions = createVersionStore({ channelsDir, dir: path.join(root, '.versions'), now: () => (clock += 1) });
+  const first = await versions.save(path.join(channelsDir, 'demo/videos/bread'), { label: 'Script', stageId: 'script' });
+  assert.deepEqual(Object.keys(first.files), ['research.md']);
+  writeFileSync(path.join(video, 'research.md'), 'v2');
+  writeFileSync(path.join(video, 'script.md'), 'draft');
+  assert.equal(versions.list('demo/videos/bread').length, 1);
+  const result = await versions.restore(first.id);
+  assert.equal(readFileSync(path.join(video, 'research.md'), 'utf8'), 'v1');
+  assert.equal(existsSync(path.join(video, 'script.md')), false);
+  assert.deepEqual(Object.keys(result.backup.files).sort(), ['research.md', 'script.md']);
+  await versions.restore(result.backup.id);
+  assert.equal(readFileSync(path.join(video, 'script.md'), 'utf8'), 'draft');
+  assert.equal(versions.resolveFolder('../outside'), null);
+});
+
+test('YouTube upload sends metadata, resumes in pieces and stays private by default', async () => {
+  const resource = videoResource({ title: 'Why bread goes stale', description: 'd', tags: ['bread', 'food science'], language: 'en' });
+  assert.equal(resource.status.privacyStatus, 'private');
+  assert.equal(resource.status.containsSyntheticMedia, true);
+  assert.equal(videoResource({ title: 'x', privacy: 'public', publishAt: '2027-01-01T10:00:00Z' }).status.privacyStatus, 'private');
+  assert.throws(() => videoResource({ title: ' ' }));
+
+  const dir = mkdtempSync(path.join(tmpdir(), 'yt-'));
+  const file = path.join(dir, 'video.mp4');
+  writeFileSync(file, Buffer.alloc(9 * 1024 * 1024, 1));
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url: String(url), method: init.method, range: init.headers?.['content-range'] });
+    if (init.method === 'POST') return new Response('{}', { status: 200, headers: { location: 'https://upload.example/session' } });
+    if (calls.filter((call) => call.method === 'PUT').length === 1) return new Response(null, { status: 308, headers: { range: 'bytes=0-8388607' } });
+    return new Response(JSON.stringify({ id: 'abc123', status: { privacyStatus: 'private' } }), { status: 200 });
+  };
+  const video = await uploadVideo({ file, resource, token: 't', fetchImpl: fakeFetch });
+  assert.equal(video.id, 'abc123');
+  assert.deepEqual(calls.map((call) => call.range).filter(Boolean), ['bytes 0-8388607/9437184', 'bytes 8388608-9437183/9437184']);
+  assert.match(calls[0].url, /uploadType=resumable/);
 });

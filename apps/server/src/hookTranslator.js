@@ -9,12 +9,12 @@ const labels = {
   tr: {
     Read: 'Dosya okuyor', Write: 'Dosya yazıyor', Edit: 'Dosya düzenliyor', Glob: 'Dosya arıyor', Grep: 'Dosyalarda arıyor',
     WebSearch: 'Web\'de arıyor', WebFetch: 'Sayfa okuyor', Bash: 'Komut çalıştırıyor', Skill: 'Beceri kullanıyor',
-    tool: 'Araç kullanıyor', started: 'İşe başladı', finished: 'İşini bitirdi.', failed: 'Bir hata oluştu.',
+    tool: 'Araç kullanıyor', retry: 'Olmadı, başka yol deniyor', started: 'İşe başladı', finished: 'İşini bitirdi.', failed: 'Bir hata oluştu.',
   },
   en: {
     Read: 'Reading a file', Write: 'Writing a file', Edit: 'Editing a file', Glob: 'Looking for files', Grep: 'Searching files',
     WebSearch: 'Searching the web', WebFetch: 'Reading a page', Bash: 'Running a command', Skill: 'Using a skill',
-    tool: 'Using a tool', started: 'Started work', finished: 'Finished the work.', failed: 'Something went wrong.',
+    tool: 'Using a tool', retry: 'Didn\'t work, trying another way', started: 'Started work', finished: 'Finished the work.', failed: 'Something went wrong.',
   },
 };
 
@@ -79,11 +79,17 @@ export function translateHook(payload, lang = 'en') {
     // Empty message: the agent already handed in its report; only close it if it still looks busy.
     return [{ type: 'agent.finished', agentId, output: short(message) || text.finished, ...(verdict ? { verdict } : {}), ...(message.trim() ? {} : { onlyIfWorking: true }) }];
   }
-  if (event === 'StopFailure' || event === 'PostToolUseFailure') {
+  // A failed tool call (a page that won't open, say) is part of normal work: the agent carries on.
+  if (event === 'PostToolUseFailure') {
     const agentId = toAgentId(payload.agent_type);
     if (!agentId) return [];
-    const text = short(payload.error ?? payload.error_message ?? text.failed, 160);
-    return [{ type: 'agent.failed', agentId, reason: /limit|rate/i.test(text) ? 'limit' : 'error', text }];
+    return [{ type: 'agent.progressed', agentId, text: `${text.retry}: ${describeTool(payload.tool_name, payload.tool_input, lang === 'tr' ? 'tr' : 'en')}` }];
+  }
+  if (event === 'StopFailure') {
+    const agentId = toAgentId(payload.agent_type);
+    if (!agentId) return [];
+    const reason = short(payload.error ?? payload.error_message ?? text.failed, 160);
+    return [{ type: 'agent.failed', agentId, reason: /limit|rate/i.test(reason) ? 'limit' : 'error', text: reason }];
   }
   return [];
 }

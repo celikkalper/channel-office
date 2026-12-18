@@ -2,13 +2,15 @@
 
 **English** · [Türkçe](README.tr.md)
 
-An AI agent office that sets up and runs a YouTube channel for you, even if you have no channel yet. Fifteen Claude agents work in six departments like a small media company; you watch them in a 3D office and make the decisions.
+An AI agent office that sets up and runs a YouTube channel for you, new or existing. Sixteen Claude agents work in six departments like a small media company; you watch them in a 3D office and make the decisions.
 
 ![Channel Office in English](docs/screenshot-en.jpg)
 
 - **Runs on your own Claude plan.** No API key and no extra subscription for the office itself. Everything runs on your computer in Claude Desktop's Code tab (or Claude Code).
 - **You approve every step that matters.** Ideas, scripts, the finished video and anything that spends credits come to the Founder's Room on the office screen.
 - **Bring your own tools.** Voice with ai33 or ElevenLabs, images and clips with Google Flow, Higgsfield or Topview, or drop in your own files.
+- **Restore points at every stage.** If a stage goes wrong, take the job back to where it started, from the screen or the chat.
+- **Music, effects and upload.** Background music and sound effects from YouTube's Audio Library, your own files or ElevenLabs; optional automatic upload to your channel with your own Google connection.
 - **Turkish and English.** The screen, the agents' notes and the reports follow the office language; each channel has its own video language.
 
 ## What it does
@@ -16,14 +18,19 @@ An AI agent office that sets up and runs a YouTube channel for you, even if you 
 | Type in the chat | What happens |
 | --- | --- |
 | `New channel` | Niche proposals, channel name, brand file, voice and the first 10 video ideas |
+| `Connect existing channel` | Reviews a channel you already have and builds its profile, style and plan from its videos |
 | `Channel analysis` | Market and competitor analysis, optionally following your own master prompt file (.md, .txt, .docx) |
 | `Add existing document` | Splits an analysis or plan you already have into the channel files |
-| `New video` | Idea → research → script → fact check → visuals → voice → edit (Remotion) → thumbnail → quality check → upload package |
+| `New video` | Idea → research → script → fact check → visuals → voice → music and effects → edit (Remotion) → thumbnail → quality check → upload package → upload |
 | `New script: <topic>` | Research and a sourced script only |
 | `Video results` | Lessons from your YouTube Studio exports and comments |
 | `Office settings` | Change the language and providers |
+| `Connect YouTube` | Connects your channel for automatic upload and your own video stats |
+| `Go back` | Takes the job back to an earlier stage |
 
-Turkish commands work too (`Yeni kanal kur`, `Yeni video`…). You upload to YouTube yourself; the office prepares the video, thumbnail, captions and texts.
+Turkish commands work too (`Yeni kanal kur`, `Yeni video`…). The office prepares the video, thumbnail, captions and texts; at the end you choose to upload it yourself or let the office upload it (private by default).
+
+Your **master prompt** goes in with the Master prompt button at the top of the office screen (.md, .txt or .docx). Channel analysis and new channel setup follow the one you select.
 
 ## Requirements
 
@@ -69,9 +76,25 @@ Pick them during setup or later with `Office settings`. They are saved in `works
 | Google Flow | Images, clips | A local Flow MCP server |
 | [Higgsfield](https://higgsfield.ai/mcp) | Images, clips | Custom connector to `https://mcp.higgsfield.ai/mcp` |
 | [Topview](https://topview.ai/mcp) | Images, clips | Custom connector to `https://mcp.topview.ai/mcp` |
-| Manual | Anything | Put your own files in the video's `audio/` and `assets/` folders |
+| YouTube Audio Library | Music, effects | Claude in Chrome signed in to your YouTube account |
+| Own library | Music, effects | Put files in `workspace/library/music/` and `workspace/library/sfx/` |
+| Manual | Anything | Put your own files in the video's `audio/`, `assets/` and `sound/` folders |
 
 Each provider uses your own account and credits. The office always shows an estimate and asks before spending them.
+
+## YouTube upload (optional)
+
+The office uploads with YouTube's official Data API through your own Google Cloud project, so no third-party service sees your account:
+
+1. Create a project at [Google Cloud Console](https://console.cloud.google.com), enable **YouTube Data API v3**, set up the OAuth consent screen as External and add yourself as a test user.
+2. Create an **OAuth client ID** of type **Desktop app** and save its JSON file as `~/.channel-office/google-client.json` (on Windows `C:\Users\<you>\.channel-office\google-client.json`).
+3. Run `npm run youtube -- connect` (or tell Claude `Connect YouTube`) and allow access in the browser.
+
+Uploads start as **private** unless you choose otherwise, with title, description, tags, thumbnail and captions. Google may keep uploads from unverified projects private; you can make them public in YouTube Studio. The token stays in `~/.channel-office/`, outside the project.
+
+## Restore points
+
+Whenever a stage starts, the office saves the job folder (only changed files take extra space). Open **Versions** on the job bar, or tell Claude `Go back`, to return to the start of any stage. The current state is saved first, so going back can be undone too.
 
 ## How it works
 
@@ -83,7 +106,7 @@ Claude Desktop (your account)
 ```
 
 - `apps/web`: the office screen (React, three.js). Without the server it runs a sample job so you can try it.
-- `apps/server`: the local office server, Claude Code hook receiver and the `office` MCP bridge.
+- `apps/server`: the local office server, Claude Code hook receiver, the `office` MCP bridge, restore points, master prompts and the YouTube client.
 - `apps/render`: the Remotion template that joins scenes, voice and captions into `output/video.mp4` and `captions.srt`.
 - `setup/claude`: the agents, permissions and hooks that `Set up office` copies into `.claude/`.
 - `workspace/channels/<channel>`: your channels. This folder is never committed.

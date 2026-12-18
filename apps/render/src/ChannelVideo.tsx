@@ -1,6 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import type { Scene, VideoProps } from './types';
+import type { Music, Scene, VideoProps } from './types';
 
 const fade = 12;
 const isVideo = (file: string) => /\.(mp4|mov|webm|m4v)$/i.test(file);
@@ -36,7 +36,19 @@ function Caption({ text }: { text: string }) {
   );
 }
 
+function BackgroundMusic({ music, total }: { music: Music; total: number }) {
+  // Fades in at the start and out at the end; stays low under the narration in between.
+  const volume = (frame: number) => music.volume * interpolate(
+    frame,
+    [0, Math.max(1, music.fadeInFrames), Math.max(2, total - music.fadeOutFrames), total],
+    [0, 1, 1, 0],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
+  );
+  return <Audio src={staticFile(music.src)} volume={volume} loop />;
+}
+
 export function ChannelVideo({ scenes, music, captions }: VideoProps) {
+  const total = scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
   let start = 0;
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
@@ -44,14 +56,19 @@ export function ChannelVideo({ scenes, music, captions }: VideoProps) {
         const from = start;
         start += scene.durationInFrames;
         return (
-          <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames} name={`Sahne ${scene.id}`}>
+          <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames} name={`Scene ${scene.id}`}>
             <Visual scene={scene} index={index} />
             {scene.audio && <Audio src={staticFile(scene.audio)} />}
+            {scene.sfx?.map((effect, effectIndex) => (
+              <Sequence key={effectIndex} from={effect.from} name={`SFX ${effectIndex + 1}`}>
+                <Audio src={staticFile(effect.src)} volume={effect.volume} />
+              </Sequence>
+            ))}
             {captions && scene.text && <Caption text={scene.text} />}
           </Sequence>
         );
       })}
-      {music && <Audio src={staticFile(music)} volume={0.12} loop />}
+      {music && <BackgroundMusic music={music} total={total} />}
     </AbsoluteFill>
   );
 }

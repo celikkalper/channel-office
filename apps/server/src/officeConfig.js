@@ -10,6 +10,8 @@ export const choices = {
   voice: ['ai33', 'elevenlabs', 'manual'],
   images: ['flow', 'higgsfield', 'topview', 'manual'],
   video: ['none', 'flow', 'higgsfield', 'topview'],
+  music: ['youtube', 'library', 'elevenlabs', 'none'],
+  sfx: ['youtube', 'library', 'elevenlabs', 'none'],
 };
 
 export function readConfig(file = configFile) {
@@ -26,9 +28,16 @@ export function updateConfig(patch, file = configFile) {
   const current = readConfig(file);
   const next = { ...current, providers: { ...(current.providers ?? {}) } };
   if (choices.language.includes(patch?.language)) next.language = patch.language;
-  for (const key of ['voice', 'images', 'video']) {
+  for (const key of ['voice', 'images', 'video', 'music', 'sfx']) {
     const value = patch?.providers?.[key];
     if (choices[key].includes(value)) next.providers[key] = value;
+  }
+  if (patch && 'activePrompt' in patch) {
+    const prompt = patch.activePrompt;
+    if (prompt === null) delete next.activePrompt;
+    else if (typeof prompt?.id === 'string' && typeof prompt?.file === 'string') {
+      next.activePrompt = { id: prompt.id, name: String(prompt.name ?? '').slice(0, 120), file: prompt.file };
+    }
   }
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);

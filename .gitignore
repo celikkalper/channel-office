@@ -10,3 +10,6 @@ workspace/office.config.json
 .claude/
 .mcp.json
 .DS_Store
+workspace/.versions/
+workspace/prompts/
+workspace/library/

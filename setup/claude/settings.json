@@ -14,7 +14,10 @@
       "Bash(npm run setup)",
       "Bash(npm run render *)",
       "Bash(npm run doc *)",
-      "Bash(npm run fetch *)"
+      "Bash(npm run fetch *)",
+      "Bash(npm run take *)",
+      "Bash(npm run youtube -- status)",
+      "Bash(npm run youtube -- videos *)"
     ]
   },
   "hooks": {

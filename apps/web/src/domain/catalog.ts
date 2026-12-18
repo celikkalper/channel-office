@@ -39,6 +39,7 @@ export const agents: Agent[] = [
   agent('factChecker', 'content', ['Doğruluk kontrolü', 'Fact checker'], ['Her iddia için kaynak raporu', 'Source report for every claim'], [readOnly, webSearch]),
   agent('visualDirector', 'production', ['Görsel yönetmen', 'Visual director'], ['Sahne listesi ve görseller', 'Scene list and visuals'], [visuals]),
   agent('voiceArtist', 'production', ['Seslendirmen', 'Voice artist'], ['Sahnelere bölünmüş ses dosyaları', 'Voice files split by scene'], ['ai33 / ElevenLabs']),
+  agent('soundDesigner', 'production', ['Ses tasarımcısı', 'Sound designer'], ['Arka plan müziği ve efektler', 'Background music and sound effects'], [['YouTube Ses Kitaplığı', 'YouTube Audio Library'], 'ElevenLabs']),
   agent('editor', 'production', ['Kurgucu', 'Editor'], ['Birleştirilmiş video ve altyazı', 'Assembled video and captions'], ['Remotion', 'yt-edit']),
   agent('coverDesigner', 'design', ['Kapak ve marka tasarımcısı', 'Thumbnail and brand designer'], ['Marka dosyası ve 3 kapak taslağı', 'Brand file and 3 thumbnail drafts'], ['yt-package', visuals]),
   agent('seoSpecialist', 'publishing', ['SEO uzmanı', 'SEO specialist'], ['Başlık, açıklama, etiket, bölümler', 'Title, description, tags, chapters'], ['yt-seo', 'yt-chapters']),

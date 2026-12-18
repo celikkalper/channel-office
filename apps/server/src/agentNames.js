@@ -8,6 +8,7 @@ export const agentIdByName = {
   'fact-checker': 'factChecker',
   'visual-director': 'visualDirector',
   'voice-artist': 'voiceArtist',
+  'sound-designer': 'soundDesigner',
   editor: 'editor',
   'cover-designer': 'coverDesigner',
   'seo-specialist': 'seoSpecialist',

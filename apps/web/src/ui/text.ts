@@ -21,6 +21,7 @@ export function describe(event: TimedEvent): FeedItem | null {
     case 'agent.started': return { who: getAgent(event.agentId).name, text: event.task };
     case 'agent.finished': return { who: getAgent(event.agentId).name, text: event.output, tone: event.verdict };
     case 'agent.failed': return { who: getAgent(event.agentId).name, text: event.text, tone: 'fix' };
+    case 'version.restored': return { who: s.office, text: s.restoredFeed(event.label, clock(event.pointAt)), tone: 'you' };
     case 'approval.requested': return { who: s.founderRoom, text: event.approval.title };
     case 'approval.decided': {
       const { approved, note } = event.decision;
