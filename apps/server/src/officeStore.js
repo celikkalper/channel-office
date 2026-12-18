@@ -1,0 +1,113 @@
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The office event log and pending approvals. The last job is written to disk and shown again after a restart.
+ */
+export class OfficeStore {
+  constructor({ dataDir = null, now = () => Date.now() } = {}) {
+    this.now = now;
+    this.events = [];
+    this.listeners = new Set();
+    this.approvals = new Map();
+    this.waiters = new Map();
+    this.file = dataDir ? path.join(dataDir, 'current-job.jsonl') : null;
+    if (this.file) {
+      mkdirSync(dataDir, { recursive: true });
+      if (existsSync(this.file)) this.restore();
+    }
+  }
+
+  restore() {
+    for (const line of readFileSync(this.file, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const event = JSON.parse(line);
+        this.events.push(event);
+        this.track(event);
+      } catch { /* skip a broken line */ }
+    }
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  emit(event) {
+    const timed = { ...event, at: this.now() };
+    if (timed.type === 'job.started') {
+      this.events = [];
+      this.approvals.clear();
+      if (this.file) writeFileSync(this.file, '');
+    }
+    this.events.push(timed);
+    if (this.events.length > 2000) this.events = this.events.slice(-2000);
+    this.track(timed);
+    if (this.file) appendFileSync(this.file, `${JSON.stringify(timed)}\n`);
+    for (const listener of this.listeners) listener(timed);
+    return timed;
+  }
+
+  track(event) {
+    if (event.type === 'approval.requested') this.approvals.set(event.approval.id, { approval: event.approval, decision: null });
+    if (event.type === 'approval.decided') {
+      const entry = this.approvals.get(event.approvalId);
+      if (entry) entry.decision = event.decision;
+    }
+  }
+
+  /** Looks at the agent's last start/finish event. */
+  isAgentWorking(agentId) {
+    for (let index = this.events.length - 1; index >= 0; index -= 1) {
+      const event = this.events[index];
+      if (event.agentId !== agentId) continue;
+      if (event.type === 'agent.started') return true;
+      if (event.type === 'agent.finished' || event.type === 'agent.failed') return false;
+    }
+    return false;
+  }
+
+  requestApproval({ stageId, kind, title, body, options, media }) {
+    const approval = { id: randomUUID(), stageId: stageId ?? 'approval', kind: kind ?? 'plan', title, body: body ?? '', ...(options?.length ? { options } : {}), ...(media?.length ? { media } : {}) };
+    this.emit({ type: 'approval.requested', approval });
+    return approval;
+  }
+
+  /** An approval can't be decided twice; returns false for an unknown or decided one. */
+  decide(approvalId, decision) {
+    const entry = this.approvals.get(approvalId);
+    if (!entry || entry.decision) return false;
+    const clean = {
+      approved: Boolean(decision?.approved),
+      ...(typeof decision?.optionId === 'string' ? { optionId: decision.optionId } : {}),
+      ...(typeof decision?.note === 'string' && decision.note.trim() ? { note: decision.note.trim().slice(0, 4000) } : {}),
+    };
+    this.emit({ type: 'approval.decided', approvalId, decision: clean });
+    for (const resolve of this.waiters.get(approvalId) ?? []) resolve(clean);
+    this.waiters.delete(approvalId);
+    return true;
+  }
+
+  approvalStatus(approvalId) {
+    const entry = this.approvals.get(approvalId);
+    if (!entry) return { status: 'unknown' };
+    return entry.decision ? { status: 'decided', decision: entry.decision, approval: entry.approval } : { status: 'waiting', approval: entry.approval };
+  }
+
+  /** Waits until a decision arrives or the time runs out. */
+  waitForDecision(approvalId, timeoutMs) {
+    const current = this.approvalStatus(approvalId);
+    if (current.status !== 'waiting') return Promise.resolve(current);
+    return new Promise((resolve) => {
+      const done = (decision) => { clearTimeout(timer); resolve({ status: 'decided', decision, approval: current.approval }); };
+      const timer = setTimeout(() => {
+        this.waiters.get(approvalId)?.delete(done);
+        resolve({ status: 'waiting', approval: current.approval });
+      }, timeoutMs);
+      if (!this.waiters.has(approvalId)) this.waiters.set(approvalId, new Set());
+      this.waiters.get(approvalId).add(done);
+    });
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-single/
+workspace/channels/*
+!workspace/channels/.gitkeep
+workspace/.office/
+.claude/settings.local.json
+apps/render/public/job/
+workspace/office.config.json
+.claude/
+.mcp.json
+.DS_Store

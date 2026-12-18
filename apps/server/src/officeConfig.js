@@ -1,0 +1,38 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { projectRoot } from './config.js';
+
+export const configFile = path.join(projectRoot, 'workspace', 'office.config.json');
+
+/** Allowed values for each setting. Claude reads the same file to pick the tools it uses. */
+export const choices = {
+  language: ['tr', 'en'],
+  voice: ['ai33', 'elevenlabs', 'manual'],
+  images: ['flow', 'higgsfield', 'topview', 'manual'],
+  video: ['none', 'flow', 'higgsfield', 'topview'],
+};
+
+export function readConfig(file = configFile) {
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    return data && typeof data === 'object' ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Merges only known keys with allowed values; anything else is ignored. */
+export function updateConfig(patch, file = configFile) {
+  const current = readConfig(file);
+  const next = { ...current, providers: { ...(current.providers ?? {}) } };
+  if (choices.language.includes(patch?.language)) next.language = patch.language;
+  for (const key of ['voice', 'images', 'video']) {
+    const value = patch?.providers?.[key];
+    if (choices[key].includes(value)) next.providers[key] = value;
+  }
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
+
+export const configLanguage = (file = configFile) => (readConfig(file).language === 'tr' ? 'tr' : 'en');

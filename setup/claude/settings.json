@@ -1,0 +1,68 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "mcp__office",
+      "WebSearch",
+      "WebFetch",
+      "Skill",
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(npm run office)",
+      "Bash(npm run office:stop)",
+      "Bash(npm run setup)",
+      "Bash(npm run render *)",
+      "Bash(npm run doc *)",
+      "Bash(npm run fetch *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ensure-office.mjs\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:5174/hooks",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:5174/hooks",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:5174/hooks",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
