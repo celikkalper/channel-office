@@ -37,7 +37,7 @@ The user may type these in either language.
 | Open office / Close office | Ofisi aç / Ofisi kapat | Opening and closing |
 | New channel | Yeni kanal kur | New channel |
 | Connect existing channel | Mevcut kanalı bağla | Existing channel |
-| Connect YouTube | YouTube'u bağla | YouTube connection |
+| Connect YouTube (for a channel) | YouTube'u bağla | YouTube connection |
 | Go back / Restore | Geri al | Versions |
 | Channel analysis | Kanal analizi | Channel analysis |
 | Add existing document | Hazır doküman ekle | Add existing document |
@@ -64,7 +64,7 @@ Ask, one question at a time, and write the answers to `workspace/office.config.j
 3. **Images:** `flow`, `higgsfield`, `topview` or `manual`.
 4. **Video clips** (optional moving shots instead of still images): `none`, `flow`, `higgsfield` or `topview`.
 5. **Music** and 6. **Sound effects:** `youtube` (YouTube Studio's Audio Library, through the user's browser signed in to YouTube), `library` (the user's own files in `workspace/library/music/` and `workspace/library/sfx/`), `elevenlabs` or `none`.
-7. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow.
+7. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow. Each channel gets its own connection, so this is done per channel, not once for the office.
 
 After each provider choice, check that its tools are available in this session. If not, tell the user how to connect it (table below) and that they need a new chat afterwards. The language can also be switched with the TR/EN buttons on the office screen; that writes the same file.
 
@@ -120,6 +120,7 @@ The `office` MCP server keeps the screen up to date:
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
+| `youtube.json` | Channel id and title this folder is connected to (no secrets) | Upload, office |
 | `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
@@ -163,9 +164,13 @@ For a channel that already has videos. Stages: `intake` Channel / Kanal · `data
 
 ### YouTube connection
 
-1. Run `npm run youtube -- status`. If it prints the setup steps, show them to the user: they create their own Google Cloud project, enable YouTube Data API v3, add themselves as a test user and save a "Desktop app" OAuth client file to `~/.channel-office/google-client.json`. Never ask for the file's contents in the chat.
-2. Then run `npm run youtube -- connect`; Google opens in the browser and the user allows access. The token stays in `~/.channel-office/`, outside the project.
-3. Tell the user: uploads start as private unless they choose otherwise, and if their Google project is not verified YouTube may keep API uploads private until they change it in Studio.
+One connection **per channel folder**, so the user can run channels on different Google accounts, and connecting a new channel never replaces another. The Google Cloud client (`google-client.json`) is made once and shared.
+
+1. Run `npm run youtube -- status`. If it prints the setup steps, show them to the user: they create their own Google Cloud project, enable YouTube Data API v3, add every Google account they will connect as a test user and save a "Desktop app" OAuth client file to `~/.channel-office/google-client.json`. Never ask for the file's contents in the chat. If it lists channels, tell the user which ones are connected.
+2. Ask which channel it is for (if there is only one channel folder, use it). Then run `npm run youtube -- connect "<channel folder>"`; Google opens in the browser and the user chooses **that channel's own Google account** and allows access. The tokens stay in `~/.channel-office/tokens/`, outside the project. Show the channel name the command prints and ask the user to confirm it is the right one; if not, connect again with the right account.
+3. Someone who connected before this change has one older connection: `status` says so; if it is the account of the channel in question, run `connect "<channel folder>" --use-current` to move it, otherwise connect normally.
+4. Every `videos`, `brand` and `upload` command uses the connection of the channel folder it is given and stops if the account no longer has that channel. Never run them for a folder whose channel is not connected; run `npm run youtube -- status "<channel folder>"` to check one.
+5. Tell the user: uploads start as private unless they choose otherwise, and if their Google project is not verified YouTube may keep API uploads private until they change it in Studio.
 
 ### Channel analysis (with a master prompt)
 
@@ -200,7 +205,7 @@ Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `r
 7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
 9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
-10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
+10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`, and **which YouTube channel it goes to** (the `title` in the channel folder's `youtube.json`, or the line `npm run youtube -- status "<channel folder>"` prints). If the channel has no connection, offer `manual` or the "YouTube connection" flow first. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
 
 ### New script
 
@@ -226,4 +231,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run youtube -- connect|status|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.

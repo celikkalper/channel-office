@@ -88,9 +88,11 @@ The office uploads with YouTube's official Data API through your own Google Clou
 
 1. Create a project at [Google Cloud Console](https://console.cloud.google.com), enable **YouTube Data API v3**, set up the OAuth consent screen as External and add yourself as a test user.
 2. Create an **OAuth client ID** of type **Desktop app** and save its JSON file as `~/.channel-office/google-client.json` (on Windows `C:\Users\<you>\.channel-office\google-client.json`).
-3. Run `npm run youtube -- connect` (or tell Claude `Connect YouTube`) and allow access in the browser.
+3. Run `npm run youtube -- connect "workspace/channels/<channel>"` (or tell Claude `Connect YouTube`) and, in the browser, choose **that channel's own Google account** and allow access. Add every Google account you will connect as a test user in step 1.
 
-Uploads start as **private** unless you choose otherwise, with title, description, tags, thumbnail and captions. Google may keep uploads from unverified projects private; you can make them public in YouTube Studio. The token stays in `~/.channel-office/`, outside the project.
+Every channel has its own connection, so you can run channels on different accounts and connecting a new one never replaces another. `npm run youtube -- status` lists them; uploads, `brand` and `videos` always use the connection of the channel folder they are given and stop if that account no longer has the channel.
+
+Uploads start as **private** unless you choose otherwise, with title, description, tags, thumbnail and captions. Google may keep uploads from unverified projects private; you can make them public in YouTube Studio. The tokens stay in `~/.channel-office/tokens/`, outside the project.
 
 ## Restore points
 

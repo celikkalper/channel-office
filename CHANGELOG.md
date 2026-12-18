@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.3.0
+
+- One YouTube connection per channel: `npm run youtube -- connect "<channel folder>"` ties that folder to its own Google account, so channels on different accounts work side by side and connecting a new one no longer replaces the old one. `status` lists them, `status "<channel folder>"` checks one live.
+- Upload, `brand` and `videos` use the connection of the channel folder they are given and stop if the account does not have that channel any more; the upload approval shows the channel name and `upload.json` records it. The channel folder gets a `youtube.json` (channel id and title, no secrets).
+- An older single connection can be moved to a channel with `connect "<channel folder>" --use-current`.
+
 ## 1.2.1
 
 - Banner: `npm run banner` builds the banner once, at TV size (2560 x 1440), with the logo, channel name and tagline always inside the central 1546 x 423 area that phones show. It also writes `brand/previews/` (TV, desktop, tablet, mobile). The image provider only makes the text-free background. `youtube brand` refuses a banner that is not 2560 x 1440.

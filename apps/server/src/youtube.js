@@ -1,16 +1,27 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 /**
  * YouTube uploads with the user's own Google Cloud OAuth client (a "Desktop app" client).
- * Secrets stay outside the project: ~/.channel-office/google-client.json and youtube-token.json.
+ * Secrets stay outside the project: ~/.channel-office/google-client.json and youtube-token.json (old single connection)
+ * and tokens/<channel folder>.json (one connection per channel).
  */
 export const secretsDir = process.env.CHANNEL_OFFICE_SECRETS || path.join(os.homedir(), '.channel-office');
 const clientFile = () => path.join(secretsDir, 'google-client.json');
-const tokenFile = () => path.join(secretsDir, 'youtube-token.json');
+const legacyTokenFile = () => path.join(secretsDir, 'youtube-token.json');
+const tokensDir = () => path.join(secretsDir, 'tokens');
+
+/** One connection per channel folder; the folder name (slug) is the key. Only safe file-name characters are allowed. */
+export function connectionSlug(value) {
+  const slug = String(value ?? '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(slug)) throw new Error('Invalid channel name for a YouTube connection');
+  return slug;
+}
+export const tokenFileFor = (slug) => path.join(tokensDir(), `${connectionSlug(slug)}.json`);
+const tokenFile = (slug) => (slug ? tokenFileFor(slug) : legacyTokenFile());
 const scopes = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.force-ssl'];
 const chunkSize = 8 * 1024 * 1024;
 
@@ -22,13 +33,37 @@ export function readClient(file = clientFile()) {
   return { id: client.client_id, secret: client.client_secret };
 }
 
-const saveToken = (token) => {
-  mkdirSync(secretsDir, { recursive: true });
-  writeFileSync(tokenFile(), JSON.stringify(token, null, 2), { mode: 0o600 });
+const saveToken = (token, slug) => {
+  mkdirSync(slug ? tokensDir() : secretsDir, { recursive: true });
+  writeFileSync(tokenFile(slug), JSON.stringify(token, null, 2), { mode: 0o600 });
 };
 
+/** Keeps the connected channel's id and title next to its token, so a later run can check it is the right channel. */
+export function rememberChannel(slug, channel) {
+  const file = tokenFile(slug);
+  const token = JSON.parse(readFileSync(file, 'utf8'));
+  saveToken({ ...token, channel: { id: channel.id, title: channel.title }, connectedAt: new Date().toISOString() }, slug);
+}
+
+/** Copies the old single connection to a channel (for users who connected before there was one connection per channel). */
+export function adoptLegacyConnection(slug) {
+  if (!existsSync(legacyTokenFile())) throw new Error('There is no earlier YouTube connection to reuse');
+  saveToken(JSON.parse(readFileSync(legacyTokenFile(), 'utf8')), slug);
+}
+
+export const hasLegacyConnection = () => existsSync(legacyTokenFile());
+
+/** Every channel that has its own connection: [{ slug, channelId, title, connectedAt }]. No secrets. */
+export function listConnections() {
+  if (!existsSync(tokensDir())) return [];
+  return readdirSync(tokensDir()).filter((name) => name.endsWith('.json')).sort().map((name) => {
+    const token = JSON.parse(readFileSync(path.join(tokensDir(), name), 'utf8'));
+    return { slug: name.slice(0, -5), channelId: token.channel?.id ?? null, title: token.channel?.title ?? null, connectedAt: token.connectedAt ?? null };
+  });
+}
+
 /** Opens Google's consent page in the browser and waits for the redirect on a local port. */
-export async function authorize({ open, log = console.log, fetchImpl = fetch }) {
+export async function authorize({ open, log = console.log, fetchImpl = fetch, slug = null }) {
   const client = readClient();
   if (!client) throw new Error(`Missing ${clientFile()}`);
   const verifier = randomBytes(32).toString('base64url');
@@ -59,7 +94,7 @@ export async function authorize({ open, log = console.log, fetchImpl = fetch }) 
     setTimeout(() => { server.close(); reject(new Error('Timed out waiting for Google')); }, 10 * 60 * 1000).unref();
   });
   const token = await exchange({ code, code_verifier: verifier, redirect_uri: redirectUri, grant_type: 'authorization_code' }, client, fetchImpl);
-  saveToken(token);
+  saveToken(token, slug);
   return token;
 }
 
@@ -74,13 +109,14 @@ async function exchange(params, client, fetchImpl) {
   return { ...data, expires_at: Date.now() + (data.expires_in ?? 3600) * 1000 };
 }
 
-export async function accessToken({ fetchImpl = fetch } = {}) {
-  if (!existsSync(tokenFile())) throw new Error('YouTube is not connected yet. Run: npm run youtube -- connect');
-  const token = JSON.parse(readFileSync(tokenFile(), 'utf8'));
+export async function accessToken({ fetchImpl = fetch, slug = null } = {}) {
+  const where = slug ? ` "workspace/channels/${slug}"` : '';
+  if (!existsSync(tokenFile(slug))) throw new Error(`YouTube is not connected for this channel yet. Run: npm run youtube -- connect${where}`);
+  const token = JSON.parse(readFileSync(tokenFile(slug), 'utf8'));
   if (token.access_token && token.expires_at > Date.now() + 60_000) return token.access_token;
-  if (!token.refresh_token) throw new Error('The YouTube connection expired. Run: npm run youtube -- connect');
+  if (!token.refresh_token) throw new Error(`The YouTube connection expired. Run: npm run youtube -- connect${where}`);
   const fresh = await exchange({ refresh_token: token.refresh_token, grant_type: 'refresh_token' }, readClient(), fetchImpl);
-  saveToken({ ...token, ...fresh });
+  saveToken({ ...token, ...fresh }, slug);
   return fresh.access_token;
 }
 
