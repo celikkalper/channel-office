@@ -9,14 +9,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accessToken, addCaptions, myVideos, authorize, readClient, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
 import { msg } from './lang.mjs';
+import { activity } from './office-activity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const channels = path.join(root, 'workspace', 'channels');
 const [command, target, ...flags] = process.argv.slice(2);
 
+let busyAgent = null;
 function fail(text) {
   console.error(text);
-  process.exit(1);
+  if (!busyAgent) process.exit(1);
+  // Tell the office first; callers await the result, so the script stops here.
+  return activity(busyAgent, 'finish', text).then(() => process.exit(1));
 }
 
 function openBrowser(url) {
@@ -76,16 +80,19 @@ if (command === 'connect') {
     fail(msg(`Bu video zaten yüklendi: ${previous.url}. Yine de yüklemek için --again ekle.`, `This video was already uploaded: ${previous.url}. Add --again to upload it anyway.`));
   }
   const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+  busyAgent = 'publishPlanner';
+  await activity(busyAgent, 'start', msg('Video YouTube\'a yükleniyor', 'Uploading the video to YouTube'));
   const resource = videoResource(meta);
   const token = await accessToken().catch((error) => fail(error.message));
   console.log(msg(`Yükleniyor (${(statSync(video).size / 1e6).toFixed(0)} MB, ${resource.status.privacyStatus})...`, `Uploading (${(statSync(video).size / 1e6).toFixed(0)} MB, ${resource.status.privacyStatus})...`));
   let shown = -1;
   const uploaded = await uploadVideo({
     file: video, resource, token,
-    onProgress: (share) => { const percent = Math.floor(share * 10) * 10; if (percent > shown) { shown = percent; console.log(`%${percent}`); } },
+    onProgress: (share) => { const percent = Math.floor(share * 10) * 10; if (percent > shown) { shown = percent; console.log(`%${percent}`); activity(busyAgent, 'progress', msg(`Yükleniyor: %${percent}`, `Uploading: ${percent}%`)); } },
   }).catch((error) => fail(error.message));
   const result = { videoId: uploaded.id, url: `https://youtu.be/${uploaded.id}`, studio: `https://studio.youtube.com/video/${uploaded.id}/edit`, privacy: uploaded.status?.privacyStatus, uploadedAt: new Date().toISOString(), notes: [] };
 
+  await activity(busyAgent, 'progress', msg('Kapak ve altyazı ekleniyor', 'Adding thumbnail and captions'));
   const thumbnail = path.join(folder, meta.thumbnail ?? 'covers/cover-1.png');
   if (existsSync(thumbnail)) {
     await setThumbnail({ videoId: uploaded.id, file: thumbnail, token })
@@ -100,6 +107,8 @@ if (command === 'connect') {
   }
   writeFileSync(resultFile, `${JSON.stringify(result, null, 2)}\n`);
   console.log(msg(`Yüklendi: ${result.url} (${result.privacy})`, `Uploaded: ${result.url} (${result.privacy})`));
+  await activity(busyAgent, 'finish', msg(`Yüklendi: ${result.url}`, `Uploaded: ${result.url}`));
+  busyAgent = null;
   for (const note of result.notes) console.log(`- ${note}`);
   if (result.privacy === 'private' && meta.privacy && meta.privacy !== 'private' && !meta.publishAt) {
     console.log(msg('Not: video özel olarak kaldı. Google projen doğrulanmamışsa YouTube API yüklemelerini özel tutar; Studio\'dan herkese açık yapabilirsin.',

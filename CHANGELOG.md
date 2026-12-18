@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.1.1
+
+- Fixed: while a video was uploading to YouTube, every worker on the office screen showed as idle. The upload now shows the publish planner as working, with the upload percentage, and finishes or reports the error on screen.
+
 ## 1.1.0 — 2026-12-18
 
 - Agents keep working (and animating) after a failed tool call such as a page that won't open; only a real stop marks them as failed.

@@ -162,6 +162,16 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, prom
         store.emit({ type: 'job.finished' });
         return send(response, 200, { ok: true }, origin);
       }
+      if (request.method === 'POST' && url.pathname === '/activity') {
+        // Work done by a command (e.g. the YouTube upload) instead of an agent: shows the agent as working on screen.
+        const { agentId, phase, text: note } = await readJson(request);
+        if (!agentIds.has(agentId)) return send(response, 400, { error: 'Unknown agent' }, origin);
+        const line = text(note, 280);
+        if (phase === 'start') store.emit({ type: 'agent.started', agentId, task: line });
+        else if (phase === 'finish') store.emit({ type: 'agent.finished', agentId, output: line });
+        else store.emit({ type: 'agent.progressed', agentId, text: line });
+        return send(response, 200, { ok: true }, origin);
+      }
       if (request.method === 'POST' && url.pathname === '/notes') {
         const { agentId, text: note } = await readJson(request);
         if (!agentIds.has(agentId)) return send(response, 400, { error: 'Bilinmeyen ajan' }, origin);

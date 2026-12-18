@@ -195,7 +195,7 @@ Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `r
 7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
 9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
-10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. On `auto`, run `npm run youtube -- upload "<video folder>"` and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
+10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
 
 ### New script
 

@@ -195,3 +195,19 @@ test('YouTube upload sends metadata, resumes in pieces and stays private by defa
   assert.deepEqual(calls.map((call) => call.range).filter(Boolean), ['bytes 0-8388607/9437184', 'bytes 8388608-9437183/9437184']);
   assert.match(calls[0].url, /uploadType=resumable/);
 });
+
+test('a command such as the upload can show an agent as working', async () => {
+  const store = new OfficeStore();
+  const server = createOfficeServer(store, { configFile: path.join(mkdtempSync(path.join(tmpdir(), 'config-')), 'office.config.json') }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (body) => fetch(`${base}/activity`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await post({ agentId: 'publishPlanner', phase: 'start', text: 'Uploading' })).status, 200);
+  assert.equal(store.isAgentWorking('publishPlanner'), true);
+  await post({ agentId: 'publishPlanner', phase: 'progress', text: 'Uploading: 40%' });
+  assert.equal(store.isAgentWorking('publishPlanner'), true);
+  await post({ agentId: 'publishPlanner', phase: 'finish', text: 'Uploaded' });
+  assert.equal(store.isAgentWorking('publishPlanner'), false);
+  assert.equal((await post({ agentId: 'nobody', phase: 'start', text: 'x' })).status, 400);
+  server.close();
+});
