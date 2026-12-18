@@ -6,7 +6,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { agentIds } from './agentNames.js';
+import { agentIdByName, agentIds } from './agentNames.js';
 import { serverUrl } from './config.js';
 
 const waitSlice = Number(process.env.OFFICE_WAIT_MS ?? 45_000);
@@ -78,6 +78,16 @@ server.registerTool('office_rename_job', {
   description: 'Renames the job, e.g. after the topic is chosen.',
   inputSchema: { title: z.string(), folder: z.string().optional().describe('The job folder, if it was just created') },
 }, ({ title, folder }) => guarded(async () => { await call('/jobs/rename', { title, folder }); return 'Job renamed.'; }));
+
+server.registerTool('office_agent_settings', {
+  description: 'The user\'s settings for each agent (set on the office screen): enabled, model and standing notes. Call it once at the start of a job '
+    + 'and again if the user says they changed something. Use it when briefing agents (see CLAUDE.md).',
+  inputSchema: {},
+}, () => guarded(async () => {
+  const settings = await call('/agents/settings', null, 'GET');
+  const names = Object.fromEntries(Object.entries(agentIdByName).map(([name, id]) => [id, name]));
+  return Object.entries(settings).map(([id, value]) => `${names[id] ?? id}: ${value.enabled ? 'on' : 'OFF (do not use; tell the user)'} · model ${value.model}${value.notes ? ` · notes: ${value.notes.replace(/\s+/g, ' ')}` : ''}`).join('\n');
+}));
 
 server.registerTool('office_list_versions', {
   description: 'Lists the restore points of the current job folder (or the given one), newest first.',

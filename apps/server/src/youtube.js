@@ -223,3 +223,40 @@ export async function myVideos({ token, limit = 200, fetchImpl = fetch }) {
   }
   return { channel: { id: channel.items[0].id, title: channel.items[0].snippet.title }, videos };
 }
+
+/** Channel banner (and description/keywords) on the connected channel. The profile picture has no API; the user sets it in Studio. */
+export async function applyChannelBranding({ banner, watermark, description, keywords, country, token, fetchImpl = fetch }) {
+  const current = (await (await api('https://www.googleapis.com/youtube/v3/channels?part=brandingSettings&mine=true', {}, token, fetchImpl)).json()).items?.[0];
+  if (!current) throw new Error('No YouTube channel found on this account');
+  const done = [];
+  const branding = { channel: { ...(current.brandingSettings?.channel ?? {}) }, image: { ...(current.brandingSettings?.image ?? {}) } };
+  if (description) branding.channel.description = description.slice(0, 1000);
+  if (keywords) branding.channel.keywords = keywords.map((word) => (/\s/.test(word) ? `"${word}"` : word)).join(' ').slice(0, 500);
+  if (country) branding.channel.country = country;
+  if (banner) {
+    const type = /\.png$/i.test(banner) ? 'image/png' : 'image/jpeg';
+    const uploaded = await (await api('https://www.googleapis.com/upload/youtube/v3/channelBanners/insert?uploadType=media', {
+      method: 'POST', headers: { 'content-type': type }, body: readFileSync(banner),
+    }, token, fetchImpl)).json();
+    branding.image.bannerExternalUrl = uploaded.url;
+    done.push('banner');
+  }
+  if (description || keywords || country) done.push('description');
+  await api('https://www.googleapis.com/youtube/v3/channels?part=brandingSettings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: current.id, brandingSettings: branding }),
+  }, token, fetchImpl);
+  if (watermark) {
+    const boundary = `co${randomBytes(8).toString('hex')}`;
+    const metadata = JSON.stringify({ timing: { type: 'offsetFromStart', offsetMs: 0 }, position: { type: 'corner', cornerPosition: 'topRight' } });
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\ncontent-type: image/png\r\n\r\n`),
+      readFileSync(watermark),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    await api(`https://www.googleapis.com/upload/youtube/v3/watermarks/set?channelId=${encodeURIComponent(current.id)}&uploadType=multipart`, {
+      method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body,
+    }, token, fetchImpl);
+    done.push('watermark');
+  }
+  return { channelId: current.id, done };
+}

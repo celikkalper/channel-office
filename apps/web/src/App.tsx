@@ -206,7 +206,7 @@ export function App() {
           : <NewJob finished={office.jobFinished} prompts={prompts} onStart={start} onOpenPrompts={openPrompts} />)}
 
         {selected ? (
-          <AgentDetail id={selected} state={office.agents[selected]} onClose={() => setSelected(null)} />
+          <AgentDetail id={selected} state={office.agents[selected]} live={live} onClose={() => setSelected(null)} />
         ) : (
           <section className="lists">
             <div className="tabs" role="tablist" aria-label="Panel">

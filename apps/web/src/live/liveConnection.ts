@@ -86,3 +86,16 @@ export async function restoreVersion(id: string): Promise<void> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(response.status === 409 ? 'busy' : (body as { error?: string }).error ?? `HTTP ${response.status}`);
 }
+
+export interface AgentSettings { enabled: boolean; model: 'inherit' | 'haiku' | 'sonnet' | 'opus'; notes: string }
+
+export async function loadAgentSettings(id: string): Promise<AgentSettings> {
+  const response = await fetch(`${serverUrl}/agents/settings`);
+  if (!response.ok) throw new Error(`agent settings ${response.status}`);
+  return ((await response.json()) as Record<string, AgentSettings>)[id];
+}
+
+export async function saveAgentSettings(id: string, settings: AgentSettings): Promise<void> {
+  const response = await fetch(`${serverUrl}/agents/${id}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings) });
+  if (!response.ok) throw new Error(`agent settings ${response.status}`);
+}

@@ -200,3 +200,12 @@ textarea::placeholder { color: var(--soft); }
 .versions span { color: var(--soft); font-size: 14px; }
 .versions li > button { justify-self: start; }
 .versions .confirm p { margin: 0 0 8px; }
+
+.agent-settings { display: grid; gap: 12px; margin: 18px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.agent-settings h3 { margin: 0; }
+.agent-settings .hint { margin: 0; color: var(--soft); font-size: 14px; }
+.agent-settings label { display: grid; gap: 6px; font-size: 14px; }
+.agent-settings label.check { display: flex; align-items: center; gap: 8px; }
+.agent-settings select { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--hover); font: inherit; color: inherit; }
+.agent-settings .actions { display: flex; align-items: center; gap: 12px; }
+.agent-settings .saved { color: var(--soft); font-size: 14px; }

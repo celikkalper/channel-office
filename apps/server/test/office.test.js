@@ -9,7 +9,8 @@ import { createOfficeServer } from '../src/server.js';
 import { configLanguage, readConfig, updateConfig } from '../src/officeConfig.js';
 import { createPromptLibrary } from '../src/prompts.js';
 import { createVersionStore } from '../src/versions.js';
-import { uploadVideo, videoResource } from '../src/youtube.js';
+import { applyChannelBranding, uploadVideo, videoResource } from '../src/youtube.js';
+import { readAgentSettings, updateAgentSettings } from '../src/agentSettings.js';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -210,4 +211,36 @@ test('a command such as the upload can show an agent as working', async () => {
   assert.equal(store.isAgentWorking('publishPlanner'), false);
   assert.equal((await post({ agentId: 'nobody', phase: 'start', text: 'x' })).status, 400);
   server.close();
+});
+
+test('agent settings are kept per agent and unknown values are ignored', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'agents-')), 'agent-settings.json');
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: true, model: 'inherit', notes: '' });
+  updateAgentSettings('scriptwriter', { model: 'opus', notes: 'Plain language', enabled: false }, file);
+  updateAgentSettings('scriptwriter', { model: 'gpt-9' }, file);
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: false, model: 'opus', notes: 'Plain language' });
+  assert.equal(readAgentSettings(file).planner.enabled, true);
+  assert.equal(updateAgentSettings('nobody', { enabled: false }, file), null);
+});
+
+test('channel identity puts banner, description and watermark on the channel', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'brand-'));
+  const banner = path.join(dir, 'banner.png');
+  const watermark = path.join(dir, 'watermark.png');
+  writeFileSync(banner, 'png'); writeFileSync(watermark, 'png');
+  const calls = [];
+  const fakeFetch = async (url, init = {}) => {
+    calls.push([init.method ?? 'GET', url, init.body]);
+    const json = (data) => ({ ok: true, status: 200, json: async () => data });
+    if (url.includes('channels?part=brandingSettings&mine')) return json({ items: [{ id: 'UC1', brandingSettings: { channel: { title: 'Demo' }, image: {} } }] });
+    if (url.includes('channelBanners/insert')) return json({ url: 'https://yt/banner' });
+    return json({});
+  };
+  const result = await applyChannelBranding({ banner, watermark, description: 'About', keywords: ['bread', 'slow baking'], country: 'TR', token: 't', fetchImpl: fakeFetch });
+  assert.deepEqual(result, { channelId: 'UC1', done: ['banner', 'description', 'watermark'] });
+  const update = JSON.parse(calls.find(([method, url]) => method === 'PUT' && url.includes('part=brandingSettings'))[2]);
+  assert.equal(update.brandingSettings.image.bannerExternalUrl, 'https://yt/banner');
+  assert.equal(update.brandingSettings.channel.title, 'Demo');
+  assert.equal(update.brandingSettings.channel.keywords, 'bread "slow baking"');
+  assert.ok(calls.some(([, url]) => url.includes('watermarks/set?channelId=UC1')));
 });

@@ -1,13 +1,14 @@
 // Usage:
 //   npm run youtube -- connect                 connects your YouTube channel (opens Google in the browser)
 //   npm run youtube -- status                  shows which channel is connected
+//   npm run youtube -- brand "<channel folder>"  puts brand/banner.png, description and keywords from brand/brand.json on the channel
 //   npm run youtube -- upload "<video folder>"  uploads output/video.mp4 with publish.json, thumbnail and captions
 //   npm run youtube -- videos "<channel folder>" saves the connected channel's videos and stats to research/my-videos.json and .md
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { accessToken, addCaptions, myVideos, authorize, readClient, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
+import { accessToken, addCaptions, applyChannelBranding, myVideos, authorize, readClient, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
 import { msg } from './lang.mjs';
 import { activity } from './office-activity.mjs';
 
@@ -16,6 +17,11 @@ const channels = path.join(root, 'workspace', 'channels');
 const [command, target, ...flags] = process.argv.slice(2);
 
 let busyAgent = null;
+// Ctrl+C or a closed window must not leave the worker "working" on the office screen.
+process.on('SIGINT', () => {
+  const done = busyAgent ? activity(busyAgent, 'finish', msg('Yükleme durduruldu', 'Upload stopped')) : Promise.resolve();
+  done.finally(() => process.exit(130));
+});
 function fail(text) {
   console.error(text);
   if (!busyAgent) process.exit(1);
@@ -67,6 +73,26 @@ if (command === 'connect') {
   const rows = videos.map((video) => `| ${video.publishedAt.slice(0, 10)} | ${video.title.replace(/\|/g, '/')} | ${video.duration.replace('PT', '').toLowerCase()} | ${video.views} | ${video.likes} | ${video.comments} |`);
   writeFileSync(path.join(folder, 'research', 'my-videos.md'), `# ${channel.title}\n\n| Date | Title | Length | Views | Likes | Comments |\n| --- | --- | --- | --- | --- | --- |\n${rows.join('\n')}\n`);
   console.log(msg(`${videos.length} video kaydedildi: research/my-videos.json`, `${videos.length} videos saved: research/my-videos.json`));
+} else if (command === 'brand') {
+  const folder = path.resolve(root, target ?? '');
+  if (!target || !folder.startsWith(channels + path.sep)) fail(msg('Kanal klasörü workspace/channels altında olmalı.', 'The channel folder must be under workspace/channels.'));
+  const brandDir = path.join(folder, 'brand');
+  const metaFile = path.join(brandDir, 'brand.json');
+  const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, 'utf8')) : {};
+  const banner = path.join(brandDir, 'banner.png');
+  const watermark = path.join(brandDir, 'watermark.png');
+  if (!existsSync(banner) && !meta.description) fail(msg('brand/banner.png veya brand/brand.json yok; önce kapak ve marka tasarımcısı kanal kimliğini hazırlamalı.', 'brand/banner.png or brand/brand.json is missing; the cover and brand designer prepares the channel identity first.'));
+  const token = await accessToken().catch((error) => fail(error.message));
+  const result = await applyChannelBranding({
+    banner: existsSync(banner) ? banner : null, watermark: existsSync(watermark) ? watermark : null,
+    description: meta.description, keywords: meta.keywords, country: meta.country, token,
+  }).catch((error) => fail(error.message));
+  writeFileSync(path.join(brandDir, 'applied.json'), `${JSON.stringify({ ...result, appliedAt: new Date().toISOString() }, null, 2)}\n`);
+  console.log(msg(`Kanala işlendi: ${result.done.join(', ')}`, `Applied to the channel: ${result.done.join(', ')}`));
+  if (existsSync(path.join(brandDir, 'logo.png'))) {
+    console.log(msg('Profil resmi (brand/logo.png) için YouTube API yok. Studio → Özelleştirme → Markalaşma → Profil resmi bölümünden yükle.',
+      'YouTube has no API for the profile picture (brand/logo.png). Upload it in Studio → Customization → Branding → Profile picture.'));
+  }
 } else if (command === 'upload') {
   const folder = path.resolve(root, target ?? '');
   if (!target || !folder.startsWith(channels + path.sep)) fail(msg('Video klasörü workspace/channels altında olmalı.', 'The video folder must be under workspace/channels.'));
@@ -78,6 +104,11 @@ if (command === 'connect') {
   if (existsSync(resultFile) && !flags.includes('--again')) {
     const previous = JSON.parse(readFileSync(resultFile, 'utf8'));
     fail(msg(`Bu video zaten yüklendi: ${previous.url}. Yine de yüklemek için --again ekle.`, `This video was already uploaded: ${previous.url}. Add --again to upload it anyway.`));
+  }
+  const channelFolder = path.resolve(folder, '..', '..');
+  if (!existsSync(path.join(channelFolder, 'brand', 'applied.json')) && !flags.includes('--skip-brand')) {
+    fail(msg('Kanalın kimliği (banner, açıklama) henüz YouTube\'a işlenmedi. Önce kapak ve marka tasarımcısı brand/ dosyalarını hazırlasın, sonra `npm run youtube -- brand "<kanal klasörü>"` çalışsın. Yine de yüklemek için --skip-brand ekle.',
+      'The channel identity (banner, description) has not been applied to YouTube yet. Have the cover and brand designer prepare the brand/ files, then run `npm run youtube -- brand "<channel folder>"`. Add --skip-brand to upload anyway.'));
   }
   const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
   busyAgent = 'publishPlanner';
@@ -115,5 +146,5 @@ if (command === 'connect') {
       'Note: the video stayed private. If your Google project is not verified, YouTube keeps API uploads private; you can make it public in Studio.'));
   }
 } else {
-  fail(msg('Komutlar: connect, status, videos "<kanal klasörü>", upload "<video klasörü>"', 'Commands: connect, status, videos "<channel folder>", upload "<video folder>"'));
+  fail(msg('Komutlar: connect, status, videos "<kanal klasörü>", brand "<kanal klasörü>", upload "<video klasörü>"', 'Commands: connect, status, videos "<channel folder>", brand "<channel folder>", upload "<video folder>"'));
 }

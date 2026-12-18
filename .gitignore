@@ -13,3 +13,4 @@ workspace/office.config.json
 workspace/.versions/
 workspace/prompts/
 workspace/library/
+workspace/agent-settings.json

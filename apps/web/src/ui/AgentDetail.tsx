@@ -1,10 +1,45 @@
+import { useEffect, useState } from 'react';
+import { loadAgentSettings, saveAgentSettings, type AgentSettings } from '../live/liveConnection';
 import { getAgent, getDepartment } from '../domain/catalog';
 import type { AgentState } from '../domain/officeState';
 import type { AgentId } from '../domain/types';
 import { t } from '../i18n/strings';
 import { clock, statusText } from './text';
 
-export function AgentDetail({ id, state, onClose }: { id: AgentId; state: AgentState; onClose: () => void }) {
+function AgentSettingsForm({ id }: { id: AgentId }) {
+  const s = t();
+  const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    setSettings(null); setFailed(false); setSaved(false);
+    loadAgentSettings(id).then(setSettings).catch(() => setFailed(true));
+  }, [id]);
+  if (failed) return <p className="empty">{s.agentSettingsUnavailable}</p>;
+  if (!settings) return null;
+  const change = (patch: Partial<AgentSettings>) => { setSaved(false); setSettings({ ...settings, ...patch }); };
+  return (
+    <form className="agent-settings" onSubmit={(event) => { event.preventDefault(); saveAgentSettings(id, settings).then(() => setSaved(true)).catch(() => setFailed(true)); }}>
+      <h3>{s.agentSettings}</h3>
+      <p className="hint">{s.agentSettingsHelp}</p>
+      <label className="check"><input type="checkbox" checked={settings.enabled} onChange={(event) => change({ enabled: event.target.checked })} /> {s.agentEnabled}</label>
+      <label>{s.agentModel}
+        <select value={settings.model} onChange={(event) => change({ model: event.target.value as AgentSettings['model'] })}>
+          <option value="inherit">{s.agentModelInherit}</option>
+          <option value="haiku">{s.agentModelHaiku}</option>
+          <option value="sonnet">{s.agentModelSonnet}</option>
+          <option value="opus">{s.agentModelOpus}</option>
+        </select>
+      </label>
+      <label>{s.agentNotes}
+        <textarea rows={4} maxLength={2000} value={settings.notes} placeholder={s.agentNotesHint} onChange={(event) => change({ notes: event.target.value })} />
+      </label>
+      <div className="actions"><button type="submit" className="primary">{s.agentSave}</button>{saved && <span role="status" className="saved">{s.agentSaved}</span>}</div>
+    </form>
+  );
+}
+
+export function AgentDetail({ id, state, live, onClose }: { id: AgentId; state: AgentState; live?: boolean; onClose: () => void }) {
   const agent = getAgent(id);
   const department = getDepartment(agent.departmentId);
   const s = t();
@@ -17,6 +52,7 @@ export function AgentDetail({ id, state, onClose }: { id: AgentId; state: AgentS
         <dt>{s.delivers}</dt><dd>{agent.delivers}</dd>
         <dt>{s.tool}</dt><dd>{agent.tools.join(', ')}</dd>
       </dl>
+      {live && <AgentSettingsForm id={id} />}
       <h3>{s.runs}</h3>
       {state.runs.length === 0 && (
         <p className="empty">{id === 'nicheResearcher' ? s.nicheIdle : s.notYet}</p>

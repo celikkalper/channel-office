@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins } from './config.js';
 import { translateHook } from './hookTranslator.js';
+import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
 import { serveMedia, toMediaPath } from './media.js';
 import { createPromptLibrary } from './prompts.js';
 import { createVersionStore } from './versions.js';
@@ -41,7 +42,7 @@ function send(response, status, body, origin) {
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(store, { configFile = defaultConfigFile, promptsDir, versions = createVersionStore() } = {}) {
+export function createOfficeServer(store, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, promptsDir, versions = createVersionStore() } = {}) {
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
   /** The current job's folder (under workspace/channels): from the latest event that named one. */
   const jobFolder = () => [...store.events].reverse().find((event) => event.folder || event.type === 'job.started')?.folder ?? null;
@@ -76,6 +77,12 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, prom
       if (request.method === 'POST' && url.pathname === '/config') {
         const { language, providers } = await readJson(request);
         return send(response, 200, updateConfig({ language, providers }, configFile), origin);
+      }
+      if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile), origin);
+      const agentMatch = url.pathname.match(/^\/agents\/([A-Za-z]+)\/settings$/);
+      if (agentMatch && request.method === 'POST') {
+        const saved = updateAgentSettings(agentMatch[1], await readJson(request), agentSettingsFile);
+        return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/versions') {
         const folder = url.searchParams.get('folder') || jobFolder();

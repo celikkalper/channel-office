@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.2.0
+
+- Agent settings: open any agent on the office screen to switch it off, choose its model (Haiku, Sonnet, Opus) or give it standing notes. Claude reads them at the start of every job (`office_agent_settings`) and applies them when it briefs the agent.
+- Channel identity: new "Channel identity" and "Identity approval" stages in the new-channel flow. The cover and brand designer now makes a logo, a banner, a watermark and the channel description under `brand/`. `npm run youtube -- brand` puts the banner, description, keywords and watermark on the channel (the profile picture has no API; Studio steps are shown).
+- Upload guard: `npm run youtube -- upload` refuses until the identity has been applied (`--skip-brand` overrides).
+- Ctrl+C during an upload no longer leaves the publish planner "working".
+
 ## 1.1.1
 
 - Fixed: while a video was uploading to YouTube, every worker on the office screen showed as idle. The upload now shows the publish planner as working, with the upload percentage, and finishes or reports the error on screen.

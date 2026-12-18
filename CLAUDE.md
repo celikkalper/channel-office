@@ -120,6 +120,7 @@ The `office` MCP server keeps the screen up to date:
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
+| `brand/` | `logo.png`, `banner.png`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
 | `videos/<video-slug>/` | `research.md`, `script.md`, `scenes.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
@@ -130,6 +131,8 @@ If it's unclear which channel is meant, ask. If there is only one, use it.
 
 Agents don't see the chat. Every brief has: the goal, office language, channel folder, video folder, files to read, file to write, done criteria, what not to touch; and when relevant the master prompt path, the providers from `office.config.json`, the credit approval ("production approved" / "credits approved") and the user's note.
 
+**Agent settings.** The user sets each agent's model, on/off and standing notes on the office screen (open the agent, "Agent settings"). At the start of every job call `office_agent_settings` and again if the user says they changed something. When you start an agent: pass its `model` to the Agent tool unless it is `inherit`; add its standing notes to the brief under "Owner's standing notes"; if an agent is OFF, don't start it, say which stage is skipped and what the user will have to do themselves.
+
 If a checking agent says FIX on the same work a second time, stop the loop, show the report to the user and ask what to do.
 
 ## Workflows
@@ -138,13 +141,15 @@ Every flow starts by announcing its stages with `office_start_job`. Stage labels
 
 ### New channel
 
-Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` Niche choice / Niş seçimi (approval) · `brand` Brand and plan / Marka ve plan · `setupApproval` Setup approval / Kurulum onayı (approval).
+Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` Niche choice / Niş seçimi (approval) · `brand` Brand and plan / Marka ve plan · `identity` Channel identity / Kanal kimliği · `identityApproval` Identity approval / Kimlik onayı (approval) · `setupApproval` Setup approval / Kurulum onayı (approval).
 
 1. **Intake (you):** ask about interests, the video language, weekly time, monthly budget, whether they'll show their face, and whether they have a master prompt or an existing document. If they have a document, switch to "Add existing document".
 2. **Niche:** `niche-researcher` proposes three niches (`research/niches.md`); `trend-analyst` looks at breakout videos in each. Get approval before spending credits.
 3. **Niche choice:** `office_request_approval` kind `idea`, the three niches as options.
 4. **Brand and plan:** you write `profile.md` (offer three channel names). `cover-designer` writes `style.md`, `planner` writes `plan.md` (first 10 ideas). For the voice, list voices with the configured voice provider's tools, offer two or three, and write the choice to `style.md`.
-5. **Setup approval:** kind `report`, body: summary of profile, style and plan. The user creates the channel on YouTube; tell them the steps.
+5. **Channel identity:** `cover-designer` makes `brand/` (logo, banner, watermark, `brand.json`) as in its brief "channel identity"; give it "credits approved" only after the user approved the estimate. Never skip this stage: a channel must not get its first video without a logo and a banner.
+6. **Identity approval:** kind `report`, `media`: `brand/logo.png`, `brand/banner.png`; body: the description and keywords that will go on the channel. When approved and YouTube is connected, run `npm run youtube -- brand "<channel folder>"` (banner, description, keywords, watermark). The API cannot set the profile picture, so tell the user to upload `brand/logo.png` in Studio → Customization → Branding → Profile picture and wait until they say it is done. Without a YouTube connection give them the same Studio steps for all of it.
+7. **Setup approval:** kind `report`, body: summary of profile, style, plan and identity. The user creates the channel on YouTube first if it doesn't exist yet; tell them the steps.
 
 ### Existing channel
 
@@ -153,7 +158,7 @@ For a channel that already has videos. Stages: `intake` Channel / Kanal · `data
 1. **Channel:** ask for the channel URL or handle, the video language, what they want to improve, and whether they have a master prompt. Create `workspace/channels/<slug>/` and start the job with that folder.
 2. **Data:** if YouTube is connected (`npm run youtube -- status` works), run `npm run youtube -- videos "<channel folder>"` (own videos, views, likes, comments). Otherwise use public data (vidIQ or NexLev tools if available, else the public channel page) and ask the user to export from YouTube Studio (Analytics → Advanced mode → Export) into `research/studio/`.
 3. **Review:** `stats-analyst` writes `research/channel-review.md`; `trend-analyst` compares with similar channels (`research/trends.md`). With a master prompt, run "Channel analysis" instead and come back here for step 4.
-4. **Channel files:** you write `profile.md` from what the channel already is (name, niche, audience, tone, links); `cover-designer` writes `style.md` from the existing thumbnails and titles; `planner` writes `plan.md` with the next 10 ideas based on the review; record lessons in `lessons.md`.
+4. **Channel files:** if `brand/` is missing, offer the "channel identity" work from "New channel" (steps 5 and 6) for a channel that has no logo or banner yet. You write `profile.md` from what the channel already is (name, niche, audience, tone, links); `cover-designer` writes `style.md` from the existing thumbnails and titles; `planner` writes `plan.md` with the next 10 ideas based on the review; record lessons in `lessons.md`.
 5. **Setup approval:** kind `report`, body: a summary of the review and the files. From then on "New video", "Video results" and the rest work for this channel.
 
 ### YouTube connection
@@ -195,7 +200,7 @@ Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `r
 7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
 9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
-10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
+10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
 
 ### New script
 
@@ -221,4 +226,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run youtube -- connect|status|videos|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run youtube -- connect|status|videos|brand|upload`, `npm test`.
