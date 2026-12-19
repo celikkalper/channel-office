@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins } from './config.js';
-import { translateHook } from './hookTranslator.js';
+import { normalizeHook, translateHook } from './hookTranslator.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
 import { serveMedia, toMediaPath } from './media.js';
@@ -128,8 +128,8 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (request.method === 'GET' && url.pathname === '/events') return send(response, 200, { events: store.events }, origin);
 
       if (request.method === 'POST' && url.pathname === '/hooks') {
-        const payload = await readJson(request);
-        for (const { onlyIfWorking, ...event } of translateHook(payload, configLanguage(configFile))) {
+        const payloads = normalizeHook(await readJson(request));
+        for (const { onlyIfWorking, ...event } of payloads.flatMap((payload) => translateHook(payload, configLanguage(configFile)))) {
           if (onlyIfWorking && !store.isAgentWorking(event.agentId)) continue;
           store.emit(event);
         }

@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.7.0
+
+- **Gemini CLI and Antigravity:** `npm run setup:gemini` and `npm run setup:antigravity` set the office up for Google's agent tools next to Claude Code: a shared `GEMINI.md` (follow CLAUDE.md, with the differences), the 16 agents converted to each tool's format (tools mapped, Antigravity light agents on the flash tier), the `office` MCP server, and command hooks. Existing settings, MCP servers and your own `GEMINI.md` text are kept; running it again updates in place.
+- The office server understands Gemini CLI hooks (a subagent is a tool with its name) and Antigravity hooks (`invoke_subagent`), through `scripts/hook-forward.mjs`.
+- New MCP tool `office_agent_status`: the main agent can show an agent starting or finishing (used in Antigravity, where subagents run in the background).
+
 ## 1.6.1
 
 - Renders no longer take the whole processor: by default they use half of the cores at low priority (Chrome and ffmpeg included), so the computer stays usable. `"render": { "cores", "priority", "gpu" }` in `office.config.json` (asked in "Office settings") or `--fast` changes it.

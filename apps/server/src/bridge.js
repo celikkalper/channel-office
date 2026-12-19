@@ -112,6 +112,23 @@ server.registerTool('office_note', {
   inputSchema: { agentId: z.enum([...agentIds]), text: z.string().max(280) },
 }, (input) => guarded(async () => { await call('/notes', input); return 'Note written.'; }));
 
+server.registerTool('office_agent_status', {
+  description: 'Shows on the office screen that an agent started or finished. Claude Code and Gemini CLI report this by themselves; '
+    + 'in Antigravity (and wherever the screen does not show an agent working) call it when you start an agent and when its report comes back. '
+    + 'For a checking agent put its report in `report`, so the PASS/FIX verdict shows.',
+  inputSchema: {
+    agent: z.string().describe('The agent file name, e.g. scriptwriter or fact-checker'),
+    state: z.enum(['started', 'finished']),
+    task: z.string().max(400).optional().describe('What it was asked to do (started)'),
+    report: z.string().max(4000).optional().describe('Its final report (finished)'),
+  },
+}, ({ agent, state, task, report }) => guarded(async () => {
+  await call('/hooks', state === 'started'
+    ? { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: agent, description: task ?? '' } }
+    : { hook_event_name: 'SubagentStop', agent_type: agent, last_assistant_message: report ?? '' });
+  return 'Shown on the office screen.';
+}));
+
 server.registerTool('office_request_approval', {
   description: 'Asks the user for approval in the Founder\'s Room on the office screen and waits for the decision. Do not continue before a decision. '
     + 'If it returns WAITING, ask again with office_wait_approval; if the user decides in the chat instead, use that decision AND close the card with office_resolve_approval.',

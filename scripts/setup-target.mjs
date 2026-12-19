@@ -1,0 +1,162 @@
+// Sets the office up for Google's agent tools, next to the Claude Code setup (which stays as it is).
+//   npm run setup:gemini        Gemini CLI: GEMINI.md, .gemini/agents/*.md, .gemini/settings.json (MCP + hooks)
+//   npm run setup:antigravity   Antigravity (app, IDE, CLI): GEMINI.md, .agents/agents/*.md, .agents/mcp_config.json, .agents/hooks.json
+// Files that already exist are merged: other MCP servers, hooks and text you added are kept.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { msg } from './lang.mjs';
+
+const root = process.env.SETUP_TARGET_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const source = path.join(root, 'setup', 'claude', 'agents');
+const node = 'node';
+const script = (name) => path.join(root, 'scripts', name).split(path.sep).join('/');
+const bridge = path.join(root, 'apps', 'server', 'src', 'bridge.js').split(path.sep).join('/');
+const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } };
+const writeJson = (file, data) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`); };
+
+const GEMINI_TOOLS = {
+  Read: ['read_file', 'list_directory'], Write: ['write_file'], Edit: ['replace'], Glob: ['glob'], Grep: ['grep_search'],
+  Bash: ['run_shell_command'], WebSearch: ['google_web_search'], WebFetch: ['web_fetch'], Skill: ['activate_skill'],
+};
+
+/** Splits an agent file into its frontmatter fields and body. */
+export function parseAgent(text) {
+  const match = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!match) return null;
+  const fields = Object.fromEntries(match[1].split('\n').map((line) => line.match(/^(\w+):\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2].trim()]));
+  return { fields, body: match[2] };
+}
+
+const quote = (value) => JSON.stringify(value);
+
+/** One agent file for the target tool. */
+export function convertAgent(text, target) {
+  const agent = parseAgent(text);
+  if (!agent) return null;
+  const { name, description, tools, model } = agent.fields;
+  const lines = ['---', `name: ${name}`, `description: ${quote(description)}`];
+  if (target === 'gemini') {
+    // Listed tools are kept to the same set; agents without a list inherit everything (provider MCP tools included).
+    if (tools) {
+      const mapped = [...new Set(tools.split(',').map((tool) => tool.trim()).flatMap((tool) => GEMINI_TOOLS[tool] ?? []))];
+      lines.push('tools:', ...mapped.map((tool) => `  - ${tool}`));
+    }
+    lines.push('max_turns: 60', 'timeout_mins: 30');
+  } else {
+    // Antigravity: default tools; light jobs on the fast tier, the rest on the session's model.
+    lines.push(`model: ${model === 'haiku' ? 'flash' : 'inherit'}`);
+    if (/Bash/.test(tools ?? 'Bash')) lines.push('commandExecutionPolicy: auto');
+  }
+  lines.push('---', '');
+  const note = target === 'gemini'
+    ? '> Running in Gemini CLI: Read = read_file, Write = write_file, Edit = replace, Bash = run_shell_command, WebSearch = google_web_search, WebFetch = web_fetch. Claude skills named below (yt-...) may not exist here; do the same work yourself.\n\n'
+    : '> Running in Antigravity: use your own file, command and web tools where this text names Read, Write, Edit, Bash, WebSearch or WebFetch. Claude skills named below (yt-...) may not exist here; do the same work yourself. When you finish, send your final report to the agent that started you.\n\n';
+  return `${lines.join('\n')}${note}${agent.body}`;
+}
+
+const MARK_START = '<!-- channel-office:start -->';
+const MARK_END = '<!-- channel-office:end -->';
+
+/** GEMINI.md is read by both Gemini CLI and Antigravity, so it explains both. */
+function instructions() {
+  return [
+    MARK_START,
+    '# Channel Office (Gemini CLI and Antigravity)',
+    '',
+    'This folder is Channel Office, an agent office that sets up and runs YouTube channels. Its full instructions are in **CLAUDE.md** (written for Claude Code). At the start of every session, read CLAUDE.md completely and follow it, with these differences:',
+    '',
+    '- **Agents in Gemini CLI:** installed as `.gemini/agents/*.md`. Where CLAUDE.md says "the Agent tool", call the tool with the agent\'s name (for example `scriptwriter`) and give it the whole brief. The office screen sees agents start and finish by itself.',
+    '- **Agents in Antigravity:** installed as `.agents/agents/*.md`. Where CLAUDE.md says "the Agent tool", use `invoke_subagent` with the agent\'s name and the whole brief. Subagents run in the background: wait for each report before the next stage. When a report comes back, call `office_agent_status` (state `finished`, with the report) so the office screen shows it; call it with state `started` too if the screen does not show the agent working.',
+    '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md. The agents use the model in their files or the session\'s model. The "Agent settings" model choice on the office screen applies only to Claude Code.',
+    '- **Office tools:** the `office` MCP server is the same: `office_start_job`, `office_enter_stage`, approvals, versions and the rest work exactly as CLAUDE.md says.',
+    '- **Providers:** ai33, Flow, ElevenLabs, Higgsfield, Topview, vidIQ and NexLev are used only if their MCP servers are added to this tool too. If one is missing, say which and how to add it, and offer the "manual" option.',
+    '- **Commands** (`npm run ...`) and every rule in CLAUDE.md are the same, rule 1 (approval before credits, uploads and publishing) and rule 2 (no secrets in files) above all.',
+    '- **Skills:** Claude skills such as yt-seo or yt-script may not exist here; do the same work by following the agent\'s own instructions.',
+    MARK_END,
+    '',
+  ].join('\n');
+}
+
+function writeInstructions() {
+  const file = path.join(root, 'GEMINI.md');
+  const block = instructions();
+  const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const next = current.includes(MARK_START)
+    ? current.replace(new RegExp(`${MARK_START}[\\s\\S]*?${MARK_END}\\n?`), block)
+    : `${block}${current ? `\n${current}` : ''}`;
+  writeFileSync(file, next);
+  return file;
+}
+
+function writeAgents(target) {
+  const dir = path.join(root, target === 'gemini' ? '.gemini' : '.agents', 'agents');
+  mkdirSync(dir, { recursive: true });
+  const written = [];
+  for (const file of readdirSync(source).filter((name) => name.endsWith('.md'))) {
+    const converted = convertAgent(readFileSync(path.join(source, file), 'utf8'), target);
+    if (!converted) continue;
+    writeFileSync(path.join(dir, file), converted);
+    written.push(file.replace(/\.md$/, ''));
+  }
+  return { dir, written };
+}
+
+export function setupGemini() {
+  const instructionsFile = writeInstructions();
+  const agents = writeAgents('gemini');
+  const settingsFile = path.join(root, '.gemini', 'settings.json');
+  const settings = readJson(settingsFile);
+  settings.mcpServers = { ...(settings.mcpServers ?? {}), office: { command: node, args: [bridge], cwd: root.split(path.sep).join('/') } };
+  const ours = (command) => (entry) => !JSON.stringify(entry).includes(command);
+  const forward = `${node} "${script('hook-forward.mjs')}"`;
+  const hook = (command, name, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: [{ name, type: 'command', command, timeout: 5000 }] });
+  const agentsPattern = `^(${agents.written.join('|')})$`;
+  settings.hooks = settings.hooks ?? {};
+  settings.hooks.SessionStart = [...(settings.hooks.SessionStart ?? []).filter(ours('hook-forward.mjs')), hook(`${forward} --session`, 'channel-office-open', null)];
+  settings.hooks.SessionStart[settings.hooks.SessionStart.length - 1].hooks[0].timeout = 300000;
+  settings.hooks.BeforeTool = [...(settings.hooks.BeforeTool ?? []).filter(ours('hook-forward.mjs')), hook(forward, 'channel-office-agent-start', agentsPattern)];
+  settings.hooks.AfterTool = [...(settings.hooks.AfterTool ?? []).filter(ours('hook-forward.mjs')), hook(forward, 'channel-office-agent-end', agentsPattern)];
+  writeJson(settingsFile, settings);
+  return { instructionsFile, agents, settingsFile };
+}
+
+export function setupAntigravity() {
+  const instructionsFile = writeInstructions();
+  const agents = writeAgents('antigravity');
+  const mcpFile = path.join(root, '.agents', 'mcp_config.json');
+  const mcp = readJson(mcpFile);
+  mcp.mcpServers = { ...(mcp.mcpServers ?? {}), office: { command: node, args: [bridge] } };
+  writeJson(mcpFile, mcp);
+  const hooksFile = path.join(root, '.agents', 'hooks.json');
+  const hooks = readJson(hooksFile);
+  const forward = `${node} "${script('hook-forward.mjs')}"`;
+  hooks['channel-office'] = {
+    SessionStart: [{ type: 'command', command: `${forward} --session`, timeout: 300 }],
+    PreToolUse: [{ matcher: 'invoke_subagent', hooks: [{ type: 'command', command: forward, timeout: 5 }] }],
+  };
+  writeJson(hooksFile, hooks);
+  return { instructionsFile, agents, mcpFile, hooksFile };
+}
+
+function main(target) {
+  const rel = (file) => path.relative(root, file);
+  if (target === 'gemini') {
+    const result = setupGemini();
+    console.log(msg('Gemini CLI için kuruldu:', 'Set up for Gemini CLI:'));
+    console.log(`  ${rel(result.instructionsFile)}\n  ${rel(result.agents.dir)}/ (${result.agents.written.length})\n  ${rel(result.settingsFile)} (office MCP + hooks)`);
+    console.log(msg('\nSonra: bu klasörde "gemini" çalıştır, /mcp ile "office" sunucusunu ve /agents ile ajanları kontrol et. ai33, Flow gibi sağlayıcıları Gemini CLI ayarlarına ayrıca eklemen gerekir.',
+      '\nNext: run "gemini" in this folder, check the "office" server with /mcp and the agents with /agents. Add providers such as ai33 and Flow to Gemini CLI separately.'));
+  } else if (target === 'antigravity') {
+    const result = setupAntigravity();
+    console.log(msg('Antigravity için kuruldu:', 'Set up for Antigravity:'));
+    console.log(`  ${rel(result.instructionsFile)}\n  ${rel(result.agents.dir)}/ (${result.agents.written.length})\n  ${rel(result.mcpFile)}\n  ${rel(result.hooksFile)}`);
+    console.log(msg('\nSonra: bu klasörü Antigravity\'de aç, klasöre güven (Trust), Customizations bölümünde "office" MCP sunucusunu ve ajanları kontrol et. ai33, Flow gibi sağlayıcıları Antigravity\'nin MCP ayarlarına ayrıca eklemen gerekir.',
+      '\nNext: open this folder in Antigravity, trust it, and check the "office" MCP server and the agents under Customizations. Add providers such as ai33 and Flow to Antigravity\'s MCP settings separately.'));
+  } else {
+    console.log('Usage: node scripts/setup-target.mjs gemini|antigravity');
+    process.exit(1);
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv[2]);

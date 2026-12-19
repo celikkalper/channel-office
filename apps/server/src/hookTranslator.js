@@ -1,4 +1,4 @@
-import { toAgentId } from './agentNames.js';
+import { agentIdByName, toAgentId } from './agentNames.js';
 
 const short = (text, limit = 280) => {
   const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -90,6 +90,52 @@ export function translateHook(payload, lang = 'en') {
     if (!agentId) return [];
     const reason = short(payload.error ?? payload.error_message ?? text.failed, 160);
     return [{ type: 'agent.failed', agentId, reason: /limit|rate/i.test(reason) ? 'limit' : 'error', text: reason }];
+  }
+  return [];
+}
+
+const agentNames = Object.keys(agentIdByName);
+
+/** The first office agent name found in a text (Antigravity passes the agent to invoke_subagent in its arguments). */
+function findAgentName(value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? '');
+  return agentNames.find((name) => new RegExp(`(^|[^a-z-])${name}([^a-z-]|$)`).test(text)) ?? null;
+}
+
+function resultText(value) {
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object') return '';
+  for (const key of ['llmContent', 'returnDisplay', 'output', 'result', 'text', 'content', 'message']) {
+    if (typeof value[key] === 'string') return value[key];
+  }
+  return JSON.stringify(value).slice(0, 2000);
+}
+
+/**
+ * Gemini CLI and Antigravity hooks use other event names and fields. They are turned into the Claude Code
+ * shape translateHook reads; anything that is not about an office agent is dropped.
+ * Gemini CLI: each subagent is a tool with the agent's name (BeforeTool / AfterTool).
+ * Antigravity: subagents start through the invoke_subagent tool; they run in the background, so their end is
+ * reported by the main agent with the office_agent_status tool.
+ */
+export function normalizeHook(payload) {
+  if (!payload || typeof payload !== 'object') return [];
+  if (payload.hook_event_name && !['BeforeTool', 'AfterTool'].includes(payload.hook_event_name)) return [payload];
+  if (payload.hook_event_name === 'BeforeTool' || payload.hook_event_name === 'AfterTool') {
+    const name = String(payload.tool_name ?? '');
+    if (!toAgentId(name)) return [];
+    const input = payload.tool_input ?? payload.tool_args ?? {};
+    if (payload.hook_event_name === 'BeforeTool') {
+      const task = typeof input === 'string' ? input : input.prompt ?? input.task ?? input.query ?? input.objective ?? resultText(input);
+      return [{ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: name, description: task } }];
+    }
+    return [{ hook_event_name: 'SubagentStop', agent_type: name, last_assistant_message: resultText(payload.tool_response ?? payload.tool_result ?? payload.result) }];
+  }
+  if (payload.hookEventName === 'PreToolUse' && payload.toolCall?.name === 'invoke_subagent') {
+    const name = findAgentName(payload.toolCall.args);
+    if (!name) return [];
+    const args = payload.toolCall.args ?? {};
+    return [{ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: name, description: args.prompt ?? args.task ?? args.description ?? '' } }];
   }
   return [];
 }

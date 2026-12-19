@@ -108,6 +108,17 @@ The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing,
 - **Memory:** each channel's `memory.md` holds your standing decisions and is read at the start of every job.
 - **Obsidian (optional):** set `"obsidian": { "vault": "<your vault>" }` in `workspace/office.config.json` (or say "Ofis ayarları"), then `npm run notes -- sync` keeps the notes in your vault both ways.
 
+## Gemini CLI and Antigravity
+
+The office also runs in Google's agent tools, next to Claude Code (the Claude setup is not touched):
+
+```bash
+npm run setup:gemini        # Gemini CLI
+npm run setup:antigravity   # Antigravity (app, IDE and CLI)
+```
+
+They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 16 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
+
 ## Template packs (optional)
 
 Title cards, counters, charts, lower thirds and transitions you can drop into a scene. All are MIT licensed and are downloaded to your computer, not shipped in this repository.
