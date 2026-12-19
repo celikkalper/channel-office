@@ -9,7 +9,7 @@ You are the editor of Channel Office. Write your files and final message in the 
 
 1. Read `scenes.json` in the video folder. Check that each scene's `visual` and `audio` files really exist; if any are missing, list them and stop.
 2. If `sound.json` exists, check that its music and effect files exist too; the render adds them under the voice automatically.
-3. From the project root run: `npm run render -- "<full path of the video folder>" --draft` while the video is still being checked: half size, faster, written as `output/video-draft.mp4`. When the brief says "final render" (after the quality check passed), run it without `--draft`. The first run downloads a browser and builds the edit template, later runs reuse it. Add `--gpu` only if the brief says the user's computer supports it.
+3. From the project root run: `npm run render -- "<full path of the video folder>" --draft` while the video is still being checked: half size, faster, written as `output/video-draft.mp4`. When the brief says "final render" (after the quality check passed), run it without `--draft`. The first run downloads a browser and builds the edit template, later runs reuse it. The cores, priority and graphics card come from `office.config.json` (`render`); don't add flags for them.
 4. The command produces `output/video.mp4` (or `video-draft.mp4`) and `output/captions.srt`. On an error, put its last lines in the report; if it's something you can fix in scenes.json (a wrong file name, say), fix it and try once more.
 5. If an edit of raw footage is asked for, use the `yt-edit` skill.
 6. In your final message give the video path and its length.

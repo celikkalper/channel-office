@@ -103,7 +103,7 @@ The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing,
 ## Short videos, speed, memory
 
 - **Shorts, Reels, TikTok:** say "Yeni kısa video: <topic>" or "Videodan kısalar". Vertical videos get big word-by-word captions and separate texts for each platform. List the platforms in the channel's `profile.md`.
-- **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. Try `--gpu` once to see if your graphics card can encode.
+- **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. By default a render uses half of the processor at low priority, so you can keep working; `"render": { "cores": 8, "priority": "normal", "gpu": true }` in `workspace/office.config.json` makes it faster. With `gpu` the graphics card draws and encodes; if it fails, the render falls back to the processor by itself.
 - **Timings:** at the end of every job the office says which stages and agents took longest (`timings.json`).
 - **Memory:** each channel's `memory.md` holds your standing decisions and is read at the start of every job.
 - **Obsidian (optional):** set `"obsidian": { "vault": "<your vault>" }` in `workspace/office.config.json` (or say "Ofis ayarları"), then `npm run notes -- sync` keeps the notes in your vault both ways.

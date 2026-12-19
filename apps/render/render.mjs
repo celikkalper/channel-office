@@ -1,6 +1,7 @@
-// Usage: npm run render -- <video folder> [--draft] [--gpu] [--no-cache]
+// Usage: npm run render -- <video folder> [--draft] [--gpu] [--fast] [--no-cache]
 //   --draft     half size, faster encoding, written as output/video-draft.mp4 (for checking; the final render is done once at the end)
-//   --gpu       let the graphics card encode the video (faster where it works; try it once on your computer)
+//   --gpu       the graphics card draws the frames and encodes the video (faster where it works; try it once; or "render": { "gpu": true } in office.config.json)
+//   --fast      normal priority (the computer is slower to use meanwhile, the render a little faster)
 //   --no-cache  rebuild the Remotion bundle even if the code did not change
 // Reads scenes.json (and sound.json, if the sound designer wrote one) in the video folder;
 // joins visuals, voice, music and effects into output/video.mp4 and output/captions.srt.
@@ -113,6 +114,19 @@ mkdirSync(outputDirEarly, { recursive: true });
 writeFileSync(path.join(outputDirEarly, 'treatment.json'), JSON.stringify({ captionStyle: treatment.captionStyle, grade: treatment.grade, motionSet: treatment.motionSet, transitionSet: treatment.transitionSet, scenes: scenes.map((scene) => ({ id: scene.id, motion: scene.motion, transition: scene.transition, template: scene.template?.id })) }, null, 2));
 console.log(`${scenes.length} scenes, ${(scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0) / fps).toFixed(1)} seconds. Rendering...`);
 
+// Render settings from workspace/office.config.json: { "render": { "cores": 4, "gpu": true, "priority": "low" } }.
+// By default half of the cores are used and the render runs at low priority, so the computer stays usable:
+// whatever the user does first gets the processor, the render takes what is left.
+const officeConfig = (() => { try { return JSON.parse(readFileSync(path.join(here, '..', '..', 'workspace', 'office.config.json'), 'utf8')); } catch { return {}; } })();
+const renderConfig = officeConfig.render ?? {};
+const cores = os.cpus().length;
+const concurrency = Math.min(cores, Math.max(1, Number(process.env.REMOTION_CONCURRENCY) || Number(renderConfig.cores) || Math.ceil(cores / 2)));
+const useGpu = args.includes('--gpu') || renderConfig.gpu === true;
+if (renderConfig.priority !== 'normal' && !args.includes('--fast')) {
+  // Chrome and ffmpeg are started by this process and get the same priority (Windows, macOS and Linux).
+  try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: keep normal */ }
+}
+console.log(`${concurrency}/${cores} cores${useGpu ? ', graphics card on' : ''}${renderConfig.priority === 'normal' || args.includes('--fast') ? '' : ', low priority'}`);
 const startedAt = Date.now();
 if (!cached) {
   console.log('Building the edit template (once until the code changes)...');
@@ -129,25 +143,42 @@ if (!cached) {
 }
 const serveUrl = bundleDir;
 const browserExecutable = process.env.REMOTION_BROWSER || null;
-const composition = await selectComposition({ serveUrl, id: 'ChannelVideo', inputProps, browserExecutable });
+const composition = await selectComposition({ serveUrl, id: 'ChannelVideo', inputProps, browserExecutable, ...(useGpu ? { chromiumOptions: { gl: 'angle' } } : {}) });
 const outputDir = path.join(videoDir, 'output');
 mkdirSync(outputDir, { recursive: true });
 const outputLocation = path.join(outputDir, draft ? 'video-draft.mp4' : 'video.mp4');
-// Use most of the computer's cores (REMOTION_CONCURRENCY overrides it).
-const concurrency = Number(process.env.REMOTION_CONCURRENCY) || Math.max(1, Math.floor(os.cpus().length * 0.75));
+
 let last = -1;
-await renderMedia({
+const gpuFailedFile = path.join(cacheRoot, 'gpu-failed');
+const run = (gpu) => renderMedia({
   composition, serveUrl, codec: 'h264', outputLocation, inputProps,
   browserExecutable, concurrency,
-  // --gpu: the graphics card encodes the video. Off by default: on some computers the encoder only fails at the very
-  // end of the render (driver or card not supported), which would waste the whole render.
-  hardwareAcceleration: args.includes('--gpu') ? 'if-possible' : 'disable',
-  ...(draft ? { scale: 0.5, jpegQuality: 70, x264Preset: 'veryfast' } : {}),
+  // With the graphics card on, it encodes the video and Chrome draws the frames on it too (ANGLE).
+  hardwareAcceleration: gpu ? 'if-possible' : 'disable',
+  ...(gpu ? { chromiumOptions: { gl: 'angle' } } : {}),
+  // x264Preset only applies to the processor's encoder.
+  ...(draft ? { scale: 0.5, jpegQuality: 70, ...(gpu ? {} : { x264Preset: 'veryfast' }) } : {}),
   onProgress: ({ progress }) => {
     const percent = Math.floor(progress * 100);
     if (percent >= last + 10) { last = percent; console.log(`%${percent}`); }
   },
 });
+if (useGpu && existsSync(gpuFailedFile) && !args.includes('--gpu')) {
+  console.log('The graphics card failed on this computer before; rendering with the processor. (Delete apps/render/.cache/gpu-failed to try again.)');
+  await run(false);
+} else if (useGpu) {
+  try {
+    await run(true);
+  } catch (error) {
+    // Some cards or drivers fail only partway through: render again with the processor instead of giving up.
+    console.log(`The graphics card could not render (${String(error.message).split('\n')[0].slice(0, 160)}). Rendering again with the processor...`);
+    writeFileSync(gpuFailedFile, new Date().toISOString());
+    last = -1;
+    await run(false);
+  }
+} else {
+  await run(false);
+}
 
 // Caption file that can also be uploaded to YouTube separately.
 const stamp = (frames) => {

@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.6.1
+
+- Renders no longer take the whole processor: by default they use half of the cores at low priority (Chrome and ffmpeg included), so the computer stays usable. `"render": { "cores", "priority", "gpu" }` in `office.config.json` (asked in "Office settings") or `--fast` changes it.
+- `--gpu` / `"gpu": true` now lets the graphics card both draw the frames (ANGLE) and encode the video. If the card fails on that computer, the render finishes with the processor and the card is not tried again (delete `apps/render/.cache/gpu-failed` to retry).
+
 ## 1.6.0
 
 - **Faster renders:** the Remotion edit template is built once and reused until the code changes; most of the computer's cores are used; `--draft` renders at half size with fast encoding (`output/video-draft.mp4`) for the quality loop, and the full-size render runs once after the check passes. `--gpu` lets the graphics card encode (opt-in, because on some computers the encoder only fails at the end).
