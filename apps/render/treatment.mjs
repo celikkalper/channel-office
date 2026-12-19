@@ -4,7 +4,10 @@
 
 export const MOTIONS = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'drift', 'still'];
 export const TRANSITIONS = ['fade', 'slide-left', 'slide-right', 'slide-up', 'zoom-in', 'wipe-right', 'blur', 'cut'];
-export const CAPTION_STYLES = ['box', 'shadow', 'top-box', 'bar', 'pill'];
+export const CAPTION_STYLES = ['box', 'shadow', 'top-box', 'bar', 'pill', 'words'];
+// Short vertical videos are watched with the sound off: big word-by-word captions in the middle unless scenes.json says otherwise.
+const VERTICAL_CAPTIONS = ['words'];
+const LANDSCAPE_CAPTIONS = ['box', 'shadow', 'top-box', 'bar', 'pill'];
 export const GRADES = ['none', 'warm', 'cool', 'mono', 'contrast', 'faded'];
 
 /** FNV-1a hash of a text, then a small seeded random generator (same text, same video look). */
@@ -39,7 +42,7 @@ export function resolveTreatment(plan, seed) {
   };
   const motionSet = subset(plan?.motionSet, MOTIONS).length ? subset(plan.motionSet, MOTIONS) : some(MOTIONS, 4);
   const transitionSet = subset(plan?.transitionSet, TRANSITIONS).length ? subset(plan.transitionSet, TRANSITIONS) : some(TRANSITIONS, 3 + Math.floor(random() * 2));
-  const captionStyle = known(plan?.captionStyle, CAPTION_STYLES) ?? pick(CAPTION_STYLES);
+  const captionStyle = known(plan?.captionStyle, CAPTION_STYLES) ?? pick(plan?.format === 'vertical' ? VERTICAL_CAPTIONS : LANDSCAPE_CAPTIONS);
   const grade = known(plan?.grade, GRADES) ?? pick(GRADES);
 
   let lastMotion = null;

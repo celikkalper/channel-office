@@ -30,3 +30,8 @@ test('values written in scenes.json win, and unknown values are ignored', () => 
   assert.ok(MOTIONS.includes(result.scenes[1].motion));
   assert.ok(CAPTION_STYLES.includes(result.captionStyle));
 });
+
+test('vertical videos get word-by-word captions, landscape videos never do by default', () => {
+  assert.equal(resolveTreatment({ format: 'vertical', scenes: [{}] }, 'short-1').captionStyle, 'words');
+  for (const name of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) assert.notEqual(resolveTreatment({ scenes: [{}] }, name).captionStyle, 'words');
+});

@@ -1,6 +1,6 @@
 export type Motion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down' | 'drift' | 'still';
 export type Transition = 'fade' | 'slide-left' | 'slide-right' | 'slide-up' | 'zoom-in' | 'wipe-right' | 'blur' | 'cut';
-export type CaptionStyle = 'box' | 'shadow' | 'top-box' | 'bar' | 'pill';
+export type CaptionStyle = 'box' | 'shadow' | 'top-box' | 'bar' | 'pill' | 'words';
 export type Grade = 'none' | 'warm' | 'cool' | 'mono' | 'contrast' | 'faded';
 
 /** A ready-made scene component from a template pack (see scripts/packs.mjs), e.g. a chapter card or a chart. */

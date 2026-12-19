@@ -100,6 +100,14 @@ Uploads start as **private** unless you choose otherwise, with title, descriptio
 
 The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing, angle) so that it differs from the channel's last videos, and the quality checker says FIX on repetition. The render also gives each video its own look: scene motion, transitions, caption style and colour grade are picked from the video's folder name unless `scenes.json` sets them, and written to `output/treatment.json`.
 
+## Short videos, speed, memory
+
+- **Shorts, Reels, TikTok:** say "Yeni kısa video: <topic>" or "Videodan kısalar". Vertical videos get big word-by-word captions and separate texts for each platform. List the platforms in the channel's `profile.md`.
+- **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. Try `--gpu` once to see if your graphics card can encode.
+- **Timings:** at the end of every job the office says which stages and agents took longest (`timings.json`).
+- **Memory:** each channel's `memory.md` holds your standing decisions and is read at the start of every job.
+- **Obsidian (optional):** set `"obsidian": { "vault": "<your vault>" }` in `workspace/office.config.json` (or say "Ofis ayarları"), then `npm run notes -- sync` keeps the notes in your vault both ways.
+
 ## Template packs (optional)
 
 Title cards, counters, charts, lower thirds and transitions you can drop into a scene. All are MIT licensed and are downloaded to your computer, not shipped in this repository.

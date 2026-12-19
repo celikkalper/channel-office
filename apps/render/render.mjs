@@ -1,20 +1,29 @@
-// Usage: npm run render -- <video folder>
+// Usage: npm run render -- <video folder> [--draft] [--gpu] [--no-cache]
+//   --draft     half size, faster encoding, written as output/video-draft.mp4 (for checking; the final render is done once at the end)
+//   --gpu       let the graphics card encode the video (faster where it works; try it once on your computer)
+//   --no-cache  rebuild the Remotion bundle even if the code did not change
 // Reads scenes.json (and sound.json, if the sound designer wrote one) in the video folder;
 // joins visuals, voice, music and effects into output/video.mp4 and output/captions.srt.
 import { bundle } from '@remotion/bundler';
 import { nodeReader } from '@remotion/media-parser/node';
 import { parseMedia } from '@remotion/media-parser';
 import { renderMedia, selectComposition } from '@remotion/renderer';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveTreatment } from './treatment.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const videoDir = path.resolve(process.argv[2] ?? '');
+const args = process.argv.slice(2);
+const draft = args.includes('--draft');
+const useCache = !args.includes('--no-cache');
+const videoArg = args.find((arg) => !arg.startsWith('--'));
+const videoDir = path.resolve(videoArg ?? '');
 const fail = (message) => { console.error(message); process.exit(1); };
 
-if (!process.argv[2] || !existsSync(path.join(videoDir, 'scenes.json'))) fail(`scenes.json not found: ${videoDir}`);
+if (!videoArg || !existsSync(path.join(videoDir, 'scenes.json'))) fail(`scenes.json not found: ${videoDir}`);
 const plan = JSON.parse(readFileSync(path.join(videoDir, 'scenes.json'), 'utf8'));
 const fps = 30;
 // The generated template registry must exist for the bundle to compile (an empty one when no pack is enabled).
@@ -28,16 +37,37 @@ const treatment = resolveTreatment(plan, path.basename(videoDir));
 const landscape = plan.format !== 'vertical';
 const size = landscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 };
 
-// Audio and visuals are copied to a temporary folder so Remotion can read them.
+// The Remotion bundle (the compiled edit template) is built once and reused until the code or the enabled
+// templates change: building it is the slowest fixed step of a render.
 const publicDir = path.join(here, 'public');
-const jobDir = path.join(publicDir, 'job');
-rmSync(jobDir, { recursive: true, force: true });
-mkdirSync(jobDir, { recursive: true });
+function codeHash() {
+  const hash = createHash('sha256');
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else { const stat = statSync(full); hash.update(`${path.relative(here, full)}:${stat.size}:${stat.mtimeMs}\n`); }
+    }
+  };
+  walk(path.join(here, 'src'));
+  for (const file of ['package.json', 'packs/enabled.json']) if (existsSync(path.join(here, file))) hash.update(readFileSync(path.join(here, file)));
+  for (const entry of existsSync(publicDir) ? readdirSync(publicDir) : []) if (entry !== 'job') hash.update(entry);
+  return hash.digest('hex').slice(0, 16);
+}
+const cacheRoot = path.join(here, '.cache');
+const bundleDir = path.join(cacheRoot, `bundle-${codeHash()}`);
+const cached = useCache && existsSync(path.join(bundleDir, 'index.html'));
+// Audio and visuals are copied into the bundle's public folder so Remotion can read them.
+const jobDir = path.join(bundleDir, 'public', 'job');
+if (cached) rmSync(jobDir, { recursive: true, force: true });
+const stagingDir = cached ? jobDir : path.join(cacheRoot, 'job-staging');
+rmSync(stagingDir, { recursive: true, force: true });
+mkdirSync(stagingDir, { recursive: true });
 const stage = (file) => {
   if (!file) return undefined;
   const source = path.resolve(videoDir, file);
   if (!existsSync(source)) fail(`File not found: ${file}`);
-  const target = path.join(jobDir, file.replace(/[\\/]/g, '_'));
+  const target = path.join(stagingDir, file.replace(/[\\/]/g, '_'));
   cpSync(source, target);
   return `job/${path.basename(target)}`;
 };
@@ -83,20 +113,36 @@ mkdirSync(outputDirEarly, { recursive: true });
 writeFileSync(path.join(outputDirEarly, 'treatment.json'), JSON.stringify({ captionStyle: treatment.captionStyle, grade: treatment.grade, motionSet: treatment.motionSet, transitionSet: treatment.transitionSet, scenes: scenes.map((scene) => ({ id: scene.id, motion: scene.motion, transition: scene.transition, template: scene.template?.id })) }, null, 2));
 console.log(`${scenes.length} scenes, ${(scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0) / fps).toFixed(1)} seconds. Rendering...`);
 
-// "@/..." points into apps/render/src (the Remocn components import their helpers that way).
-const serveUrl = await bundle({
-  entryPoint: path.join(here, 'src', 'index.ts'), publicDir,
-  webpackOverride: (config) => ({ ...config, resolve: { ...config.resolve, alias: { ...(config.resolve?.alias ?? {}), '@': path.join(here, 'src') } } }),
-});
+const startedAt = Date.now();
+if (!cached) {
+  console.log('Building the edit template (once until the code changes)...');
+  for (const old of existsSync(cacheRoot) ? readdirSync(cacheRoot) : []) if (old.startsWith('bundle-')) rmSync(path.join(cacheRoot, old), { recursive: true, force: true });
+  // "@/..." points into apps/render/src (the Remocn components import their helpers that way).
+  await bundle({
+    entryPoint: path.join(here, 'src', 'index.ts'), publicDir: existsSync(publicDir) ? publicDir : undefined, outDir: bundleDir,
+    webpackOverride: (config) => ({ ...config, resolve: { ...config.resolve, alias: { ...(config.resolve?.alias ?? {}), '@': path.join(here, 'src') } } }),
+  });
+  rmSync(jobDir, { recursive: true, force: true });
+  mkdirSync(path.dirname(jobDir), { recursive: true });
+  cpSync(stagingDir, jobDir, { recursive: true });
+  rmSync(stagingDir, { recursive: true, force: true });
+}
+const serveUrl = bundleDir;
 const browserExecutable = process.env.REMOTION_BROWSER || null;
 const composition = await selectComposition({ serveUrl, id: 'ChannelVideo', inputProps, browserExecutable });
 const outputDir = path.join(videoDir, 'output');
 mkdirSync(outputDir, { recursive: true });
-const outputLocation = path.join(outputDir, 'video.mp4');
+const outputLocation = path.join(outputDir, draft ? 'video-draft.mp4' : 'video.mp4');
+// Use most of the computer's cores (REMOTION_CONCURRENCY overrides it).
+const concurrency = Number(process.env.REMOTION_CONCURRENCY) || Math.max(1, Math.floor(os.cpus().length * 0.75));
 let last = -1;
 await renderMedia({
   composition, serveUrl, codec: 'h264', outputLocation, inputProps,
-  browserExecutable,
+  browserExecutable, concurrency,
+  // --gpu: the graphics card encodes the video. Off by default: on some computers the encoder only fails at the very
+  // end of the render (driver or card not supported), which would waste the whole render.
+  hardwareAcceleration: args.includes('--gpu') ? 'if-possible' : 'disable',
+  ...(draft ? { scale: 0.5, jpegQuality: 70, x264Preset: 'veryfast' } : {}),
   onProgress: ({ progress }) => {
     const percent = Math.floor(progress * 100);
     if (percent >= last + 10) { last = percent; console.log(`%${percent}`); }
@@ -117,4 +163,4 @@ const srt = scenes.flatMap((scene) => {
 }).map((block, index) => `${index + 1}\n${block}\n`).join('\n');
 writeFileSync(path.join(outputDir, 'captions.srt'), srt);
 rmSync(jobDir, { recursive: true, force: true });
-console.log(`Done: ${outputLocation}`);
+console.log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s: ${outputLocation}`);

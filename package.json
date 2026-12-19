@@ -1,6 +1,6 @@
 {
   "name": "channel-office",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
@@ -25,6 +25,7 @@
     "youtube": "node scripts/youtube.mjs",
     "banner": "node apps/render/banner.mjs",
     "packs": "node scripts/packs.mjs",
-    "schedule": "node scripts/schedule.mjs"
+    "schedule": "node scripts/schedule.mjs",
+    "notes": "node scripts/notes.mjs"
   }
 }

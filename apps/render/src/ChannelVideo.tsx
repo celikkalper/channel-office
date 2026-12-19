@@ -65,18 +65,51 @@ function Enter({ transition, children }: { transition: Transition; children: Rea
   return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
 }
 
-function Caption({ text, style: captionStyle }: { text: string; style: CaptionStyle }) {
+/** Short-video captions: two or three words at a time, big and in the middle, each group popping in. */
+function WordCaption({ text, duration }: { text: string; duration: number }) {
+  const frame = useCurrentFrame();
   const { width } = useVideoConfig();
-  const base: React.CSSProperties = { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: width * 0.026, lineHeight: 1.3, textAlign: 'center', fontWeight: 600, color: '#fff', maxWidth: '80%' };
-  const place: React.CSSProperties = { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: width * 0.05 };
-  const look: Record<CaptionStyle, { place?: React.CSSProperties; text: React.CSSProperties }> = {
+  const words = text.split(/\s+/).filter(Boolean);
+  const groups: string[] = [];
+  for (let index = 0; index < words.length; index += 3) groups.push(words.slice(index, index + 3).join(' '));
+  if (!groups.length) return null;
+  // No word timings are known, so each group gets a share of the scene in proportion to its length.
+  const weights = groups.map((group) => group.length + 2);
+  const sum = weights.reduce((total, weight) => total + weight, 0);
+  let start = 0;
+  let current = 0;
+  let from = 0;
+  for (let index = 0; index < groups.length; index += 1) {
+    const length = (weights[index] / sum) * duration;
+    if (frame >= start) { current = index; from = start; }
+    start += length;
+  }
+  const pop = interpolate(frame - from, [0, 4], [0.85, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  return (
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', paddingTop: '35%' }}>
+      <div style={{
+        fontFamily: 'Arial Black, Arial, Helvetica, sans-serif', fontWeight: 900, fontSize: width * 0.085, lineHeight: 1.1,
+        textAlign: 'center', color: '#fff', maxWidth: '86%', transform: `scale(${pop})`,
+        WebkitTextStroke: `${Math.max(2, width * 0.004)}px #000`, textShadow: '0 4px 12px rgba(0,0,0,0.8)',
+      }}>{groups[current]}</div>
+    </AbsoluteFill>
+  );
+}
+
+function Caption({ text, style: captionStyle, duration }: { text: string; style: CaptionStyle; duration: number }) {
+  const { width, height } = useVideoConfig();
+  if (captionStyle === 'words') return <WordCaption text={text} duration={duration} />;
+  const unit = Math.min(width, height);
+  const base: React.CSSProperties = { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: unit * (height > width ? 0.05 : 0.046), lineHeight: 1.3, textAlign: 'center', fontWeight: 600, color: '#fff', maxWidth: '80%' };
+  const place: React.CSSProperties = { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: height > width ? height * 0.14 : width * 0.05 };
+  const look: Record<Exclude<CaptionStyle, 'words'>, { place?: React.CSSProperties; text: React.CSSProperties }> = {
     box: { text: { padding: '0.4em 0.8em', borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' } },
     shadow: { text: { fontWeight: 800, textShadow: '0 2px 6px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)' } },
-    'top-box': { place: { justifyContent: 'flex-start', alignItems: 'center', paddingTop: width * 0.04, paddingBottom: 0 }, text: { padding: '0.35em 0.9em', borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.55)' } },
+    'top-box': { place: { justifyContent: 'flex-start', alignItems: 'center', paddingTop: unit * 0.07, paddingBottom: 0 }, text: { padding: '0.35em 0.9em', borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.55)' } },
     bar: { place: { paddingBottom: 0 }, text: { maxWidth: '100%', width: '100%', padding: '0.5em 1em', backgroundColor: 'rgba(0,0,0,0.7)' } },
     pill: { text: { padding: '0.3em 1.1em', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)', color: '#111' } },
   };
-  const chosen = look[captionStyle] ?? look.box;
+  const chosen = look[captionStyle as Exclude<CaptionStyle, 'words'>] ?? look.box;
   return (
     <AbsoluteFill style={{ ...place, ...chosen.place }}>
       <div style={{ ...base, ...chosen.text }}>{text}</div>
@@ -165,7 +198,7 @@ export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', gr
                 <Audio src={staticFile(effect.src)} volume={effect.volume} />
               </Sequence>
             ))}
-            {captions && scene.text && <Caption text={scene.text} style={captionStyle} />}
+            {captions && scene.text && <Caption text={scene.text} style={captionStyle} duration={scene.durationInFrames} />}
           </Sequence>
         );
       })}

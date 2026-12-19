@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.6.0
+
+- **Faster renders:** the Remotion edit template is built once and reused until the code changes; most of the computer's cores are used; `--draft` renders at half size with fast encoding (`output/video-draft.mp4`) for the quality loop, and the full-size render runs once after the check passes. `--gpu` lets the graphics card encode (opt-in, because on some computers the encoder only fails at the end).
+- **Timings:** when a job finishes, the office reports how long each stage and agent took (approval waiting counted apart) and keeps it in `timings.json` in the job folder.
+- **Short vertical videos:** "New short" / "Yeni kısa video" and "Shorts from video" / "Videodan kısalar". Vertical videos get big word-by-word captions; the scriptwriter writes 20-60 second scripts; the SEO agent writes separate text for YouTube Shorts, Instagram and TikTok. YouTube Shorts upload with the existing connection; Instagram and TikTok are posted by the user, or through vidIQ's social tools if connected (with approval).
+- **Channel memory and Obsidian:** each channel has a `memory.md` ("To remember") that is read at the start of every job and gets a dated line whenever the owner decides something for the channel. Optional Obsidian vault: `npm run notes -- sync` keeps the channels' notes in the vault both ways (Markdown only, never deletes, keeps both versions on a conflict) and writes a `Videos.md` overview per channel.
+
 ## 1.5.2
 
 - Quota-saving default models: voice artist, sound designer, editor, publish planner and comment assistant run on Haiku; research, writing, design and checking agents on Sonnet. The office screen's model list now shows "Default (Haiku/Sonnet)" for each agent, and the setting can still be changed there.

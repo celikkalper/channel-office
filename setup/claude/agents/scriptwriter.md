@@ -23,3 +23,11 @@ Videos from one channel must never feel like the same video with a new topic.
 2. Write `treatment.md` in the video folder first: the **hook type** (question, bold claim, story in the middle of the action, number, contradiction, ...), the **structure** (e.g. chronological, countdown, myth vs. fact, problem and solution, one case told in detail, comparison), the **opening and closing line approach**, the **pacing** (short punchy scenes or a few long ones) and the **angle that only this topic has**. At least the hook type and the structure must differ from the last 3 videos.
 3. Build the script from this video's own research: its own facts, names, places, numbers, examples. No sentence, opening phrase or closing phrase may be copied from earlier scripts, and no stock intro or outro that every video shares (a short channel signature line of a few words, if `style.md` asks for one, is fine).
 4. When you finish, add one line to the channel's `variety.md`: date, video folder, hook type, structure, closing approach.
+
+## Short scripts (vertical)
+
+When the brief says "short": 20-60 seconds of narration (about 55-160 words), the hook is the first sentence and makes a promise in under 2 seconds, one idea only, no intro or greeting, and the last line either loops back to the first or points to the long video. Write `treatment.md` the same way (rule 6 applies to Shorts too). For "Shorts from video", pick self-contained moments of the long video's `script.md` with the `yt-shorts` skill and rewrite each as its own short script; do not just cut the long narration.
+
+## Channel memory
+
+Read the channel's `memory.md` (if it exists) before you start: it holds the owner's decisions and standing wishes for this channel. Follow it; if something in your brief contradicts it, say so in your final message.

@@ -46,6 +46,8 @@ The user may type these in either language.
 | New script: <topic> | Yeni senaryo: <konu> | New script |
 | Video results | Video sonucu | Video results |
 | Channel plan | Kanal planı | Channel plan |
+| New short: <topic> | Yeni kısa video: <konu> | New short |
+| Shorts from video | Videodan kısalar | Shorts from video |
 
 ## Setup and update
 
@@ -67,7 +69,8 @@ Ask, one question at a time, and write the answers to `workspace/office.config.j
 3. **Images:** `flow`, `higgsfield`, `topview` or `manual`.
 4. **Video clips** (optional moving shots instead of still images): `none`, `flow`, `higgsfield` or `topview`.
 5. **Music** and 6. **Sound effects:** `youtube` (YouTube Studio's Audio Library, through the user's browser signed in to YouTube), `library` (the user's own files in `workspace/library/music/` and `workspace/library/sfx/`), `elevenlabs` or `none`.
-7. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow. Each channel gets its own connection, so this is done per channel, not once for the office.
+7. **Obsidian** (optional): ask whether they use Obsidian. If yes, ask for the vault folder and write `"obsidian": { "vault": "<path>", "folder": "Channel Office" }`, then run `npm run notes -- sync`.
+8. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow. Each channel gets its own connection, so this is done per channel, not once for the office.
 
 After each provider choice, check that its tools are available in this session. If not, tell the user how to connect it (table below) and that they need a new chat afterwards. The language can also be switched with the TR/EN buttons on the office screen; that writes the same file.
 
@@ -125,11 +128,12 @@ The `office` MCP server keeps the screen up to date:
 
 | File | Contents | Read by |
 | --- | --- | --- |
-| `profile.md` | Channel name, niche, audience, video language, tone, format, links | Everyone |
+| `profile.md` | Channel name, niche, audience, video language, tone, format, links, **Platforms** (YouTube, YouTube Shorts, Instagram, TikTok) | Everyone |
 | `style.md` | Visual style, thumbnail rules, colours, voice (provider, voice id) and speed | Production, design |
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `schedule.json` | The channel's weekly publish rhythm: days, time, time zone | Publish planner, `npm run schedule` |
+| `memory.md` | "To remember": the owner's decisions and standing wishes for this channel, one dated line each (e.g. "2026-12-19: no Shorts on this channel"). Read at the start of every job | Everyone |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
 | `variety.md` | One line per video: hook type, structure, closing, caption style, grade, music mood. Keeps videos from repeating | Planner, scriptwriter, sound designer, quality checker |
 | `youtube.json` | Channel id and title this folder is connected to (no secrets) | Upload, office |
@@ -139,6 +143,12 @@ The `office` MCP server keeps the screen up to date:
 | `videos/<video-slug>/` | `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
+
+## Memory and Obsidian
+
+- **Start of every job:** once the channel is known, read its `memory.md` and follow it (rules above still win). Pass its path to every agent under "Files to read".
+- **During the job:** when the user states a decision or a standing wish for the channel ("from now on…", "never…", "always…", a choice that should hold for later videos), add one dated line to `memory.md` and tell them in a few words that it is noted. One-off notes for this video go in that video's files, not here.
+- **Obsidian:** if `obsidian.vault` is set in `office.config.json`, run `npm run notes -- sync` at the start of every job (so notes the user edited in Obsidian are used) and after `office_finish_job`. It copies only Markdown both ways, never deletes, keeps both versions on a conflict and writes a `Videos.md` overview per channel. If it reports a conflict, tell the user which note. Without Obsidian everything works the same with the files in the project.
 
 ## Quota
 
@@ -218,8 +228,8 @@ Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `r
 3. **Research, script, fact check, script approval:** as in "New script".
 4. **Production approval:** estimate the number of scenes (script paragraphs), images or clips for the configured image/video provider, characters for the voice provider, and the music and effects plan; show them with kind `plan`. If not approved, tell the user which folders they can fill with their own visuals and audio.
 5. **Visuals:** `visual-director` (`scenes.json` and `assets/`). **Voice:** `voice-artist` (`audio/`). **Music and effects:** `sound-designer` (`sound.json` and `sound/`), after the voice. Write "production approved" and the providers in the brief.
-6. **Edit and thumbnail:** `editor` and `cover-designer` can run in parallel.
-7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
+6. **Edit and thumbnail:** `editor` (with `--draft`) and `cover-designer` can run in parallel.
+7. **Quality:** `quality-checker` on the draft. On FIX, send it back to the agent named in the report. On PASS, the `editor` makes the final render (brief: "final render"). Drafts make the fix loop faster; the full-size render runs once.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
 9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
 10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`, and **which YouTube channel it goes to and when it goes public** (the `title` in the channel folder's `youtube.json`, or the line `npm run youtube -- status "<channel folder>"` prints; and `publishAt` from `publish.json` in the channel's time zone, without it the video stays private). If the channel has no connection, offer `manual` or the "YouTube connection" flow first. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
@@ -240,6 +250,23 @@ Stages: `calendar` Calendar / Takvim · `planApproval` Plan approval / Plan onay
 2. `npm run schedule -- next "<channel folder>" 8` lists the next free slots. `planner` fills them: which idea goes to which slot (ideas that differ in angle and format from their neighbours, rule 6), what is ready, what is missing, and updates `plan.md`.
 3. Approval: kind `report`, body: a table with slot, idea, status. Applying it only changes `plan.md`; nothing is produced or published.
 
+### New short
+
+A vertical video (YouTube Shorts, Instagram Reels, TikTok) made on its own. Stages as in "New video", without the idea stages if the user gave the topic.
+
+1. Brief every agent with "short": `scriptwriter` writes a 20-60 second script (its "Short scripts" section), `visual-director` writes `scenes.json` with `"format": "vertical"` and pictures made in 9:16, `voice-artist` as usual.
+2. Edit, quality, approval as in "New video" (draft, then final render).
+3. **Upload package:** `seo-specialist` writes the text for each platform listed in `profile.md` (its "Other platforms" section).
+4. **Upload:** kind `upload`, one option per platform: YouTube Shorts with `npm run youtube -- upload` (the same YouTube connection; a vertical video under 3 minutes becomes a Short), and for Instagram and TikTok either `manual` (the user posts `output/video.mp4` with the text from `publish.md`) or, if the vidIQ connector is connected and has social posting tools, posting through it (it spends vidIQ credits: rule 1, show the estimate first). Never post anywhere without the user's choice on that card.
+
+### Shorts from video
+
+Turns a finished long video into 2-5 Shorts. Stages: `pick` Moments / Anlar · `pickApproval` Choice / Seçim (approval) · then from `script` on as in "New short", once per chosen Short.
+
+1. `scriptwriter` reads the long video's `script.md` and `output/captions.srt` and, with the `yt-shorts` skill, proposes self-contained moments (each with a hook) in `shorts.md` in the long video's folder.
+2. Approval: kind `idea`, the moments as options (several can be chosen).
+3. For each chosen one, create `videos/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
+
 ### Video results
 
 Stages: `data` Data / Veri · `analysis` Analysis / Analiz · `resultsApproval` Results / Sonuç (approval).
@@ -256,4 +283,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.

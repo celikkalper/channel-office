@@ -1,9 +1,11 @@
 import path from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins } from './config.js';
 import { translateHook } from './hookTranslator.js';
+import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
 import { serveMedia, toMediaPath } from './media.js';
 import { createPromptLibrary } from './prompts.js';
@@ -166,8 +168,18 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
         return send(response, 200, { ok: true }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/finish') {
+        const folder = jobFolder();
         store.emit({ type: 'job.finished' });
-        return send(response, 200, { ok: true }, origin);
+        // How long each stage and agent took, kept with the job's folder so slow steps can be found later.
+        const report = jobTimings(store.events);
+        if (report && folder) {
+          try {
+            const file = path.join(projectRoot, folder, 'timings.json');
+            const history = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+            writeFileSync(file, `${JSON.stringify([...(Array.isArray(history) ? history : []), { finishedAt: new Date().toISOString(), ...report }].slice(-20), null, 2)}\n`);
+          } catch { /* a report is never worth failing the job for */ }
+        }
+        return send(response, 200, { ok: true, timings: report ? timingsText(report) : '' }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/activity') {
         // Work done by a command (e.g. the YouTube upload) instead of an agent: shows the agent as working on screen.

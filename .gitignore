@@ -19,3 +19,4 @@ workspace/packs/
 apps/render/src/packs/registry.generated.ts
 apps/render/src/components/remocn/
 apps/render/src/lib/remocn/
+apps/render/.cache/

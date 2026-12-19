@@ -158,8 +158,8 @@ server.registerTool('office_wait_approval', {
 }, ({ approvalId }) => guarded(async () => describeDecision(await call(`/approvals/${approvalId}/wait?timeout=${waitSlice}`, null, 'GET'))));
 
 server.registerTool('office_finish_job', {
-  description: 'Tells the office the job is finished.',
+  description: 'Tells the office the job is finished. The reply gives how long each stage and agent took (also saved as timings.json in the job folder); tell the user the slowest steps in one line.',
   inputSchema: {},
-}, () => guarded(async () => { await call('/jobs/finish', {}); return 'Job marked as finished.'; }));
+}, () => guarded(async () => { const result = await call('/jobs/finish', {}); return `Job marked as finished.${result?.timings ? `\n${result.timings}` : ''}`; }));
 
 await server.connect(new StdioServerTransport());
