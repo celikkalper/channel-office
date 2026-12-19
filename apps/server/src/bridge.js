@@ -114,7 +114,7 @@ server.registerTool('office_note', {
 
 server.registerTool('office_request_approval', {
   description: 'Asks the user for approval in the Founder\'s Room on the office screen and waits for the decision. Do not continue before a decision. '
-    + 'If it returns WAITING, ask again with office_wait_approval; if the user decides in the chat instead, use that.',
+    + 'If it returns WAITING, ask again with office_wait_approval; if the user decides in the chat instead, use that decision AND close the card with office_resolve_approval.',
   inputSchema: {
     stageId: z.string(),
     kind: z.enum(['idea', 'script', 'video', 'upload', 'report', 'plan']).describe('Card type; script, report and plan show the text in a scrolling box'),
@@ -129,6 +129,27 @@ server.registerTool('office_request_approval', {
   const { id, missingMedia } = await call('/approvals', input);
   const note = missingMedia ? `\nNote: ${missingMedia} file(s) could not be shown (missing or outside the channels folder).` : '';
   return describeDecision(await call(`/approvals/${id}/wait?timeout=${waitSlice}`, null, 'GET')) + note;
+}));
+
+server.registerTool('office_resolve_approval', {
+  description: 'Closes a pending approval card on the office screen with the decision the user just gave IN THE CHAT. '
+    + 'Call it whenever the user approves or sends back something in the chat that has an open approval card, so the card does not keep waiting in the browser. '
+    + 'Leave approvalId out to close every pending approval (normally there is one).',
+  inputSchema: {
+    approvalId: z.string().optional(),
+    approved: z.boolean().describe('true = approved, false = sent back'),
+    optionId: z.string().optional().describe('The option the user chose, if the approval had options'),
+    note: z.string().optional().describe("The user's note, if any"),
+  },
+}, ({ approvalId, approved, optionId, note }) => guarded(async () => {
+  const ids = approvalId ? [approvalId] : (await call('/approvals/pending', null, 'GET')).approvals.map((item) => item.id);
+  if (!ids.length) return 'No approval was waiting on the office screen.';
+  const closed = [];
+  for (const id of ids) {
+    const done = await call(`/approvals/${id}/decision`, { approved, ...(optionId ? { optionId } : {}), ...(note ? { note } : {}) }).catch(() => null);
+    if (done?.ok) closed.push(id);
+  }
+  return closed.length ? `Closed ${closed.length} approval card(s) on the office screen.` : 'The approval was already decided or no longer exists.';
 }));
 
 server.registerTool('office_wait_approval', {

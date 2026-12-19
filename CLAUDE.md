@@ -19,11 +19,12 @@ Settings live in `workspace/office.config.json`:
 
 ## Rules
 
-1. **Approval:** nothing is published or uploaded and no credits or money are spent without the user's approval. Before any tool that spends credits (ai33, ElevenLabs, Flow, Higgsfield, Topview, NexLev, vidIQ…) show the estimated use and get approval.
+1. **Approval:** this is separate from tool permissions (which the user gives once in the settings): nothing is published or uploaded and no credits or money are spent without the user's approval. Before any tool that spends credits (ai33, ElevenLabs, Flow, Higgsfield, Topview, NexLev, vidIQ…) show the estimated use and get approval.
 2. **No secrets:** passwords, keys and tokens never go into any file.
 3. **No unsourced claims:** information without a source stays out of scripts and reports; if there is no data, say "no data".
 4. **Nobody approves their own work:** `fact-checker` and `quality-checker` only report; they don't change files.
 5. **Copyright:** no real brand logos, recognisable people, copyrighted characters or music.
+6. **Originality:** every video is its own. The script is built from that video's own research and a `treatment.md` (hook type, structure, pacing, angle) that differs from the last 3 videos; the look (motion, transitions, captions, grade) differs too. `variety.md` in the channel folder records what each video used. The quality checker says FIX on repetition.
 
 ## Commands
 
@@ -50,10 +51,11 @@ The user may type these in either language.
 When the user says "set up office" / "update office", or `.claude/agents/scriptwriter.md` does not exist:
 
 1. Copy the files in `setup/claude/agents/` to `.claude/agents/` (on update, only the ones that differ, showing the differences).
-2. Merge `setup/claude/settings.json` into `.claude/settings.json`; keep permissions and hooks the user added.
+2. Merge `setup/claude/settings.json` into `.claude/settings.json`: add every `allow` and `deny` entry that is missing (a union), update the hooks, and keep permissions and hooks the user added. The allow list is wide on purpose (the office runs on the user's own computer, so the user gives the permissions once and is not asked again for each tool). Tell the user in one sentence what it now allows without asking: the office's commands, file work in the project, the connected providers, and the browsers. It still never lets the agents read `~/.channel-office/` (the YouTube tokens).
 3. Add the "office" server from `setup/claude/mcp.json` to `.mcp.json` at the project root (create it if missing).
 4. If `workspace/office.config.json` is missing, run the Settings flow.
-5. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
+5. Offer the optional template packs (`npm run packs -- add rendercomp`, `add rve`, `add remocn`; MIT licensed, downloaded into `apps/render/packs/`) and the optional remotion-superpowers plugin (see "Template packs and plugins"). Only do what the user says yes to.
+6. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
 
 ## Settings
 
@@ -88,6 +90,13 @@ When a provider returns a download link instead of a file, save it with `npm run
 - "Close office": `npm run office:stop`.
 - On Windows the user can also double-click `start-office.cmd` / `stop-office.cmd`.
 
+## Template packs and plugins
+
+Optional extras for the edit stage. None of them is needed for a video; they add title cards, counters, charts, lower thirds and transitions.
+
+- **Packs** (`npm run packs -- list|add|find|info|use|remove|update`): `rendercomp` (RenderComp Free, 50 templates), `rve` (React Video Editor, 81 templates), `remocn` (Remocn, 700+ components). They are cloned into `apps/render/packs/` (not part of this repository); their indexes are written to `workspace/packs/<pack>.md`. `use <pack>/<id> --install` enables one component; a scene then uses it with `"template": { "id": "<pack>/<id>", "props": {...}, "mode": "replace"|"overlay", "at": s, "seconds": s }` in `scenes.json`. The editor and visual director do this when it fits. Components that need Next.js are refused. All three packs are MIT licensed.
+- **remotion-superpowers** (DojoCodingLabs, MIT): a Claude Code plugin with Remotion skills (transitions, captions, footage search, video review). Install it in Claude Code: `/plugin marketplace add DojoCodingLabs/remotion-superpowers`, then `/plugin install remotion-superpowers@remotion-superpowers`, then `/setup`. Or `npx skills add DojoCodingLabs/remotion-superpowers`. Its Pexels, Replicate and TwelveLabs keys are optional and are given only to that plugin's own setup, never written to a project file. Credit-spending tools of the plugin follow rule 1 like any other provider. The editor uses its skills when they are listed.
+
 ## Master prompt files
 
 The user adds master prompts on the office screen (Master prompt button). They are saved as `workspace/prompts/<id>.md`, and the selected one is `activePrompt` in `workspace/office.config.json`. When a flow uses a master prompt and the user didn't name another, use `activePrompt.file`, say its name in the chat, and pass `promptName` to `office_start_job`.
@@ -104,7 +113,7 @@ The user adds master prompts on the office screen (Master prompt button). They a
 The `office` MCP server keeps the screen up to date:
 
 - `office_start_job` at the start of a job, `office_enter_stage` when entering each stage, `office_finish_job` at the end. `office_rename_job` once the topic is known.
-- Approvals are requested with `office_request_approval`. If it returns `WAITING`, ask again with `office_wait_approval` without doing other work. If the user decides in the chat instead, use that.
+- Approvals are requested with `office_request_approval`. If it returns `WAITING`, ask again with `office_wait_approval` without doing other work. If the user decides in the chat instead (answers your question, or says yes/no/send back with a note), use that decision **and close the card with `office_resolve_approval`** so it does not keep waiting in the browser. Never ask the same question twice: once the user has decided in either place, that is the answer.
 - To show video, images or audio, pass their paths in `media` (only files under `workspace/channels` are shown).
 - Agents starting, using tools and finishing show up on screen by themselves through hooks.
 - If the office is closed the tools say so: suggest opening it; if the user doesn't, take approvals in the chat and carry on.
@@ -120,11 +129,12 @@ The `office` MCP server keeps the screen up to date:
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
+| `variety.md` | One line per video: hook type, structure, closing, caption style, grade, music mood. Keeps videos from repeating | Planner, scriptwriter, sound designer, quality checker |
 | `youtube.json` | Channel id and title this folder is connected to (no secrets) | Upload, office |
 | `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
-| `videos/<video-slug>/` | `research.md`, `script.md`, `scenes.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
+| `videos/<video-slug>/` | `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
 
@@ -231,4 +241,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.

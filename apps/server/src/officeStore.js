@@ -90,6 +90,11 @@ export class OfficeStore {
     return true;
   }
 
+  /** Approvals nobody has decided yet, oldest first. */
+  pendingApprovals() {
+    return [...this.approvals.values()].filter((entry) => !entry.decision).map((entry) => entry.approval);
+  }
+
   approvalStatus(approvalId) {
     const entry = this.approvals.get(approvalId);
     if (!entry) return { status: 'unknown' };

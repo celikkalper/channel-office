@@ -198,6 +198,9 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
         });
         return send(response, 200, { id: approval.id, media, missingMedia: requested.length - media.length }, origin);
       }
+      if (request.method === 'GET' && url.pathname === '/approvals/pending') {
+        return send(response, 200, { approvals: store.pendingApprovals().map(({ id, title, kind }) => ({ id, title, kind })) }, origin);
+      }
       const waitMatch = url.pathname.match(/^\/approvals\/([\w-]+)\/wait$/);
       if (request.method === 'GET' && waitMatch) {
         const timeout = Math.min(Number(url.searchParams.get('timeout') ?? 45_000) || 45_000, 55_000);

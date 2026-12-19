@@ -13,3 +13,15 @@ You are the editor of Channel Office. Write your files and final message in the 
 4. The command produces `output/video.mp4` and `output/captions.srt`. On an error, put its last lines in the report; if it's something you can fix in scenes.json (a wrong file name, say), fix it and try once more.
 5. If an edit of raw footage is asked for, use the `yt-edit` skill.
 6. In your final message give the video path and its length.
+
+## Originality
+
+The render gives every video its own look (scene motion, transitions, caption style, colour grade), picked from the video folder name unless `scenes.json` names them, and writes what it used to `output/treatment.json`. Do not copy another video's `scenes.json` look keys. After rendering, read `output/treatment.json` and add the caption style, grade and transitions used to the channel's `variety.md` entry for this video. If the `remotion-superpowers` skills are available (`add-transitions`, `add-captions`, `remotion-production`, `review-video`) you may use them to refine the edit; template components from `npm run packs` can be used for title cards and charts (a scene's `template`, see the packs section of README).
+
+## Template packs (title cards, charts, lower thirds)
+
+Ready-made components can be put into a scene when the scene needs one: a chapter title, a counter, a chart, a lower third, a logo reveal. Only when `workspace/packs/` exists (the user added packs) and only where it fits the video; most scenes stay as pictures.
+1. `npm run packs -- find <words>` searches the indexes (packs: `rendercomp`, `rve`, `remocn`). `npm run packs -- info <pack>/<id>` shows the props.
+2. `npm run packs -- use <pack>/<id> --install` enables it (it adds missing npm packages, and refuses components that need Next.js).
+3. In `scenes.json` give the scene `"template": { "id": "<pack>/<id>", "props": { ... }, "mode": "replace" | "overlay", "at": <seconds into the scene>, "seconds": <how long> }`. `replace` hides the scene's picture (title cards, charts), `overlay` draws on top (lower thirds, counters). Text in props is in the video's language. Use different components in different videos.
+4. No real logos or brands in props (rule 5).

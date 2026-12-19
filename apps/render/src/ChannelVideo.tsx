@@ -1,20 +1,43 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import type { Music, Scene, VideoProps } from './types';
+import type { CaptionStyle, Grade, Motion, Music, Scene, Transition, VideoProps } from './types';
+import { packRegistry } from './packs/registry';
 
-const fade = 12;
+/** Frames a scene takes to come in. The scene before it stays underneath for the same time. */
+const TRANSITION_FRAMES = 14;
 const isVideo = (file: string) => /\.(mp4|mov|webm|m4v)$/i.test(file);
 
-function Visual({ scene, index }: { scene: Scene; index: number }) {
+const GRADES: Record<Grade, string> = {
+  none: 'none',
+  warm: 'sepia(0.25) saturate(1.1) brightness(1.02)',
+  cool: 'hue-rotate(-12deg) saturate(1.05) brightness(1.02)',
+  mono: 'grayscale(1) contrast(1.08)',
+  contrast: 'contrast(1.15) saturate(1.12)',
+  faded: 'contrast(0.92) saturate(0.82) brightness(1.04)',
+};
+
+/** Scale and shift of the picture for a given progress (0 to 1) of the scene. */
+function motionStyle(motion: Motion, progress: number): React.CSSProperties {
+  const slide = (from: number, to: number) => interpolate(progress, [0, 1], [from, to]);
+  switch (motion) {
+    case 'zoom-in': return { transform: `scale(${slide(1, 1.12)})` };
+    case 'zoom-out': return { transform: `scale(${slide(1.12, 1)})` };
+    case 'pan-left': return { transform: `scale(1.12) translateX(${slide(3, -3)}%)` };
+    case 'pan-right': return { transform: `scale(1.12) translateX(${slide(-3, 3)}%)` };
+    case 'pan-up': return { transform: `scale(1.12) translateY(${slide(3, -3)}%)` };
+    case 'pan-down': return { transform: `scale(1.12) translateY(${slide(-3, 3)}%)` };
+    case 'drift': return { transform: `scale(${slide(1.06, 1.14)}) translate(${slide(-2, 2)}%, ${slide(1.5, -1.5)}%)` };
+    default: return { transform: 'scale(1)' };
+  }
+}
+
+function Visual({ scene }: { scene: Scene }) {
   const frame = useCurrentFrame();
-  const { durationInFrames } = { durationInFrames: scene.durationInFrames };
-  const opacity = interpolate(frame, [0, fade], [index === 0 ? 1 : 0, 1], { extrapolateRight: 'clamp' });
-  // A slight zoom that alternates direction between scenes.
-  const scale = interpolate(frame, [0, durationInFrames], index % 2 ? [1.08, 1] : [1, 1.08]);
-  if (!scene.visual) return <AbsoluteFill style={{ backgroundColor: '#10282f', opacity }} />;
-  const style: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${scale})` };
+  const progress = Math.min(1, frame / Math.max(1, scene.durationInFrames));
+  if (!scene.visual) return <AbsoluteFill style={{ backgroundColor: '#10282f' }} />;
+  const style: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', ...motionStyle(scene.motion ?? 'zoom-in', progress) };
   return (
-    <AbsoluteFill style={{ opacity, overflow: 'hidden', backgroundColor: '#000' }}>
+    <AbsoluteFill style={{ overflow: 'hidden', backgroundColor: '#000' }}>
       {isVideo(scene.visual)
         ? <OffthreadVideo src={staticFile(scene.visual)} muted style={style} />
         : <Img src={staticFile(scene.visual)} style={style} />}
@@ -22,16 +45,41 @@ function Visual({ scene, index }: { scene: Scene; index: number }) {
   );
 }
 
-function Caption({ text }: { text: string }) {
+/** Plays a scene's picture in with its own transition; the first scene (and "cut") just appears. */
+function Enter({ transition, children }: { transition: Transition; children: React.ReactNode }) {
+  const frame = useCurrentFrame();
+  if (transition === 'cut') return <AbsoluteFill>{children}</AbsoluteFill>;
+  const t = interpolate(frame, [0, TRANSITION_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
+  const eased = 1 - (1 - t) * (1 - t);
+  const style: React.CSSProperties = {};
+  switch (transition) {
+    case 'fade': style.opacity = eased; break;
+    case 'slide-left': style.transform = `translateX(${(1 - eased) * 100}%)`; break;
+    case 'slide-right': style.transform = `translateX(${-(1 - eased) * 100}%)`; break;
+    case 'slide-up': style.transform = `translateY(${(1 - eased) * 100}%)`; break;
+    case 'zoom-in': style.opacity = eased; style.transform = `scale(${1.25 - 0.25 * eased})`; break;
+    case 'wipe-right': style.clipPath = `inset(0 ${(1 - eased) * 100}% 0 0)`; break;
+    case 'blur': style.opacity = eased; style.filter = `blur(${(1 - eased) * 26}px)`; break;
+    default: break;
+  }
+  return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
+}
+
+function Caption({ text, style: captionStyle }: { text: string; style: CaptionStyle }) {
   const { width } = useVideoConfig();
+  const base: React.CSSProperties = { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: width * 0.026, lineHeight: 1.3, textAlign: 'center', fontWeight: 600, color: '#fff', maxWidth: '80%' };
+  const place: React.CSSProperties = { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: width * 0.05 };
+  const look: Record<CaptionStyle, { place?: React.CSSProperties; text: React.CSSProperties }> = {
+    box: { text: { padding: '0.4em 0.8em', borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' } },
+    shadow: { text: { fontWeight: 800, textShadow: '0 2px 6px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)' } },
+    'top-box': { place: { justifyContent: 'flex-start', alignItems: 'center', paddingTop: width * 0.04, paddingBottom: 0 }, text: { padding: '0.35em 0.9em', borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.55)' } },
+    bar: { place: { paddingBottom: 0 }, text: { maxWidth: '100%', width: '100%', padding: '0.5em 1em', backgroundColor: 'rgba(0,0,0,0.7)' } },
+    pill: { text: { padding: '0.3em 1.1em', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)', color: '#111' } },
+  };
+  const chosen = look[captionStyle] ?? look.box;
   return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: width * 0.05 }}>
-      <div style={{
-        maxWidth: '80%', padding: '0.4em 0.8em', borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', color: '#fff',
-        fontFamily: 'Arial, Helvetica, sans-serif', fontSize: width * 0.026, lineHeight: 1.3, textAlign: 'center', fontWeight: 600,
-      }}>
-        {text}
-      </div>
+    <AbsoluteFill style={{ ...place, ...chosen.place }}>
+      <div style={{ ...base, ...chosen.text }}>{text}</div>
     </AbsoluteFill>
   );
 }
@@ -47,24 +95,56 @@ function BackgroundMusic({ music, total }: { music: Music; total: number }) {
   return <Audio src={staticFile(music.src)} volume={volume} loop />;
 }
 
-export function ChannelVideo({ scenes, music, captions }: VideoProps) {
+function TemplateLayer({ scene }: { scene: Scene }) {
+  const template = scene.template;
+  if (!template) return null;
+  const entry = packRegistry[template.id];
+  if (!entry) {
+    throw new Error(`Template "${template.id}" is not enabled. Run: npm run packs -- use ${template.id}`);
+  }
+  const Component = entry.component as React.ComponentType<Record<string, unknown>>;
+  return (
+    <Sequence from={template.from} durationInFrames={template.durationInFrames ?? Math.max(1, scene.durationInFrames - template.from)} name={`Template ${template.id}`}>
+      <AbsoluteFill><Component {...(entry.defaults ?? {})} {...(template.props ?? {})} /></AbsoluteFill>
+    </Sequence>
+  );
+}
+
+export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', grade = 'none' }: VideoProps) {
   const total = scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
   let start = 0;
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
+      <AbsoluteFill style={{ filter: GRADES[grade] ?? 'none' }}>
+        {scenes.map((scene, index) => {
+          const from = start;
+          start += scene.durationInFrames;
+          // The scene stays a little longer under the next one so slides and wipes have something to cover.
+          const overlap = index < scenes.length - 1 ? TRANSITION_FRAMES : 0;
+          const hidden = scene.template?.mode === 'replace' && scene.template.from === 0 && !scene.template.durationInFrames;
+          return (
+            <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames + overlap} name={`Scene ${scene.id}`} layout="none">
+              <AbsoluteFill>
+                <Enter transition={scene.transition ?? (index === 0 ? 'cut' : 'fade')}>
+                  {!hidden && <Visual scene={scene} />}
+                  <TemplateLayer scene={scene} />
+                </Enter>
+              </AbsoluteFill>
+            </Sequence>
+          );
+        })}
+      </AbsoluteFill>
       {scenes.map((scene, index) => {
-        const from = start;
-        start += scene.durationInFrames;
+        const from = scenes.slice(0, index).reduce((sum, item) => sum + item.durationInFrames, 0);
         return (
-          <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames} name={`Scene ${scene.id}`}>
-            <Visual scene={scene} index={index} />
+          <Sequence key={`sound-${scene.id}`} from={from} durationInFrames={scene.durationInFrames} name={`Sound ${scene.id}`}>
             {scene.audio && <Audio src={staticFile(scene.audio)} />}
             {scene.sfx?.map((effect, effectIndex) => (
               <Sequence key={effectIndex} from={effect.from} name={`SFX ${effectIndex + 1}`}>
                 <Audio src={staticFile(effect.src)} volume={effect.volume} />
               </Sequence>
             ))}
-            {captions && scene.text && <Caption text={scene.text} />}
+            {captions && scene.text && <Caption text={scene.text} style={captionStyle} />}
           </Sequence>
         );
       })}

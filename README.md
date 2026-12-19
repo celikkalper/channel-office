@@ -94,6 +94,24 @@ Every channel has its own connection, so you can run channels on different accou
 
 Uploads start as **private** unless you choose otherwise, with title, description, tags, thumbnail and captions. Google may keep uploads from unverified projects private; you can make them public in YouTube Studio. The tokens stay in `~/.channel-office/tokens/`, outside the project.
 
+## Every video is its own
+
+The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing, angle) so that it differs from the channel's last videos, and the quality checker says FIX on repetition. The render also gives each video its own look: scene motion, transitions, caption style and colour grade are picked from the video's folder name unless `scenes.json` sets them, and written to `output/treatment.json`.
+
+## Template packs (optional)
+
+Title cards, counters, charts, lower thirds and transitions you can drop into a scene. All are MIT licensed and are downloaded to your computer, not shipped in this repository.
+
+```bash
+npm run packs -- add rendercomp      # RenderComp Free, 50 templates
+npm run packs -- add rve             # React Video Editor Templates, 81
+npm run packs -- add remocn          # Remocn, 700+ components
+npm run packs -- find chapter        # search the indexes
+npm run packs -- use rendercomp/chapter-title --install
+```
+
+In `scenes.json`: `"template": { "id": "rendercomp/chapter-title", "props": { "title": "..." }, "mode": "replace" }` (`overlay` draws on top of the picture). The editor agent does this for you when a scene needs one. The optional [remotion-superpowers](https://github.com/DojoCodingLabs/remotion-superpowers) plugin adds more Remotion skills: `/plugin marketplace add DojoCodingLabs/remotion-superpowers`, `/plugin install remotion-superpowers@remotion-superpowers`, then `/setup`.
+
 ## Restore points
 
 Whenever a stage starts, the office saves the job folder (only changed files take extra space). Open **Versions** on the job bar, or tell Claude `Go back`, to return to the start of any stage. The current state is saved first, so going back can be undone too.

@@ -14,3 +14,8 @@ workspace/.versions/
 workspace/prompts/
 workspace/library/
 workspace/agent-settings.json
+apps/render/packs/
+workspace/packs/
+apps/render/src/packs/registry.generated.ts
+apps/render/src/components/remocn/
+apps/render/src/lib/remocn/

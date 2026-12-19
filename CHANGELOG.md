@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.4.0
+
+- Approvals given in the Claude chat now close the approval card on the office screen (`office_resolve_approval`); nothing keeps waiting in the browser.
+- Fewer permission prompts: the settings that "Update office" merges allow all office commands, file work in the project, the connected providers and the browsers at once. Approvals for credits, uploads and publishing still happen in the office, and the agents still cannot read `~/.channel-office/`.
+- Every video is its own: the scriptwriter writes a `treatment.md` (hook type, structure, pacing, angle) that must differ from the last 3 videos, the channel keeps a `variety.md`, and the quality checker says FIX on repetition.
+- The render gives every video its own look (scene motion, 8 transitions, 5 caption styles, 6 colour grades), chosen from the video folder name unless `scenes.json` names them; `output/treatment.json` records what was used.
+- Template packs: `npm run packs` adds RenderComp Free (50), React Video Editor Templates (81) and Remocn (700+) title cards, counters, charts and lower thirds (all MIT); a scene uses one with a `template` key. Optional remotion-superpowers plugin documented.
+
 ## 1.3.0
 
 - One YouTube connection per channel: `npm run youtube -- connect "<channel folder>"` ties that folder to its own Google account, so channels on different accounts work side by side and connecting a new one no longer replaces the old one. `status` lists them, `status "<channel folder>"` checks one live.

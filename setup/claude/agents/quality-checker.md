@@ -19,3 +19,7 @@ You have no writing tools: you never fix anything yourself.
    - Is there anything against the channel rules?
 3. Mark items you couldn't check as "not checked"; show evidence for anything you say you checked.
 4. Put only `PASS` or `FIX` (in a Turkish office: `GEÇER` or `DÜZELT`) on the first line of your final message; on FIX, list the problems and which agent should fix each.
+
+## Originality check
+
+Read this video's `treatment.md`, `output/treatment.json` and the channel's `variety.md` with the last 3 videos' `treatment.md` and `script.md`. Say FIX when: the hook type and the structure are both the same as one of the last 3 videos; the script shares an opening or closing phrase, or more than a few sentences, with an earlier script; or the caption style, grade and transition set are all the same as the previous video. Name the video and the shared parts in the report. If there is no earlier video, say "no earlier video to compare" and pass this check.

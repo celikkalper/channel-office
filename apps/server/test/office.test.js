@@ -244,3 +244,28 @@ test('channel identity puts banner, description and watermark on the channel', a
   assert.equal(update.brandingSettings.channel.keywords, 'bread "slow baking"');
   assert.ok(calls.some(([, url]) => url.includes('watermarks/set?channelId=UC1')));
 });
+
+test('an approval given in the chat can be closed on the office screen', async () => {
+  const store = new OfficeStore();
+  const server = createOfficeServer(store, { configFile: path.join(mkdtempSync(path.join(tmpdir(), 'config-')), 'office.config.json') }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const json = async (url, body) => (await fetch(`${base}${url}`, { method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined })).json();
+  try {
+    assert.deepEqual((await json('/approvals/pending')).approvals, []);
+    const { id } = await json('/approvals', { kind: 'script', title: 'Senaryo onayı', body: 'metin' });
+    const second = await json('/approvals', { kind: 'plan', title: 'Plan', body: 'x' });
+    assert.deepEqual((await json('/approvals/pending')).approvals.map((item) => item.id), [id, second.id]);
+    const waiting = store.waitForDecision(id, 5000);
+    assert.deepEqual(await json(`/approvals/${id}/decision`, { approved: true, note: 'sohbette onayladı' }), { ok: true });
+    const decided = await waiting;
+    assert.equal(decided.status, 'decided');
+    assert.equal(decided.decision.approved, true);
+    assert.deepEqual((await json('/approvals/pending')).approvals.map((item) => item.id), [second.id]);
+    // Deciding twice does nothing.
+    const again = await fetch(`${base}/approvals/${id}/decision`, { method: 'POST', body: JSON.stringify({ approved: false }) });
+    assert.equal(again.status, 409);
+  } finally {
+    server.close();
+  }
+});
