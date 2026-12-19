@@ -45,6 +45,7 @@ The user may type these in either language.
 | New video | Yeni video | New video |
 | New script: <topic> | Yeni senaryo: <konu> | New script |
 | Video results | Video sonucu | Video results |
+| Channel plan | Kanal planı | Channel plan |
 
 ## Setup and update
 
@@ -128,6 +129,7 @@ The `office` MCP server keeps the screen up to date:
 | `style.md` | Visual style, thumbnail rules, colours, voice (provider, voice id) and speed | Production, design |
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
+| `schedule.json` | The channel's weekly publish rhythm: days, time, time zone | Publish planner, `npm run schedule` |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
 | `variety.md` | One line per video: hook type, structure, closing, caption style, grade, music mood. Keeps videos from repeating | Planner, scriptwriter, sound designer, quality checker |
 | `youtube.json` | Channel id and title this folder is connected to (no secrets) | Upload, office |
@@ -160,7 +162,8 @@ Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` N
 4. **Brand and plan:** you write `profile.md` (offer three channel names). `cover-designer` writes `style.md`, `planner` writes `plan.md` (first 10 ideas). For the voice, list voices with the configured voice provider's tools, offer two or three, and write the choice to `style.md`.
 5. **Channel identity:** `cover-designer` makes `brand/` (logo, banner, watermark, `brand.json`) as in its brief "channel identity". **Banner rule:** the file is always 2560 x 1440 (TV), but desktop, tablet and mobile show only a strip across the middle (2560 x 423, 1855 x 423, 1546 x 423), so the name, logo and tagline must sit inside the central 1546 x 423. This is done by `npm run banner -- "<channel folder>"`, never by hand: the image provider makes only the text-free background (`brand/banner-art.png`) and the script places everything else and writes `brand/previews/`. Don't ask the user to resize or fix a banner; give it "credits approved" only after the user approved the estimate. Never skip this stage: a channel must not get its first video without a logo and a banner.
 6. **Identity approval:** kind `report`, `media`: `brand/logo.png`, `brand/banner.png`, `brand/previews/mobile.png` (what phones show); body: the description and keywords that will go on the channel. When approved and YouTube is connected, run `npm run youtube -- brand "<channel folder>"` (banner, description, keywords, watermark). The API cannot set the profile picture, so tell the user to upload `brand/logo.png` in Studio → Customization → Branding → Profile picture and wait until they say it is done. Without a YouTube connection give them the same Studio steps for all of it.
-7. **Setup approval:** kind `report`, body: summary of profile, style, plan and identity. The user creates the channel on YouTube first if it doesn't exist yet; tell them the steps.
+7. **Rhythm:** ask which days and time the channel publishes and in which time zone; save with `npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul` (their values).
+8. **Setup approval:** kind `report`, body: summary of profile, style, plan, identity and publish rhythm. The user creates the channel on YouTube first if it doesn't exist yet; tell them the steps.
 
 ### Existing channel
 
@@ -215,7 +218,7 @@ Stages: `idea` Idea / Fikir · `ideaApproval` Idea approval / Fikir onayı · `r
 7. **Quality:** `quality-checker`. On FIX, send it back to the agent named in the report.
 8. **Video approval:** kind `video`, `media`: `output/video.mp4` and `covers/cover-1.png` …; body: title and thumbnail options. If sent back, give the note to the agent concerned.
 9. **Upload package:** `seo-specialist` (`publish.md` and `publish.json`), then `publish-planner`.
-10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`, and **which YouTube channel it goes to** (the `title` in the channel folder's `youtube.json`, or the line `npm run youtube -- status "<channel folder>"` prints). If the channel has no connection, offer `manual` or the "YouTube connection" flow first. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
+10. **Upload:** kind `upload` with two options: `auto` "Upload for me (private)" when YouTube is connected, and `manual` "I'll upload it myself"; body: the upload checklist from `publish.md`, and **which YouTube channel it goes to and when it goes public** (the `title` in the channel folder's `youtube.json`, or the line `npm run youtube -- status "<channel folder>"` prints; and `publishAt` from `publish.json` in the channel's time zone, without it the video stays private). If the channel has no connection, offer `manual` or the "YouTube connection" flow first. Before the first upload for a channel, check `brand/applied.json` exists; if not, do the "channel identity" steps of "New channel" first (the upload command also refuses without it). On `auto`, run `npm run youtube -- upload "<video folder>"` (the office screen shows the publish planner as working while it runs) and show the link from `upload.json`; the user makes it public or schedules it in Studio unless they asked otherwise. On `manual`, wait for them to say it's done. Then set the status in `plan.md` to published and call `office_finish_job`.
 
 ### New script
 
@@ -224,6 +227,14 @@ Stages: `research` Research / Araştırma · `script` Script / Senaryo · `factC
 1. Pin down the channel and the topic, create the video folder.
 2. `researcher` → `research.md`; `scriptwriter` → `script.md`; `fact-checker` → PASS/FIX (on FIX back to the scriptwriter).
 3. Approval: kind `script`, body: the whole `script.md`. If sent back, give the note to `scriptwriter`.
+
+### Channel plan
+
+Stages: `calendar` Calendar / Takvim · `planApproval` Plan approval / Plan onayı (approval).
+
+1. Run `npm run schedule -- calendar "<channel folder>"` (every video with its status and publish time) and read `plan.md`, `lessons.md` and `variety.md`. If `schedule.json` is missing, ask for the rhythm first (days, time, time zone) and save it with `npm run schedule -- config`.
+2. `npm run schedule -- next "<channel folder>" 8` lists the next free slots. `planner` fills them: which idea goes to which slot (ideas that differ in angle and format from their neighbours, rule 6), what is ready, what is missing, and updates `plan.md`.
+3. Approval: kind `report`, body: a table with slot, idea, status. Applying it only changes `plan.md`; nothing is produced or published.
 
 ### Video results
 
@@ -241,4 +252,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.

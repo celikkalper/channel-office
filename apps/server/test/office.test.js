@@ -178,7 +178,7 @@ test('YouTube upload sends metadata, resumes in pieces and stays private by defa
   const resource = videoResource({ title: 'Why bread goes stale', description: 'd', tags: ['bread', 'food science'], language: 'en' });
   assert.equal(resource.status.privacyStatus, 'private');
   assert.equal(resource.status.containsSyntheticMedia, true);
-  assert.equal(videoResource({ title: 'x', privacy: 'public', publishAt: '2027-01-01T10:00:00Z' }).status.privacyStatus, 'private');
+  assert.equal(videoResource({ title: 'x', privacy: 'public', publishAt: '2099-01-01T10:00:00Z' }).status.privacyStatus, 'private');
   assert.throws(() => videoResource({ title: ' ' }));
 
   const dir = mkdtempSync(path.join(tmpdir(), 'yt-'));

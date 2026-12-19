@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.5.0
+
+- Automatic publish times: `npm run schedule` keeps each channel's weekly rhythm (`schedule.json`), the publish planner writes the next free slot as `publishAt`, no two videos share a slot, and the upload shows the time on the approval card. A publish time in the past is refused.
+- New "Channel plan" / "Kanal planı" command: shows the calendar of all videos and fills the next slots with ideas that differ from their neighbours.
+- `docs/youtube-setup.md`: step-by-step Google Cloud and YouTube connection guide in Turkish and English, with a problem table.
+
 ## 1.4.0
 
 - Approvals given in the Claude chat now close the approval card on the office screen (`office_resolve_approval`); nothing keeps waiting in the browser.

@@ -129,6 +129,11 @@ export function videoResource(meta) {
   for (const tag of tags) if ([...kept, tag].join(',').length <= 480) kept.push(tag);
   const title = String(meta.title ?? '').trim().slice(0, 100);
   if (!title) throw new Error('publish.json needs a title');
+  if (meta.publishAt) {
+    const when = new Date(meta.publishAt).getTime();
+    if (!Number.isFinite(when)) throw new Error('publish.json: publishAt is not a valid date');
+    if (when < Date.now() + 10 * 60_000) throw new Error('publish.json: publishAt must be at least 10 minutes in the future; run "npm run schedule -- set" again');
+  }
   return {
     snippet: {
       title,

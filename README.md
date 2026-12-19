@@ -84,6 +84,8 @@ Each provider uses your own account and credits. The office always shows an esti
 
 ## YouTube upload (optional)
 
+Step-by-step setup (English and Turkish): [docs/youtube-setup.md](docs/youtube-setup.md). Publish times: `npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul`; each new video then gets the next free slot and goes public by itself. Say "Channel plan" / "Kanal planı" to see and fill the calendar.
+
 The office uploads with YouTube's official Data API through your own Google Cloud project, so no third-party service sees your account:
 
 1. Create a project at [Google Cloud Console](https://console.cloud.google.com), enable **YouTube Data API v3**, set up the OAuth consent screen as External and add yourself as a test user.
