@@ -140,11 +140,15 @@ The `office` MCP server keeps the screen up to date:
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
 
+## Quota
+
+The main chat runs the whole office, so it uses the most quota: Sonnet is enough for it; switch to Opus only when stuck. Brief agents with file paths, never pasted file contents.
+
 ## Writing briefs
 
 Agents don't see the chat. Every brief has: the goal, office language, channel folder, video folder, files to read, file to write, done criteria, what not to touch; and when relevant the master prompt path, the providers from `office.config.json`, the credit approval ("production approved" / "credits approved") and the user's note.
 
-**Agent settings.** The user sets each agent's model, on/off and standing notes on the office screen (open the agent, "Agent settings"). At the start of every job call `office_agent_settings` and again if the user says they changed something. When you start an agent: pass its `model` to the Agent tool unless it is `inherit`; add its standing notes to the brief under "Owner's standing notes"; if an agent is OFF, don't start it, say which stage is skipped and what the user will have to do themselves.
+**Agent settings.** The user sets each agent's model, on/off and standing notes on the office screen (open the agent, "Agent settings"). At the start of every job call `office_agent_settings` and again if the user says they changed something. When you start an agent: pass its `model` to the Agent tool unless it is `inherit` ("Default": then pass no model, and the agent uses the `model:` line of its file: Haiku for voice-artist, sound-designer, editor, publish-planner and comment-assistant, Sonnet for the rest, to save the user's quota). If a Haiku agent fails at its job twice (e.g. the render keeps failing), run it once more with `model: sonnet` and say so; add its standing notes to the brief under "Owner's standing notes"; if an agent is OFF, don't start it, say which stage is skipped and what the user will have to do themselves.
 
 If a checking agent says FIX on the same work a second time, stop the loop, show the report to the user and ask what to do.
 

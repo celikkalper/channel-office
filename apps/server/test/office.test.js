@@ -215,10 +215,11 @@ test('a command such as the upload can show an agent as working', async () => {
 
 test('agent settings are kept per agent and unknown values are ignored', () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'agents-')), 'agent-settings.json');
-  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: true, model: 'inherit', notes: '' });
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: true, model: 'inherit', notes: '', defaultModel: 'sonnet' });
+  assert.equal(readAgentSettings(file).voiceArtist.defaultModel, 'haiku');
   updateAgentSettings('scriptwriter', { model: 'opus', notes: 'Plain language', enabled: false }, file);
   updateAgentSettings('scriptwriter', { model: 'gpt-9' }, file);
-  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: false, model: 'opus', notes: 'Plain language' });
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: false, model: 'opus', notes: 'Plain language', defaultModel: 'sonnet' });
   assert.equal(readAgentSettings(file).planner.enabled, true);
   assert.equal(updateAgentSettings('nobody', { enabled: false }, file), null);
 });

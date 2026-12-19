@@ -25,7 +25,7 @@ function AgentSettingsForm({ id }: { id: AgentId }) {
       <label className="check"><input type="checkbox" checked={settings.enabled} onChange={(event) => change({ enabled: event.target.checked })} /> {s.agentEnabled}</label>
       <label>{s.agentModel}
         <select value={settings.model} onChange={(event) => change({ model: event.target.value as AgentSettings['model'] })}>
-          <option value="inherit">{s.agentModelInherit}</option>
+          <option value="inherit">{s.agentModelInherit}{settings.defaultModel ? ` (${({ haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' })[settings.defaultModel]})` : ''}</option>
           <option value="haiku">{s.agentModelHaiku}</option>
           <option value="sonnet">{s.agentModelSonnet}</option>
           <option value="opus">{s.agentModelOpus}</option>

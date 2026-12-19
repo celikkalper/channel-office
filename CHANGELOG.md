@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.5.2
+
+- Quota-saving default models: voice artist, sound designer, editor, publish planner and comment assistant run on Haiku; research, writing, design and checking agents on Sonnet. The office screen's model list now shows "Default (Haiku/Sonnet)" for each agent, and the setting can still be changed there.
+- A Haiku agent that fails twice is run once more on Sonnet. CLAUDE.md recommends Sonnet for the main chat.
+
 ## 1.5.1
 
 - Fixed: a full-screen template (`replace`) no longer ends in a black screen or vanishes in one frame. The picture stays underneath, the template runs for its own length (RenderComp states it) or the seconds you set, and fades out to the picture; the transition overlap is covered too.
