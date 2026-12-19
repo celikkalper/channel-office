@@ -71,8 +71,9 @@ export function readPack(name, dir = path.join(packsDir, name)) {
   }
   if (name === 'remocn') {
     const registry = readJson(path.join(dir, 'registry', 'remocn', 'registry.json'), { items: [] });
-    return registry.items.filter((item) => item.type === 'registry:component' && item.files?.some((file) => file.path.endsWith('index.tsx')))
-      .map((item) => ({ id: item.name, title: item.title ?? item.name, category: 'remocn', description: item.description ?? '', file: path.join('registry', 'remocn', item.name, 'index.tsx') }));
+    return registry.items.filter((item) => item.type === 'registry:component' && item.files?.some((file) => /^components\/remocn\/[^/]+(\/index)?\.tsx$/.test(file.target)))
+      .filter((item) => remocnComponentName(path.join(dir, 'registry', 'remocn', item.files.find((file) => /^components\/remocn\/[^/]+(\/index)?\.tsx$/.test(file.target)).path), item.name))
+      .map((item) => ({ id: item.name, title: item.title ?? item.name, category: 'remocn', description: item.description ?? '', file: path.join('registry', 'remocn', item.files.find((file) => /^components\/remocn\/[^/]+(\/index)?\.tsx$/.test(file.target)).path) }));
   }
   fail(msg(`Bilinmeyen paket: ${name} (rendercomp, rve, remocn)`, `Unknown pack: ${name} (rendercomp, rve, remocn)`));
 }
@@ -99,13 +100,35 @@ function externalImports(files) {
   return [...found];
 }
 
-/** Copies a Remocn component and the Remocn helpers it needs (frame rate, timeline...) into apps/render/src. */
-function copyRemocn(id) {
+function remocnItems() {
   const base = path.join(packsDir, 'remocn', 'registry');
   const items = new Map();
   for (const dir of ['remocn', 'remocn-ui', 'remocn-icons', 'remocn-templates']) {
     for (const item of readJson(path.join(base, dir, 'registry.json'), { items: [] }).items) items.set(item.name, { ...item, dir });
   }
+  return items;
+}
+
+/** The component file of a Remocn item: either components/remocn/<id>/index.tsx or components/remocn/<id>.tsx. */
+function remocnMain(item) {
+  const file = item.files?.find((entry) => /^components\/remocn\/[^/]+(\/index)?\.tsx$/.test(entry.target));
+  return file ? { source: path.join(packsDir, 'remocn', 'registry', item.dir, file.path), target: file.target, importPath: `../${file.target.replace(/\.tsx$/, '').replace(/\/index$/, '')}` } : null;
+}
+
+/** The scene component a Remocn item exports (a capitalised function or const), or null for transition effects and helpers. */
+function remocnComponentName(sourceFile, id = '') {
+  if (!existsSync(sourceFile)) return null;
+  const source = readFileSync(sourceFile, 'utf8');
+  // PascalCase only: ALL_CAPS constants (durations) and camelCase factories (transition effects) are not scene components.
+  const names = [...source.matchAll(/export (function|const) ([A-Z]\w*)/g)].map((match) => ({ kind: match[1], name: match[2] })).filter((entry) => /[a-z]/.test(entry.name));
+  const pascal = id.replace(/(^|-)(\w)/g, (_, __, letter) => letter.toUpperCase());
+  return (names.find((entry) => entry.name === pascal) ?? names.find((entry) => entry.kind === 'function') ?? names[0])?.name ?? null;
+}
+
+/** Copies a Remocn component and the Remocn helpers it needs (frame rate, timeline...) into apps/render/src. */
+function copyRemocn(id) {
+  const base = path.join(packsDir, 'remocn', 'registry');
+  const items = remocnItems();
   const copied = [];
   const visit = (name) => {
     const item = items.get(name);
@@ -138,10 +161,17 @@ function enable(spec, { install }) {
   if (!SOURCES[name] || !id) fail(msg('Biçim: <paket>/<bileşen>, örn. rendercomp/chapter-title', 'Use <pack>/<component>, e.g. rendercomp/chapter-title'));
   if (!existsSync(path.join(packsDir, name))) fail(msg(`Paket yok. Önce: npm run packs -- add ${name}`, `Pack not downloaded. Run: npm run packs -- add ${name}`));
   const entry = readPack(name).find((item) => item.id === id);
+  if (!entry && name === 'remocn' && remocnItems().has(id)) {
+    fail(msg(`${spec} bir sahne bileşeni değil (geçiş efekti ya da yardımcı). Başka bir tane seç.`, `${spec} is not a scene component (it is a transition effect or a helper). Pick another one.`));
+  }
   if (!entry) fail(msg(`Bileşen bulunamadı: ${spec}. Aramak için: npm run packs -- find <kelime>`, `Component not found: ${spec}. Search with: npm run packs -- find <words>`));
 
   let packages;
   if (name === 'remocn') {
+    const main = remocnMain(remocnItems().get(id) ?? { files: [] });
+    if (!main || !remocnComponentName(main.source, id)) {
+      fail(msg(`${spec} bir sahne bileşeni değil (geçiş efekti ya da yardımcı). Başka bir tane seç.`, `${spec} is not a scene component (it is a transition effect or a helper). Pick another one.`));
+    }
     const copy = copyRemocn(id);
     packages = [...new Set([...externalImports(copy.written.filter((file) => /\.(tsx?|jsx?)$/.test(file))), ...copy.packages])];
   } else {
@@ -165,35 +195,44 @@ function enable(spec, { install }) {
   console.log(msg(`Açıldı: ${spec}. scenes.json'da: "template": { "id": "${spec}", "props": { ... }, "mode": "replace" }`, `Enabled: ${spec}. In scenes.json: "template": { "id": "${spec}", "props": { ... }, "mode": "replace" }`));
 }
 
-/** Writes src/packs/registry.generated.ts for every enabled component. */
+/** Writes src/packs/registry.generated.ts for every enabled component. An entry that cannot be built is dropped with a warning, so one bad entry never blocks the others. */
 export function regenerate() {
   const enabled = readJson(enabledFile, []);
   const imports = [];
   const entries = [];
+  const dropped = [];
   enabled.forEach((spec, index) => {
     const [name, id] = spec.split('/');
-    const entry = readPack(name).find((item) => item.id === id);
-    if (!entry) return;
-    const variable = `m${index}_${identifier(id)}`;
-    if (name === 'remocn') {
-      const source = readFileSync(path.join(render, 'src', 'components', 'remocn', id, 'index.tsx'), 'utf8');
-      const component = source.match(/export (?:function|const) ([A-Z]\w*)/)?.[1];
-      imports.push(`import * as ${variable} from '../components/remocn/${id}';`);
-      entries.push(`  '${spec}': { component: (${variable} as any).${component ?? 'default'} },`);
-      return;
-    }
-    const file = path.join(packsDir, name, entry.file);
-    const source = readFileSync(file, 'utf8');
-    const target = `../../packs/${name}/${entry.file.replace(/\\/g, '/').replace(/\.tsx$/, '')}`;
-    imports.push(`import * as ${variable} from '${target}';`);
-    if (name === 'rendercomp') {
-      const defaultsName = source.match(/export const (default\w+Props)\b/)?.[1];
-      const component = defaultsName ? defaultsName.replace(/^default/, '').replace(/Props$/, '') : null;
-      entries.push(`  '${spec}': { component: (${variable} as any).${component ?? 'default'} ?? (${variable} as any).default${defaultsName ? `, defaults: (${variable} as any).${defaultsName}` : ''} },`);
-    } else {
-      entries.push(`  '${spec}': { component: (${variable} as any).default },`);
+    try {
+      const entry = SOURCES[name] && existsSync(path.join(packsDir, name)) ? readPack(name).find((item) => item.id === id) : null;
+      if (!entry) throw new Error('not in the pack');
+      const variable = `m${index}_${identifier(id)}`;
+      if (name === 'remocn') {
+        const main = remocnMain(remocnItems().get(id) ?? { files: [] });
+        const component = main && remocnComponentName(main.source, id);
+        if (!main || !component) throw new Error('not a scene component');
+        if (!existsSync(path.join(render, 'src', main.target))) throw new Error('its files are not copied; run use again');
+        imports.push(`import * as ${variable} from '${main.importPath}';`);
+        entries.push(`  '${spec}': { component: (${variable} as any).${component} },`);
+        return;
+      }
+      const file = path.join(packsDir, name, entry.file);
+      const source = readFileSync(file, 'utf8');
+      const target = `../../packs/${name}/${entry.file.replace(/\\/g, '/').replace(/\.tsx$/, '')}`;
+      imports.push(`import * as ${variable} from '${target}';`);
+      if (name === 'rendercomp') {
+        const defaultsName = source.match(/export const (default\w+Props)\b/)?.[1];
+        const component = defaultsName ? defaultsName.replace(/^default/, '').replace(/Props$/, '') : null;
+        entries.push(`  '${spec}': { component: (${variable} as any).${component ?? 'default'} ?? (${variable} as any).default${defaultsName ? `, defaults: (${variable} as any).${defaultsName}` : ''}, durationInFrames: (${variable} as any).DURATION_FRAMES },`);
+      } else {
+        entries.push(`  '${spec}': { component: (${variable} as any).default },`);
+      }
+    } catch (error) {
+      dropped.push(spec);
+      console.warn(msg(`Atlandı: ${spec} (${error.message})`, `Skipped: ${spec} (${error.message})`));
     }
   });
+  if (dropped.length) writeFileSync(enabledFile, `${JSON.stringify(enabled.filter((spec) => !dropped.includes(spec)), null, 2)}\n`);
   mkdirSync(path.dirname(generatedFile), { recursive: true });
   writeFileSync(generatedFile, `// Generated by scripts/packs.mjs. Do not edit.\n/* eslint-disable */\nimport type { PackEntry } from './registry';\n${imports.join('\n')}\n\nexport const generated: Record<string, PackEntry> = {\n${entries.join('\n')}\n};\n`);
 }
@@ -262,7 +301,7 @@ function main(argv) {
     }
     case 'find': return find(args.filter((word) => !SOURCES[word]), args.find((word) => SOURCES[word]));
     case 'info': return info(args[0] ?? '');
-    case 'use': return enable(args[0] ?? '', { install: flags.includes('--install') });
+    case 'use': regenerate(); return enable(args[0] ?? '', { install: flags.includes('--install') });
     case 'remove': {
       const enabled = readJson(enabledFile, []).filter((item) => item !== args[0]);
       writeFileSync(enabledFile, `${JSON.stringify(enabled, null, 2)}\n`);

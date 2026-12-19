@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.5.1
+
+- Fixed: a full-screen template (`replace`) no longer ends in a black screen or vanishes in one frame. The picture stays underneath, the template runs for its own length (RenderComp states it) or the seconds you set, and fades out to the picture; the transition overlap is covered too.
+- Fixed: 176 Remocn components that are stored as a single file broke `npm run packs -- use` for everyone after them. They are enabled correctly now, the right export is picked (not a duration constant), and an entry that cannot be built is skipped with a warning instead of blocking the others.
+- Remocn transition effects (31 of them, such as swirl-dissolve) are not scene components; they are left out of the index and refused with a clear message.
+
 ## 1.5.0
 
 - Automatic publish times: `npm run schedule` keeps each channel's weekly rhythm (`schedule.json`), the publish planner writes the next free slot as `publishAt`, no two videos share a slot, and the upload shows the time on the approval card. A publish time in the past is refused.

@@ -95,7 +95,22 @@ function BackgroundMusic({ music, total }: { music: Music; total: number }) {
   return <Audio src={staticFile(music.src)} volume={volume} loop />;
 }
 
-function TemplateLayer({ scene }: { scene: Scene }) {
+const TEMPLATE_FADE_FRAMES = 10;
+
+/** Fades its children out over the last frames of the sequence it sits in, so a template never vanishes in one frame. */
+function FadeOut({ children, fadeOut }: { children: React.ReactNode; fadeOut: boolean }) {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const opacity = fadeOut ? interpolate(frame, [durationInFrames - TEMPLATE_FADE_FRAMES, durationInFrames], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : 1;
+  return <AbsoluteFill style={{ opacity }}>{children}</AbsoluteFill>;
+}
+
+/**
+ * A pack component on top of the scene. "replace" covers the picture with a solid backdrop while it plays and,
+ * if it ends before the scene does (a template's own length is shorter than the narration), fades out to the picture
+ * instead of cutting to black. "overlay" draws on the picture.
+ */
+function TemplateLayer({ scene, available }: { scene: Scene; available: number }) {
   const template = scene.template;
   if (!template) return null;
   const entry = packRegistry[template.id];
@@ -103,9 +118,16 @@ function TemplateLayer({ scene }: { scene: Scene }) {
     throw new Error(`Template "${template.id}" is not enabled. Run: npm run packs -- use ${template.id}`);
   }
   const Component = entry.component as React.ComponentType<Record<string, unknown>>;
+  const left = Math.max(1, available - template.from);
+  const own = template.durationInFrames ?? (template.mode === 'replace' ? entry.durationInFrames : undefined);
+  const length = Math.min(left, Math.max(1, own ?? left));
+  const endsEarly = length < left;
   return (
-    <Sequence from={template.from} durationInFrames={template.durationInFrames ?? Math.max(1, scene.durationInFrames - template.from)} name={`Template ${template.id}`}>
-      <AbsoluteFill><Component {...(entry.defaults ?? {})} {...(template.props ?? {})} /></AbsoluteFill>
+    <Sequence from={template.from} durationInFrames={length} name={`Template ${template.id}`}>
+      <FadeOut fadeOut={endsEarly}>
+        {template.mode === 'replace' && <AbsoluteFill style={{ backgroundColor: '#0b0b0f' }} />}
+        <AbsoluteFill><Component {...(entry.defaults ?? {})} {...(template.props ?? {})} /></AbsoluteFill>
+      </FadeOut>
     </Sequence>
   );
 }
@@ -121,13 +143,12 @@ export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', gr
           start += scene.durationInFrames;
           // The scene stays a little longer under the next one so slides and wipes have something to cover.
           const overlap = index < scenes.length - 1 ? TRANSITION_FRAMES : 0;
-          const hidden = scene.template?.mode === 'replace' && scene.template.from === 0 && !scene.template.durationInFrames;
           return (
             <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames + overlap} name={`Scene ${scene.id}`} layout="none">
               <AbsoluteFill>
                 <Enter transition={scene.transition ?? (index === 0 ? 'cut' : 'fade')}>
-                  {!hidden && <Visual scene={scene} />}
-                  <TemplateLayer scene={scene} />
+                  <Visual scene={scene} />
+                  <TemplateLayer scene={scene} available={scene.durationInFrames + overlap} />
                 </Enter>
               </AbsoluteFill>
             </Sequence>
