@@ -14,7 +14,17 @@ export interface AgentState {
   runs: AgentRun[];
 }
 
+export interface RenderState {
+  phase: 'bundle' | 'frames' | 'done' | 'failed';
+  percent: number;
+  draft: boolean;
+  video: string;
+  etaSeconds?: number;
+  elapsedSeconds?: number;
+}
+
 export interface OfficeState {
+  render: RenderState | null;
   jobKind: JobKind | string | null;
   jobTitle: string | null;
   masterPrompt: string | null;
@@ -30,6 +40,7 @@ export interface OfficeState {
 
 export function createOfficeState(): OfficeState {
   return {
+    render: null,
     jobKind: null,
     jobTitle: null,
     masterPrompt: null,
@@ -53,7 +64,8 @@ function updateLastRun(agent: AgentState, change: (run: AgentRun) => AgentRun): 
 }
 
 export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
-  const next: OfficeState = { ...state, log: [...state.log, event].slice(-200) };
+  // Progress ticks update the bar only; they don't belong in the activity log.
+  const next: OfficeState = event.type === 'render.progress' ? state : { ...state, log: [...state.log, event].slice(-200) };
   const stageOrder = state.stages.map((stage) => stage.id);
 
   switch (event.type) {
@@ -87,6 +99,10 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
       return { ...next, approval: event.approval };
     case 'version.restored':
       return next;
+    case 'render.progress': {
+      const { type: _type, at: _at, ...render } = event;
+      return { ...state, render };
+    }
     case 'approval.decided':
       return state.approval?.id === event.approvalId ? { ...next, approval: null } : next;
   }

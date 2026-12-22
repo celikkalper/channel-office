@@ -12,6 +12,7 @@ import { PromptPanel } from './ui/PromptPanel';
 import { VersionsPanel } from './ui/VersionsPanel';
 import { livePromptStore, localPromptStore, type PromptState } from './prompts/promptStore';
 import { DepartmentList, Feed, SimpleOffice, StageStrip } from './ui/Panels';
+import { RenderBar } from './ui/RenderBar';
 import { getLang, setLang, type Lang } from './i18n/lang';
 import { t } from './i18n/strings';
 
@@ -189,6 +190,7 @@ export function App() {
               <button type="button" aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); }}>{s.versions}</button>
             )}
           </div>
+          <RenderBar render={office.render} />
           <StageStrip office={office} />
         </footer>
       </main>

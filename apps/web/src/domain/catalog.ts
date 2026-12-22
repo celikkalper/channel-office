@@ -18,7 +18,7 @@ const agent = (id: AgentId, departmentId: DepartmentId, name: Text, delivers: Te
 
 const webSearch: Text = ['Web araması', 'Web search'];
 const readOnly: Text = ['Salt okuma', 'Read only'];
-const visuals = 'Flow / Higgsfield / Topview';
+const visuals = 'Flow / Canva / Higgsfield / Topview';
 
 /** Order is the order work moves through the office; the 3D ring follows it. */
 export const departments: Department[] = [

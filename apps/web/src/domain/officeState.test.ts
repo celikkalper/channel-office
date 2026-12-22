@@ -11,3 +11,15 @@ describe('officeState', () => {
     expect(state.agents.researcher.status).toBe('working');
   });
 });
+
+describe('render progress', () => {
+  it('updates the bar without filling the activity log', () => {
+    let state = createOfficeState();
+    expect(state.render).toBeNull();
+    state = applyEvent(state, { type: 'render.progress', phase: 'frames', percent: 40, draft: false, video: 'a', etaSeconds: 90, at: 1 });
+    expect(state.render).toMatchObject({ percent: 40, etaSeconds: 90 });
+    expect(state.log).toHaveLength(0);
+    state = applyEvent(state, { type: 'render.progress', phase: 'done', percent: 100, draft: false, video: 'a', at: 2 });
+    expect(state.render?.phase).toBe('done');
+  });
+});

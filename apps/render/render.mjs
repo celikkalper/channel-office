@@ -24,6 +24,17 @@ const videoArg = args.find((arg) => !arg.startsWith('--'));
 const videoDir = path.resolve(videoArg ?? '');
 const fail = (message) => { console.error(message); process.exit(1); };
 
+// Progress goes to the office screen (a bar with the time left); the office being closed is not a problem.
+const officeUrl = `http://127.0.0.1:${process.env.OFFICE_PORT ?? 5174}`;
+const videoLabel = path.basename(videoDir);
+const report = (info) => {
+  fetch(`${officeUrl}/render-progress`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ draft, video: videoLabel, ...info }), signal: AbortSignal.timeout(1500),
+  }).catch(() => {});
+};
+const clock = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s` : `${Math.round(seconds)}s`);
+
 if (!videoArg || !existsSync(path.join(videoDir, 'scenes.json'))) fail(`scenes.json not found: ${videoDir}`);
 const plan = JSON.parse(readFileSync(path.join(videoDir, 'scenes.json'), 'utf8'));
 const fps = 30;
@@ -130,6 +141,7 @@ console.log(`${concurrency}/${cores} cores${useGpu ? ', graphics card on' : ''}$
 const startedAt = Date.now();
 if (!cached) {
   console.log('Building the edit template (once until the code changes)...');
+  report({ phase: 'bundle', percent: 0 });
   for (const old of existsSync(cacheRoot) ? readdirSync(cacheRoot) : []) if (old.startsWith('bundle-')) rmSync(path.join(cacheRoot, old), { recursive: true, force: true });
   // "@/..." points into apps/render/src (the Remocn components import their helpers that way).
   await bundle({
@@ -149,6 +161,9 @@ mkdirSync(outputDir, { recursive: true });
 const outputLocation = path.join(outputDir, draft ? 'video-draft.mp4' : 'video.mp4');
 
 let last = -1;
+let lastReported = -1;
+let renderStartedAt = Date.now();
+let smoothedRate = 0; // seconds per percent, averaged so the estimate does not jump
 const gpuFailedFile = path.join(cacheRoot, 'gpu-failed');
 const run = (gpu) => renderMedia({
   composition, serveUrl, codec: 'h264', outputLocation, inputProps,
@@ -160,9 +175,21 @@ const run = (gpu) => renderMedia({
   ...(draft ? { scale: 0.5, jpegQuality: 70, ...(gpu ? {} : { x264Preset: 'veryfast' }) } : {}),
   onProgress: ({ progress }) => {
     const percent = Math.floor(progress * 100);
-    if (percent >= last + 10) { last = percent; console.log(`%${percent}`); }
+    const elapsed = (Date.now() - renderStartedAt) / 1000;
+    // The time left needs a little data first: before 3% (or 3 seconds) it would be a guess.
+    let etaSeconds;
+    if (progress >= 0.03 && elapsed >= 3) {
+      const rate = elapsed / (progress * 100);
+      smoothedRate = smoothedRate ? smoothedRate * 0.8 + rate * 0.2 : rate;
+      etaSeconds = Math.max(0, smoothedRate * (100 - progress * 100));
+    }
+    if (percent !== lastReported) { lastReported = percent; report({ phase: 'frames', percent, etaSeconds, elapsedSeconds: elapsed }); }
+    if (percent >= last + 10) { last = percent; console.log(`%${percent}${etaSeconds !== undefined ? `  ~${clock(etaSeconds)} left` : ''}`); }
   },
 });
+renderStartedAt = Date.now();
+report({ phase: 'frames', percent: 0 });
+try {
 if (useGpu && existsSync(gpuFailedFile) && !args.includes('--gpu')) {
   console.log('The graphics card failed on this computer before; rendering with the processor. (Delete apps/render/.cache/gpu-failed to try again.)');
   await run(false);
@@ -174,10 +201,18 @@ if (useGpu && existsSync(gpuFailedFile) && !args.includes('--gpu')) {
     console.log(`The graphics card could not render (${String(error.message).split('\n')[0].slice(0, 160)}). Rendering again with the processor...`);
     writeFileSync(gpuFailedFile, new Date().toISOString());
     last = -1;
+    lastReported = -1;
+    renderStartedAt = Date.now();
+    smoothedRate = 0;
     await run(false);
   }
 } else {
   await run(false);
+}
+} catch (error) {
+  report({ phase: 'failed', percent: Math.max(0, lastReported) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  throw error;
 }
 
 // Caption file that can also be uploaded to YouTube separately.
@@ -195,3 +230,5 @@ const srt = scenes.flatMap((scene) => {
 writeFileSync(path.join(outputDir, 'captions.srt'), srt);
 rmSync(jobDir, { recursive: true, force: true });
 console.log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s: ${outputLocation}`);
+report({ phase: 'done', percent: 100, elapsedSeconds: (Date.now() - startedAt) / 1000 });
+await new Promise((resolve) => setTimeout(resolve, 300));

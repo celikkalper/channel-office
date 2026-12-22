@@ -8,7 +8,7 @@ export const configFile = path.join(projectRoot, 'workspace', 'office.config.jso
 export const choices = {
   language: ['tr', 'en'],
   voice: ['ai33', 'elevenlabs', 'manual'],
-  images: ['flow', 'higgsfield', 'topview', 'manual'],
+  images: ['flow', 'canva', 'higgsfield', 'topview', 'manual'],
   video: ['none', 'flow', 'higgsfield', 'topview'],
   music: ['youtube', 'library', 'elevenlabs', 'none'],
   sfx: ['youtube', 'library', 'elevenlabs', 'none'],

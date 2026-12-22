@@ -71,6 +71,7 @@ export type OfficeEvent =
   | { type: 'agent.finished'; agentId: AgentId; output: string; verdict?: Verdict }
   | { type: 'agent.failed'; agentId: AgentId; reason: 'error' | 'limit'; text: string }
   | { type: 'approval.requested'; approval: Approval }
-  | { type: 'approval.decided'; approvalId: string; decision: ApprovalDecision };
+  | { type: 'approval.decided'; approvalId: string; decision: ApprovalDecision }
+  | { type: 'render.progress'; phase: 'bundle' | 'frames' | 'done' | 'failed'; percent: number; draft: boolean; video: string; etaSeconds?: number; elapsedSeconds?: number };
 
 export type TimedEvent = OfficeEvent & { at: number };

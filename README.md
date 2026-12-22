@@ -8,7 +8,7 @@ An AI agent office that sets up and runs a YouTube channel for you, new or exist
 
 - **Runs on your own Claude plan.** No API key and no extra subscription for the office itself. Everything runs on your computer in Claude Desktop's Code tab (or Claude Code).
 - **You approve every step that matters.** Ideas, scripts, the finished video and anything that spends credits come to the Founder's Room on the office screen.
-- **Bring your own tools.** Voice with ai33 or ElevenLabs, images and clips with Google Flow, Higgsfield or Topview, or drop in your own files.
+- **Bring your own tools.** Voice with ai33 or ElevenLabs, images with Canva, images and clips with Google Flow, Higgsfield or Topview, or drop in your own files.
 - **Restore points at every stage.** If a stage goes wrong, take the job back to where it started, from the screen or the chat.
 - **Music, effects and upload.** Background music and sound effects from YouTube's Audio Library, your own files or ElevenLabs; optional automatic upload to your channel with your own Google connection.
 - **Turkish and English.** The screen, the agents' notes and the reports follow the office language; each channel has its own video language.
@@ -75,6 +75,7 @@ Pick them during setup or later with `Office settings`. They are saved in `works
 | [ElevenLabs](https://elevenlabs.io) | Voice | Claude Desktop → Settings → Connectors → ElevenLabs, or a custom connector to `https://api.elevenlabs.io/v1/mcp` |
 | Google Flow | Images, clips | A local Flow MCP server |
 | [Higgsfield](https://higgsfield.ai/mcp) | Images, clips | Custom connector to `https://mcp.higgsfield.ai/mcp` |
+| Canva (Claude Connectors) | Images, thumbnails, title cards | Settings → Connectors → Canva |
 | [Topview](https://topview.ai/mcp) | Images, clips | Custom connector to `https://mcp.topview.ai/mcp` |
 | YouTube Audio Library | Music, effects | Claude in Chrome signed in to your YouTube account |
 | Own library | Music, effects | Put files in `workspace/library/music/` and `workspace/library/sfx/` |
@@ -132,6 +133,19 @@ npm run packs -- use rendercomp/chapter-title --install
 ```
 
 In `scenes.json`: `"template": { "id": "rendercomp/chapter-title", "props": { "title": "..." }, "mode": "replace" }` (`overlay` draws on top of the picture). The editor agent does this for you when a scene needs one. The optional [remotion-superpowers](https://github.com/DojoCodingLabs/remotion-superpowers) plugin adds more Remotion skills: `/plugin marketplace add DojoCodingLabs/remotion-superpowers`, `/plugin install remotion-superpowers@remotion-superpowers`, then `/setup`.
+
+### Explainer Video styles (optional)
+
+[Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT) has 132 code-drawn 3D and animation styles: product launches, countdowns, how-it-works cutaways, maps and charts, essays. They become silent clips that a scene uses as its picture, at no image credits. Needs Node, Chromium and FFmpeg; rendering takes a while on slow computers.
+
+```bash
+npm run explainer -- add                  # download and install
+npm run explainer -- list map             # find a style
+npm run explainer -- info <style>         # what it looks like
+npm run explainer -- sample <style> out.mp4
+```
+
+The visual director writes a small project for each video, checks it and builds the clip (`check`, `build`). Styles are inspired by real channels; the office never uses their names, logos or characters.
 
 ## Restore points
 

@@ -70,7 +70,7 @@ function instructions() {
     '- **Agents in Antigravity:** installed as `.agents/agents/*.md`. Where CLAUDE.md says "the Agent tool", use `invoke_subagent` with the agent\'s name and the whole brief. Subagents run in the background: wait for each report before the next stage. When a report comes back, call `office_agent_status` (state `finished`, with the report) so the office screen shows it; call it with state `started` too if the screen does not show the agent working.',
     '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md. The agents use the model in their files or the session\'s model. The "Agent settings" model choice on the office screen applies only to Claude Code.',
     '- **Office tools:** the `office` MCP server is the same: `office_start_job`, `office_enter_stage`, approvals, versions and the rest work exactly as CLAUDE.md says.',
-    '- **Providers:** ai33, Flow, ElevenLabs, Higgsfield, Topview, vidIQ and NexLev are used only if their MCP servers are added to this tool too. If one is missing, say which and how to add it, and offer the "manual" option.',
+    '- **Providers:** ai33, Flow, Canva, ElevenLabs, Higgsfield, Topview, vidIQ and NexLev are used only if their MCP servers are added to this tool too. If one is missing, say which and how to add it, and offer the "manual" option.',
     '- **Commands** (`npm run ...`) and every rule in CLAUDE.md are the same, rule 1 (approval before credits, uploads and publishing) and rule 2 (no secrets in files) above all.',
     '- **Skills:** Claude skills such as yt-seo or yt-script may not exist here; do the same work by following the agent\'s own instructions.',
     MARK_END,

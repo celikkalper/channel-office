@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.8.0
+
+- **Render progress:** the office screen shows a percentage bar and the time left while a video renders (`render.mjs` reports to the office server; the estimate appears after the first few percent and is smoothed). The draft render and the final render both show it; a failed render is shown too. Nothing changes when the office is closed.
+- **Canva** is a new `images` provider (`canva`): scene pictures and thumbnails with Canva's `generate-image`, editable thumbnails and title cards through `create-design` and `export-design`. Connect it in Claude's Connectors.
+- **Explainer Video styles:** `npm run explainer -- add|update|list|info|sample|check|build|skill` brings in the 132 code-drawn 3D and animation styles of doorlessai/explainer-video (MIT) as silent clips a scene can use as its picture, at no credits. The visual director writes a small project per video, checks it and builds the clip.
+
 ## 1.7.0
 
 - **Gemini CLI and Antigravity:** `npm run setup:gemini` and `npm run setup:antigravity` set the office up for Google's agent tools next to Claude Code: a shared `GEMINI.md` (follow CLAUDE.md, with the differences), the 16 agents converted to each tool's format (tools mapped, Antigravity light agents on the flash tier), the `office` MCP server, and command hooks. Existing settings, MCP servers and your own `GEMINI.md` text are kept; running it again updates in place.

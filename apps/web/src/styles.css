@@ -209,3 +209,11 @@ textarea::placeholder { color: var(--soft); }
 .agent-settings select { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--hover); font: inherit; color: inherit; }
 .agent-settings .actions { display: flex; align-items: center; gap: 12px; }
 .agent-settings .saved { color: var(--soft); font-size: 14px; }
+
+.render-bar { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.render-head { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.render-head em { margin-left: auto; font-style: normal; color: var(--soft); }
+.render-bar progress { width: 100%; height: 8px; margin-top: 6px; accent-color: #f0ab2e; }
+.render-bar[data-phase='done'] progress { accent-color: var(--ink); }
+.render-bar[data-phase='failed'] { border-color: #c0392b; }
+.render-bar small { display: block; margin-top: 4px; color: var(--soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

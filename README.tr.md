@@ -8,7 +8,7 @@ YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yen
 
 - **Kendi Claude planınla çalışır.** Ofis için API anahtarı ya da ek abonelik gerekmez. Her şey bilgisayarında, Claude Desktop'ın Code sekmesinde (ya da Claude Code'da) çalışır.
 - **Önemli her adımı sen onaylarsın.** Fikir, senaryo, bitmiş video ve kredi harcayan her şey ofis ekranındaki Kurucu Odası'na gelir.
-- **Araçlarını sen seçersin.** Seslendirme için ai33 ya da ElevenLabs, görsel ve klip için Google Flow, Higgsfield ya da Topview; istersen kendi dosyalarını koyarsın.
+- **Araçlarını sen seçersin.** Seslendirme için ai33 ya da ElevenLabs, görsel için Canva, görsel ve klip için Google Flow, Higgsfield ya da Topview; istersen kendi dosyalarını koyarsın.
 - **Her aşamada sürüm noktası.** Bir aşama kötü giderse işi ekrandan ya da sohbetten o aşamanın başına döndürürsün.
 - **Müzik, efekt ve yükleme.** YouTube Ses Kitaplığı'ndan, kendi dosyalarından ya da ElevenLabs'tan arka plan müziği ve efekt; istersen kendi Google bağlantınla kanalına otomatik yükleme.
 - **Türkçe ve İngilizce.** Ekran, ajanların notları ve raporlar ofis diliyle gelir; her kanalın video dili ayrıdır.
@@ -75,6 +75,7 @@ Kurulumda ya da sonradan `Ofis ayarları` ile seçilir; `workspace/office.config
 | [ElevenLabs](https://elevenlabs.io) | Ses | Claude Desktop → Ayarlar → Connectors → ElevenLabs, ya da `https://api.elevenlabs.io/v1/mcp` adresine özel connector |
 | Google Flow | Görsel, klip | Bilgisayarında çalışan Flow MCP sunucusu |
 | [Higgsfield](https://higgsfield.ai/mcp) | Görsel, klip | `https://mcp.higgsfield.ai/mcp` adresine özel connector |
+| Canva (Claude Connectors) | Görsel, kapak, başlık kartı | Ayarlar → Connectors → Canva |
 | [Topview](https://topview.ai/mcp) | Görsel, klip | `https://mcp.topview.ai/mcp` adresine özel connector |
 | YouTube Ses Kitaplığı | Müzik, efekt | YouTube hesabınla oturum açık Claude in Chrome |
 | Kendi kitaplığın | Müzik, efekt | Dosyaları `workspace/library/music/` ve `workspace/library/sfx/` klasörlerine koy |
@@ -107,6 +108,7 @@ Claude Desktop (senin hesabın)
 
 - `apps/web`: ofis ekranı (React, three.js). Sunucu yokken örnek bir işi oynatır, böylece deneyebilirsin.
 - `apps/server`: yerel ofis sunucusu, Claude Code hook alıcısı, `office` MCP köprüsü, sürüm noktaları, master prompt'lar ve YouTube istemcisi.
+- Kod ile çizilen 132 açıklayıcı video stili (Explainer Video, MIT): `npm run explainer -- add`, ardından `list`, `info`, `sample`; görsel yönetmen bunlardan kredi harcamadan sessiz klipler üretir.
 - `apps/render`: sahneleri, sesi ve altyazıyı `output/video.mp4` ve `captions.srt` olarak birleştiren Remotion şablonu.
 - `setup/claude`: `Ofisi kur` komutunun `.claude/` klasörüne kopyaladığı ajanlar, izinler ve hook'lar.
 - `workspace/channels/<kanal>`: senin kanalların. Bu klasör depoya hiç girmez.

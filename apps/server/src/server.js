@@ -5,6 +5,7 @@ import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins } from './config.js';
 import { normalizeHook, translateHook } from './hookTranslator.js';
+import { normalizeRenderProgress } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
 import { serveMedia, toMediaPath } from './media.js';
@@ -133,6 +134,12 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
           if (onlyIfWorking && !store.isAgentWorking(event.agentId)) continue;
           store.emit(event);
         }
+        return send(response, 200, {}, origin);
+      }
+
+      if (request.method === 'POST' && url.pathname === '/render-progress') {
+        const event = normalizeRenderProgress(await readJson(request));
+        if (event) store.emit(event);
         return send(response, 200, {}, origin);
       }
 
