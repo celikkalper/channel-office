@@ -27,6 +27,10 @@ An AI agent office that sets up and runs a YouTube channel for you, new or exist
 | `Office settings` | Change the language and providers |
 | `Connect YouTube` | Connects your channel for automatic upload and your own video stats |
 | `Go back` | Takes the job back to an earlier stage |
+| `Channel plan` | Shows the publishing calendar and fills the free slots with ideas |
+| `New short: <topic>` | A vertical video for YouTube Shorts, Reels or TikTok |
+| `Shorts from video` | Picks 2-5 moments from a finished long video and makes Shorts from them |
+| `Update office` | After `git pull`: copies the changed agents and settings |
 
 Turkish commands work too (`Yeni kanal kur`, `Yeni video`…). The office prepares the video, thumbnail, captions and texts; at the end you choose to upload it yourself or let the office upload it (private by default).
 
@@ -65,6 +69,15 @@ The first video edit downloads a browser for Remotion once, so it takes longer.
 - Give work in the Claude chat; follow progress and approve on the office screen at <http://127.0.0.1:5173>.
 - Switch the language with the TR / EN buttons on the screen.
 
+## Updating
+
+```bash
+git pull --no-edit
+npm run setup          # also installs the Explainer Video engine
+```
+
+Then say `Update office` in Claude Code and open a new chat. Gemini CLI / Antigravity users also run `npm run setup:gemini` / `npm run setup:antigravity` again.
+
 ## Providers
 
 Pick them during setup or later with `Office settings`. They are saved in `workspace/office.config.json`.
@@ -82,6 +95,14 @@ Pick them during setup or later with `Office settings`. They are saved in `works
 | Manual | Anything | Put your own files in the video's `audio/`, `assets/` and `sound/` folders |
 
 Each provider uses your own account and credits. The office always shows an estimate and asks before spending them.
+
+### Using Canva for pictures
+
+1. In Claude Desktop open Settings → Connectors → Canva and sign in.
+2. Say `Office settings` and choose `canva` as the image provider (or set `"images": "canva"` in `workspace/office.config.json`).
+3. Start a video as usual. On the production approval card the office shows how many pictures it will make; after you approve, the visual director makes each scene picture with Canva's image generator (16:9 for videos, 9:16 for Shorts) and saves it in the video's `assets/` folder. The cover designer can also build editable thumbnails and title cards in Canva.
+
+Pictures are generated without text in them; titles and captions are added by the render. After a change of provider, open a new chat so the tools are loaded.
 
 ## YouTube upload (optional)
 
@@ -104,6 +125,7 @@ The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing,
 ## Short videos, speed, memory
 
 - **Shorts, Reels, TikTok:** say "Yeni kısa video: <topic>" or "Videodan kısalar". Vertical videos get big word-by-word captions and separate texts for each platform. List the platforms in the channel's `profile.md`.
+- **Render progress:** while a video renders, a bar on the office screen shows the percentage and the estimated time left (draft and final renders; a failed render is shown too). The estimate appears after a few seconds, once there is enough progress to measure. The same lines are printed in the terminal if you run `npm run render` yourself.
 - **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. By default a render uses half of the processor at low priority, so you can keep working; `"render": { "cores": 8, "priority": "normal", "gpu": true }` in `workspace/office.config.json` makes it faster. With `gpu` the graphics card draws and encodes; if it fails, the render falls back to the processor by itself.
 - **Timings:** at the end of every job the office says which stages and agents took longest (`timings.json`).
 - **Memory:** each channel's `memory.md` holds your standing decisions and is read at the start of every job.
@@ -145,6 +167,8 @@ npm run explainer -- info <style>         # what it looks like
 npm run explainer -- sample <style> out.mp4
 ```
 
+**How it is used:** `npm run setup` installs the engine with the office, so there is nothing else to enable. In `New video`, the production approval card asks once per video: **Use Explainer clips (free)** or **Pictures only**, and says which scenes it thinks suit them (diagrams, maps, cutaways, countdowns, number reveals). To stop the question for a channel, add a line to that channel's `memory.md`, for example `2026-12-22: always use Explainer clips` or `never use Explainer clips`. If the engine is missing, run `npm run explainer -- add` once.
+
 The visual director writes a small project for each video, checks it and builds the clip (`check`, `build`). Styles are inspired by real channels; the office never uses their names, logos or characters.
 
 ## Restore points
@@ -156,7 +180,7 @@ Whenever a stage starts, the office saves the job folder (only changed files tak
 ```
 Claude Desktop (your account)
  ├─ main chat: runs the workflow from CLAUDE.md
- ├─ 15 subagents (.claude/agents)          ──hooks──▶  office server (127.0.0.1:5174)  ──WebSocket──▶  office screen (127.0.0.1:5173)
+ ├─ 16 subagents (.claude/agents)          ──hooks──▶  office server (127.0.0.1:5174)  ──WebSocket──▶  office screen (127.0.0.1:5173)
  └─ office MCP server (approvals, stages)  ──HTTP───▶        ▲ decisions from the screen ───────────────────┘
 ```
 

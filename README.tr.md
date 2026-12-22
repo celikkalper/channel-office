@@ -27,6 +27,10 @@ YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yen
 | `Ofis ayarları` | Dili ve sağlayıcıları değiştirir |
 | `YouTube'u bağla` | Otomatik yükleme ve kendi video verilerin için kanalını bağlar |
 | `Geri al` | İşi önceki bir aşamaya döndürür |
+| `Kanal planı` | Yayın takvimini gösterir, boş yerleri fikirlerle doldurur |
+| `Yeni kısa video: <konu>` | YouTube Shorts, Reels ya da TikTok için dikey video |
+| `Videodan kısalar` | Biten uzun videodan 2-5 an seçip Short yapar |
+| `Ofisi güncelle` | `git pull` sonrası değişen ajanları ve ayarları kopyalar |
 
 İngilizce komutlar da çalışır (`New channel`, `New video`…). Ofis videoyu, kapağı, altyazıyı ve metinleri hazırlar; sonunda yüklemeyi kendin mi yapacağını yoksa ofisin mi yükleyeceğini seçersin (varsayılan özel).
 
@@ -65,6 +69,15 @@ Sonra Claude Desktop'ta:
 - İşi Claude sohbetinden ver; ilerlemeyi <http://127.0.0.1:5173> adresindeki ofis ekranından izle ve onayla.
 - Dili ekrandaki TR / EN düğmeleriyle değiştir.
 
+## Güncelleme
+
+```bash
+git pull --no-edit
+npm run setup          # Explainer Video motorunu da kurar
+```
+
+Sonra Claude Code'da `Ofisi güncelle` de ve yeni bir sohbet aç. Gemini CLI / Antigravity kullananlar `npm run setup:gemini` / `npm run setup:antigravity` komutunu da yeniden çalıştırır.
+
 ## Sağlayıcılar
 
 Kurulumda ya da sonradan `Ofis ayarları` ile seçilir; `workspace/office.config.json` dosyasına yazılır.
@@ -83,15 +96,80 @@ Kurulumda ya da sonradan `Ofis ayarları` ile seçilir; `workspace/office.config
 
 Her sağlayıcı kendi hesabını ve kredini kullanır. Ofis harcamadan önce her zaman tahmini gösterir ve sorar.
 
+### Görseller için Canva kullanımı
+
+1. Claude Desktop'ta Ayarlar → Connectors → Canva'yı aç ve giriş yap.
+2. `Ofis ayarları` de ve görsel sağlayıcısı olarak `canva`'yı seç (ya da `workspace/office.config.json` içine `"images": "canva"` yaz).
+3. Videoyu her zamanki gibi başlat. Üretim onayı kartında kaç görsel üretileceği gösterilir; onayladıktan sonra görsel yönetmen her sahne görselini Canva'nın görsel üreticisiyle yapar (video için 16:9, Short için 9:16) ve videonun `assets/` klasörüne kaydeder. Kapak tasarımcısı Canva'da düzenlenebilir kapak ve başlık kartı da hazırlayabilir.
+
+Görsellerin içine yazı konmaz; başlıklar ve altyazılar render sırasında eklenir. Sağlayıcıyı değiştirdikten sonra araçların yüklenmesi için yeni bir sohbet aç.
+
 ## YouTube'a yükleme (isteğe bağlı)
+
+Adım adım kurulum (Türkçe ve İngilizce): [docs/youtube-setup.md](docs/youtube-setup.md). Yayın saatleri: `npm run schedule -- config "<kanal klasörü>" --days tue,fri --time 18:00 --tz Europe/Istanbul`; sonra her yeni video sıradaki boş saati alır ve kendiliğinden herkese açılır. Takvimi görmek ve doldurmak için `Kanal planı` de.
 
 Ofis, YouTube'un resmi Data API'si ile senin kendi Google Cloud projen üzerinden yükler; hesabını başka bir servis görmez:
 
 1. [Google Cloud Console](https://console.cloud.google.com)'da proje aç, **YouTube Data API v3**'ü etkinleştir, OAuth izin ekranını External olarak kur ve kendini test kullanıcısı olarak ekle.
 2. Türü **Desktop app** olan bir **OAuth client ID** oluştur ve JSON dosyasını `~/.channel-office/google-client.json` olarak kaydet (Windows'ta `C:\Users\<sen>\.channel-office\google-client.json`).
-3. `npm run youtube -- connect` çalıştır (ya da Claude'a `YouTube'u bağla` de) ve tarayıcıda izin ver.
+3. `npm run youtube -- connect "workspace/channels/<kanal>"` çalıştır (ya da Claude'a `YouTube'u bağla` de) ve tarayıcıda **o kanalın kendi Google hesabını** seçip izin ver. Bağlayacağın her Google hesabını 1. adımda test kullanıcısı olarak ekle.
 
-Yüklemeler başlık, açıklama, etiket, kapak ve altyazıyla, sen başka seçmedikçe **özel** olarak yapılır. Google doğrulanmamış projelerden gelen yüklemeleri özel tutabilir; YouTube Studio'dan herkese açık yaparsın. Erişim anahtarı proje dışında, `~/.channel-office/` içinde durur.
+Her kanalın kendi bağlantısı vardır; kanalları farklı hesaplarda yönetebilirsin ve yeni bir bağlantı bir diğerini silmez. `npm run youtube -- status` bağlı kanalları listeler; yükleme, `brand` ve `videos` komutları her zaman verilen kanal klasörünün bağlantısını kullanır, hesapta o kanal yoksa durur.
+
+Yüklemeler başlık, açıklama, etiket, kapak ve altyazıyla, sen başka seçmedikçe **özel** olarak yapılır. Google doğrulanmamış projelerden gelen yüklemeleri özel tutabilir; YouTube Studio'dan herkese açık yaparsın. Erişim anahtarı proje dışında, `~/.channel-office/tokens/` içinde durur.
+
+## Her video kendine özgüdür
+
+Senaryo yazarı her videoyu planlar (`treatment.md`: açılış tipi, yapı, tempo, bakış açısı); böylece video kanalın son videolarından farklı olur ve kalite kontrol tekrarı görürse DÜZELT der. Render da her videoya kendi görünüşünü verir: sahne hareketi, geçişler, altyazı stili ve renk tonu, `scenes.json` belirtmediyse video klasörünün adından seçilir ve `output/treatment.json` dosyasına yazılır.
+
+## Kısa videolar, hız, hafıza
+
+- **Shorts, Reels, TikTok:** `Yeni kısa video: <konu>` ya da `Videodan kısalar` de. Dikey videolar kelime kelime büyük altyazı alır, her platform için ayrı metin hazırlanır. Platformları kanalın `profile.md` dosyasına yaz.
+- **Render ilerlemesi:** video render edilirken ofis ekranında yüzdeyi ve tahmini kalan süreyi gösteren bir çubuk görünür (taslak ve son render için; başarısız render de gösterilir). Tahmin, ölçmeye yetecek kadar ilerleme olunca, birkaç saniye sonra çıkar. `npm run render` komutunu kendin çalıştırırsan aynı satırlar terminalde de yazılır.
+- **Daha hızlı render:** `npm run render -- <video klasörü> --draft` (yarım boyut, kontrol için); kurgu şablonu bir kez derlenir ve yeniden kullanılır. Varsayılan olarak render işlemcinin yarısını düşük öncelikle kullanır, sen çalışmaya devam edersin; `workspace/office.config.json` içine `"render": { "cores": 8, "priority": "normal", "gpu": true }` yazarsan hızlanır. `gpu` açıkken ekran kartı çizer ve kodlar; olmazsa render kendiliğinden işlemciyle biter.
+- **Süreler:** her işin sonunda ofis hangi aşama ve ajanın en çok sürdüğünü söyler (`timings.json`).
+- **Hafıza:** her kanalın `memory.md` dosyası kalıcı kararlarını tutar ve her işin başında okunur.
+- **Obsidian (isteğe bağlı):** `workspace/office.config.json` içine `"obsidian": { "vault": "<kasan>" }` yaz (ya da `Ofis ayarları` de), sonra `npm run notes -- sync` notları kasanla iki yönlü eşitler.
+
+## Gemini CLI ve Antigravity
+
+Ofis Google'ın ajan araçlarında da çalışır, Claude Code'un yanında (Claude kurulumuna dokunulmaz):
+
+```bash
+npm run setup:gemini        # Gemini CLI
+npm run setup:antigravity   # Antigravity (uygulama, IDE ve CLI)
+```
+
+`GEMINI.md` dosyasını (araca `CLAUDE.md`'yi izlemesini, farklarıyla birlikte söyler), 16 ajanı (`.gemini/agents/` ya da `.agents/agents/`), `office` MCP sunucusunu ve ajanları ofis ekranında gösteren hook'ları yazarlar. Güncellemeden sonra yeniden çalıştır. Sonra klasörü o araçta aç: Gemini CLI'da `/mcp` ve `/agents`'ı kontrol et; Antigravity'de klasöre güven ve Customizations'ı kontrol et. Sağlayıcıları (ai33, Flow, ElevenLabs…) o aracın MCP ayarlarına da eklemelisin. Araç, Claude'un değil Google hesabının kotasını kullanır. Antigravity'de ajanlar arka planda çalışır; ana ajan bittiklerini `office_agent_status` ile ekrana bildirir.
+
+## Hazır şablon paketleri (isteğe bağlı)
+
+Bir sahneye koyabileceğin başlık kartları, sayaçlar, grafikler, alt bantlar ve geçişler. Hepsi MIT lisanslıdır ve bilgisayarına indirilir; bu depoyla birlikte gelmez.
+
+```bash
+npm run packs -- add rendercomp      # RenderComp Free, 50 şablon
+npm run packs -- add rve             # React Video Editor Templates, 81
+npm run packs -- add remocn          # Remocn, 700+ bileşen
+npm run packs -- find chapter        # dizinlerde ara
+npm run packs -- use rendercomp/chapter-title --install
+```
+
+`scenes.json` içinde: `"template": { "id": "rendercomp/chapter-title", "props": { "title": "..." }, "mode": "replace" }` (`overlay` görselin üstüne çizer). Sahne gerektirdiğinde kurgu ajanı bunu senin yerine yapar. İsteğe bağlı [remotion-superpowers](https://github.com/DojoCodingLabs/remotion-superpowers) eklentisi daha fazla Remotion becerisi ekler: `/plugin marketplace add DojoCodingLabs/remotion-superpowers`, `/plugin install remotion-superpowers@remotion-superpowers`, sonra `/setup`.
+
+### Explainer Video stilleri (isteğe bağlı)
+
+[Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT), kodla çizilen 132 3D ve animasyon stili sunar: ürün tanıtımı, geri sayım, nasıl çalışır kesitleri, harita ve grafikler, denemeler. Bir sahnenin görseli olarak kullanılan sessiz kliplere dönüşürler, görsel kredisi harcamazlar. Node, Chromium ve FFmpeg gerekir; yavaş bilgisayarlarda render biraz sürer.
+
+```bash
+npm run explainer -- add                  # indir ve kur
+npm run explainer -- list map             # stil ara
+npm run explainer -- info <stil>          # nasıl göründüğü
+npm run explainer -- sample <stil> out.mp4
+```
+
+**Nasıl kullanılır:** `npm run setup` motoru ofisle birlikte kurar, ayrıca açman gereken bir şey yok. `Yeni video` akışında üretim onayı kartı video başına bir kez sorar: **Explainer klipleri kullan (ücretsiz)** ya da **Sadece resimler**; ve hangi sahnelerin uygun olduğunu söyler (diyagram, harita, kesit, geri sayım, sayı gösterimi). Bir kanal için soruyu kapatmak istersen o kanalın `memory.md` dosyasına bir satır ekle, örneğin `2026-12-22: Explainer klipleri her zaman kullan` ya da `Explainer klipleri kullanma`. Motor eksikse bir kez `npm run explainer -- add` çalıştır.
+
+Görsel yönetmen her video için küçük bir proje yazar, kontrol eder ve klibi üretir (`check`, `build`). Stiller gerçek kanallardan esinlenmiştir; ofis onların adlarını, logolarını ya da karakterlerini asla kullanmaz.
 
 ## Sürüm noktaları
 
@@ -102,13 +180,12 @@ Her aşama başlarken ofis iş klasörünü kaydeder (yalnızca değişen dosyal
 ```
 Claude Desktop (senin hesabın)
  ├─ ana sohbet: CLAUDE.md'deki iş akışını yürütür
- ├─ 15 ajan (.claude/agents)             ──hook──▶  ofis sunucusu (127.0.0.1:5174)  ──WebSocket──▶  ofis ekranı (127.0.0.1:5173)
+ ├─ 16 ajan (.claude/agents)             ──hook──▶  ofis sunucusu (127.0.0.1:5174)  ──WebSocket──▶  ofis ekranı (127.0.0.1:5173)
  └─ office MCP sunucusu (onay, aşama)    ──HTTP──▶        ▲ ekrandan gelen kararlar ─────────────────────┘
 ```
 
 - `apps/web`: ofis ekranı (React, three.js). Sunucu yokken örnek bir işi oynatır, böylece deneyebilirsin.
 - `apps/server`: yerel ofis sunucusu, Claude Code hook alıcısı, `office` MCP köprüsü, sürüm noktaları, master prompt'lar ve YouTube istemcisi.
-- Kod ile çizilen 132 açıklayıcı video stili (Explainer Video, MIT): `npm run explainer -- add`, ardından `list`, `info`, `sample`; görsel yönetmen bunlardan kredi harcamadan sessiz klipler üretir.
 - `apps/render`: sahneleri, sesi ve altyazıyı `output/video.mp4` ve `captions.srt` olarak birleştiren Remotion şablonu.
 - `setup/claude`: `Ofisi kur` komutunun `.claude/` klasörüne kopyaladığı ajanlar, izinler ve hook'lar.
 - `workspace/channels/<kanal>`: senin kanalların. Bu klasör depoya hiç girmez.
