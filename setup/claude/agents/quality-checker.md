@@ -24,7 +24,8 @@ You have no writing tools: you never fix anything yourself.
 
 The render writes pictures into `output/check/`; open them with Read. If they are missing, say "not looked at".
 1. `hook.png` (the first 2.5 seconds): is there something to see and does it move on? A slow or empty opening is a problem.
-2. `scenes-*.png` (the middle of every scene, in order): does each picture fit its paragraph in `scenes.json`? Name what is in the picture; if you cannot name an object, or it shows something wrong, that scene is a problem. Look also for garbled writing, real logos, cut-off heads and text under the captions.
+2. `scenes-*.png` (the middle of every scene, in order): does each picture fit its paragraph in `scenes.json`? Name what is in the picture; if you cannot name an object, or it shows something wrong, that scene is a problem. In drawn 3D scenes look for things that float without a shadow, pass through each other or are cut off by the frame. Look also for garbled writing, real logos, cut-off heads and text under the captions.
+   If a `palette.json` exists in the video or channel folder, do the drawn scenes keep to it?
 3. Pictures alone: without the voice, does the order of the pictures tell the story, or could they be shuffled? Name the scenes that are only decoration.
 
 ## The verdict

@@ -92,6 +92,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     .filter((entry) => entry.isDirectory() && entry.name !== path.basename(videoDir))
     .map((entry) => ({ name: entry.name, script: read(path.join(videosDir, entry.name, 'script.md')) }))
     .filter((other) => other.script !== null);
+  // Reference videos that were studied: none of their sentences may turn up in ours.
+  const referencesDir = path.join(videosDir, '..', 'research', 'references');
+  for (const name of existsSync(referencesDir) ? readdirSync(referencesDir) : []) {
+    const transcript = read(path.join(referencesDir, name, 'transcript.txt'));
+    if (transcript !== null) others.push({ name: `research/references/${name}`, script: transcript });
+  }
   const scenes = JSON.parse(read(path.join(videoDir, 'scenes.json')) ?? '{}').scenes ?? [];
   const findings = checkWords({ script, research: read(path.join(videoDir, 'research.md')), scenes, others });
   const count = (level) => findings.filter((finding) => finding.level === level).length;

@@ -10,12 +10,14 @@
 //   npm run explainer -- check <project> [--aspect 16:9|9:16|both]       layout check of a project the agent wrote
 //   npm run explainer -- build <project> <out.mp4> [--aspect 16:9|9:16] [--fps 30]   render a project silently
 //   npm run explainer -- start <style> <project>  an index.html to begin a guide style with (its colours, fonts and rules)
+//   npm run explainer -- start three <project>    an index.html for a Three.js scene of your own (guide: setup/guides/threejs.md)
+//   npm run explainer -- still <project> <out.png> [--at 2] [--aspect 16:9|9:16]   one frame of a project, to look at
 //   npm run explainer -- skill                    where the engine's own instructions (SKILL.md) are
 // A "project" is a folder with an index.html written for one video (see SKILL.md, step 3). Voice and music stay with the office's own agents.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { msg } from './lang.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +25,7 @@ const engineDir = process.env.EXPLAINER_DIR ?? path.join(root, 'apps', 'render',
 const indexDir = process.env.PACKS_INDEX_DIR ?? path.join(root, 'workspace', 'packs');
 const indexFile = path.join(indexDir, 'explainer.md');
 const extraFile = path.join(root, 'setup', 'explainer', 'extra-styles.json');
+const threeStarter = path.join(root, 'setup', 'three', 'starter.html');
 export const SOURCE = 'https://github.com/doorlessai/explainer-video.git';
 
 const fail = (text) => { console.error(text); process.exit(1); };
@@ -125,6 +128,30 @@ const aspectOf = (args) => { const aspect = option(args, '--aspect', '16:9'); if
 const run = (file, args) => { const result = spawnSync(process.execPath, [path.join(engineDir, file), ...args], { cwd: engineDir, stdio: 'inherit' }); if (result.status !== 0) process.exit(result.status ?? 1); };
 const absolute = (file) => path.resolve(process.cwd(), file);
 
+/** One frame of a project as a PNG, drawn the same way as the film. */
+async function writeStill(project, output, aspect, at) {
+  const load = (file) => import(pathToFileURL(path.join(engineDir, 'core', 'render', file)).href);
+  const [{ launchHeadlessBrowser, resolveTargetUrl }, { startStaticServer }] = await Promise.all([load('browser.mjs'), load('server.mjs')]);
+  const target = resolveTargetUrl(project, '', engineDir);
+  const server = await startStaticServer({ rootDir: engineDir, extraMount: target.extraMount });
+  const browser = await launchHeadlessBrowser();
+  try {
+    const viewport = aspect === '9:16' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
+    const page = await browser.newPage({ viewport });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${server.baseUrl}${target.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1`, { waitUntil: 'networkidle', timeout: 30_000 });
+    try { await page.waitForFunction(() => window.READY === true, null, { timeout: 20_000 }); } catch { throw new Error(errors.join('\n') || 'The page never became ready (st.start missing?)'); }
+    await page.evaluate((second) => window.seekTo(second), at);
+    await page.screenshot({ path: output });
+    if (errors.length) throw new Error(errors.join('\n'));
+  } finally {
+    await browser.close();
+    server.close?.();
+    server.server?.close?.();
+  }
+}
+
 function addEngine() {
   if (!existsSync(path.join(engineDir, '.git'))) {
     mkdirSync(path.dirname(engineDir), { recursive: true });
@@ -177,12 +204,22 @@ function main(argv) {
     case 'start': {
       const [id, project] = args;
       const guide = findGuide(id);
-      if (!guide || !project) fail(msg('Biçim: start <rehber stil> <proje klasörü>', 'Use: start <guide style> <project folder>'));
+      if ((!guide && id !== 'three') || !project) fail(msg('Biçim: start <rehber stil ya da three> <proje klasörü>', 'Use: start <guide style or three> <project folder>'));
       const page = path.join(absolute(project), 'index.html');
       if (existsSync(page)) fail(msg(`Zaten var: ${page}`, `Already there: ${page}`));
       mkdirSync(path.dirname(page), { recursive: true });
-      writeFileSync(page, starterPage(guide));
+      writeFileSync(page, guide ? starterPage(guide) : readFileSync(threeStarter, 'utf8'));
       console.log(page);
+      return;
+    }
+    case 'still': {
+      need();
+      const [project, out] = args;
+      if (!project || !out || !existsSync(absolute(project))) fail(msg('Biçim: still <proje> <çıktı.png> [--at 2]', 'Use: still <project> <out.png> [--at 2]'));
+      const aspect = aspectOf(rest) === '9:16' ? '9:16' : '16:9';
+      mkdirSync(path.dirname(absolute(out)), { recursive: true });
+      writeStill(absolute(project), absolute(out), aspect, Number(option(rest, '--at', '1')) || 0)
+        .then(() => { console.log(absolute(out)); process.exit(0); }, (error) => fail(error.message));
       return;
     }
     case 'sample': {

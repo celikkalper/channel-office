@@ -31,8 +31,11 @@ let internals = null;
 const loadFfmpeg = async () => { internals ??= (await import('@remotion/renderer')).RenderInternals; };
 const ff = (bin, args, options = {}) => internals.callFf({ bin, args, indent: false, logLevel: 'error', binariesDirectory: null, cancelSignal: undefined, options });
 
+/** Runs the ffmpeg of Remotion, for other scripts of the office. */
+export async function runFfmpeg(args) { await loadFfmpeg(); return ff('ffmpeg', args); }
+
 /** Decodes the video in one pass and hands over every small frame. */
-async function eachFrame(file, { fps, width, height, pixelFormat }, onFrame) {
+export async function eachFrame(file, { fps, width, height, pixelFormat }, onFrame) {
   const bytes = width * height * (pixelFormat === 'gray' ? 1 : 3);
   const child = ff('ffmpeg', ['-v', 'error', '-i', file, '-an', '-r', String(fps), '-vf', `scale=${width}:${height}`, '-pix_fmt', pixelFormat, '-c:v', 'rawvideo', '-f', 'image2pipe', '-'], { buffer: false });
   let rest = Buffer.alloc(0);
@@ -117,13 +120,22 @@ async function loudnessPass(file, filter) {
 }
 const parseLoudness = (log) => { const block = log.match(/\{[^{}]*"input_i"[^{}]*\}/); return block ? JSON.parse(block[0]) : null; };
 
-async function probe(file) {
+export async function probe(file) {
+  await loadFfmpeg();
   const { stdout } = await ff('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file]);
   const info = JSON.parse(stdout);
   const video = info.streams.find((stream) => stream.codec_type === 'video');
   const audio = info.streams.find((stream) => stream.codec_type === 'audio');
   const total = Number(info.format?.duration) || 0;
   return { width: video?.width, height: video?.height, video: Number(video?.duration) || total, audio: audio ? Number(audio.duration) || total : 0, hasAudio: Boolean(audio) };
+}
+
+/** Loudness and the number of longer silences of a file. */
+export async function loudnessOf(file) {
+  await loadFfmpeg();
+  const log = await loudnessPass(file, `silencedetect=noise=-45dB:d=${limits.silence},loudnorm=print_format=json`);
+  const loudness = Number(parseLoudness(log)?.input_i);
+  return { loudness: Number.isFinite(loudness) ? loudness : null, silences: [...log.matchAll(/silence_start:/g)].length };
 }
 
 /**
@@ -168,7 +180,7 @@ export function encodePng(rgb, width, height) {
 }
 
 /** Puts small frames next to each other in one picture (left to right, top to bottom). */
-function writeSheet(cells, { width, height, columns }, target) {
+export function writeSheet(cells, { width, height, columns }, target) {
   const rows = Math.ceil(cells.length / columns);
   const sheet = Buffer.alloc(columns * width * rows * height * 3, 24);
   cells.forEach((cell, index) => {

@@ -152,6 +152,21 @@ npm run setup:codex   # Codex (ChatGPT app, CLI, IDE)
 
 It writes `AGENTS.md` (the tool follows `CLAUDE.md` and starts each agent by name; Codex only starts subagents when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks. Your own text in `AGENTS.md` and your own settings in `config.toml` are kept; only the marked block is rewritten. Then open the folder in Codex and trust the project. Codex asks you to review hooks before they run (`/hooks`); until you do, the office screen will not show agents moving, but the work itself still runs. Add providers (ai33, Flow...) to Codex's MCP settings too. It uses your ChatGPT plan's quota. In the agent settings, "fast" and "strong" use the names in `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`); change them if your Codex uses other model names.
 
+## Choose the colours
+
+Open [Color Hunt](https://colorhunt.co), click a palette you like, copy the link from the address bar and paste it: `Palette: https://colorhunt.co/palette/222831393e46ffd369eeeeee`. Colours work too (`Palette: #222831 #393e46 #ffd369 #eeeeee`). The office asks whether it is for the whole channel or only this video, says which colour is used for what, and pictures, drawn clips, thumbnails, logo and banner follow it. You can also paste the link into the note of an approval card.
+
+## Study a video you like
+
+Say `Study video: <link or file>` (or "make a video like this: <link>"). The office measures the edit: cuts per minute, how the first 30 seconds differ from the rest, shot lengths, main colours, loudness, words per minute, with pictures of the opening and of the whole video. Then it proposes what to take over: the rhythm and the structure, never the pictures, the sound or the sentences.
+
+```bash
+npm run reference -- setup                                  # once: gets yt-dlp into workspace/tools/
+npm run reference -- study "<link or file>" "workspace/channels/<channel>"
+```
+
+A downloaded video is deleted after measuring (`--keep` leaves it). YouTube's terms do not allow downloading without permission; whether to use links is your decision, a file you already have works the same way. Only public videos, no sign-in.
+
 ## Quality checks
 
 Every render measures itself and writes `output/check/` in the video folder: a report (black picture, stretches where nothing changes, flashes, silence, loudness, repeated pictures, scenes of equal length) and pictures of every scene and of the opening. The quality checker reads it and looks at the pictures. The sound is brought to -14 LUFS (`"render": { "loudness": -16 }` in `workspace/office.config.json` changes it, `false` turns it off).
@@ -187,6 +202,8 @@ npm run explainer -- list map             # find a style
 npm run explainer -- info <style>         # what it looks like
 npm run explainer -- sample <style> out.mp4
 ```
+
+**Own 3D scenes:** the visual director can also draw a Three.js scene without a style, when a sentence is about a thing with depth (a machine, a building, a cutaway). `npm run explainer -- start three <project folder>` writes the first page, `npm run explainer -- still <project folder> out.png --at 2` shows one frame. It is part of "use Explainer clips"; there is nothing to install. If you have Blender 4.2 or newer and want it for a scene, say so ("make scene 3 in Blender"); it is never used otherwise.
 
 **Guide styles** (marked `[guide]` in the list) such as neon tubes, ukiyo-e, thermal camera, stained glass or pixel RPG have no demo film. They describe the look (colours, fonts, signature, rules) and the visual director draws the clip from scratch, so they take longer than a ready template. `npm run explainer -- start neon-tubes <project folder>` writes the first page. Adapted from Vidbucks and Lemo-Opuscar (MIT).
 

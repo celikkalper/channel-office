@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Three.js scene</title>
+  <script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+</head>
+<body>
+<script type="module">
+// A Three.js scene of Channel Office. Read setup/guides/threejs.md first.
+//   npm run explainer -- still <project> <out.png> --at 2     look at one frame
+//   npm run explainer -- check <project> --aspect 16:9        layout check
+//   npm run explainer -- build <project> <assets/NN.mp4>      make the clip
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { clamp, createRng, Easing, lerp, noise2D, smoothstep } from "/core/runtime/motion.js";
+import { THREE, createPhysicalWorld, PhysicalMaterials } from "/core/runtime/physical-world.js";
+
+const DURATION = 6; // seconds, at least as long as the scene in the video
+const st = new ExplainerStage({ id: "three-scene", title: "Three.js scene", duration: DURATION, fps: 30, bg: "#ece7de" });
+// The 3D world reads the picture size from these two; without them a vertical clip is drawn too wide.
+Object.defineProperties(st, { width: { get: () => st.W }, height: { get: () => st.H } });
+
+// Worlds: gallery-daylight, stratosphere-noon, desert-monument, sunlit-concrete, sunset-ocean, noir-maquette.
+const world = createPhysicalWorld("gallery-daylight", { shadowSpan: 8, fov: 34, fogDensity: 0.03 });
+const { scene, camera } = world;
+
+/** Adds a mesh that casts and receives shadows. Units are metres, Y is up. */
+function add(geometry, material, [x, y, z] = [0, 0, 0], parent = scene) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// TODO: build the thing the sentence is about. Everything is made once, here; the loop below only moves it.
+const subject = new THREE.Group();
+scene.add(subject);
+add(new THREE.TorusGeometry(1.1, 0.26, 48, 160), PhysicalMaterials.brushedMetal("#c98a3b"), [0, 1.6, 0], subject);
+
+// Everything is a pure function of t: no Math.random(), no Date.now(), nothing added up from frame to frame.
+st.start((t) => {
+  const p = Easing.easeInOutCubic(clamp(t / DURATION));
+  subject.rotation.y = lerp(-0.6, 0.9, p);
+
+  const distance = st.isPortrait ? 12 : 9, angle = lerp(0.35, -0.2, p);
+  camera.position.set(Math.sin(angle) * distance, lerp(3.4, 2.4, p), Math.cos(angle) * distance);
+  camera.lookAt(0, 1.5, 0);
+  world.renderToStage(st);
+
+  // Writing goes on top with st.drawText(...); world.projectWorldToStage(st, new THREE.Vector3(x, y, z)) gives the place of a thing in the picture.
+});
+</script>
+</body>
+</html>

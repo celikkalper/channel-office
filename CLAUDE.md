@@ -23,7 +23,7 @@ Settings live in `workspace/office.config.json`:
 2. **No secrets:** passwords, keys and tokens never go into any file.
 3. **No unsourced claims:** information without a source stays out of scripts and reports; if there is no data, say "no data".
 4. **Nobody approves their own work:** `fact-checker` and `quality-checker` only report; they don't change files.
-5. **Copyright:** no real brand logos, recognisable people, copyrighted characters or music.
+5. **Copyright:** no real brand logos, recognisable people, copyrighted characters or music. Videos of others are studied (`npm run reference`), never used: no frame, sound or sentence of them goes into ours.
 6. **Originality:** every video is its own. The script is built from that video's own research and a `treatment.md` (hook type, structure, pacing, angle) that differs from the last 3 videos; the look (motion, transitions, captions, grade) differs too. `variety.md` in the channel folder records what each video used. The quality checker says FIX on repetition.
 
 ## Commands
@@ -44,6 +44,8 @@ The user may type these in either language.
 | Add existing document | Hazır doküman ekle | Add existing document |
 | New video | Yeni video | New video |
 | New script: <topic> | Yeni senaryo: <konu> | New script |
+| Palette: <Color Hunt link or colours> | Palet: <Color Hunt linki ya da renkler> | Palette |
+| Study video: <link or file> | Videoyu incele: <link ya da dosya> | Study a reference video |
 | Video results | Video sonucu | Video results |
 | Channel plan | Kanal planı | Channel plan |
 | New short: <topic> | Yeni kısa video: <konu> | New short |
@@ -101,7 +103,9 @@ When a provider returns a download link instead of a file, save it with `npm run
 Optional extras for the edit stage. None of them is needed for a video; they add title cards, counters, charts, lower thirds and transitions.
 
 - **Packs** (`npm run packs -- list|add|find|info|use|remove|update`): `rendercomp` (RenderComp Free, 50 templates), `rve` (React Video Editor, 81 templates), `remocn` (Remocn, 700+ components). They are cloned into `apps/render/packs/` (not part of this repository); their indexes are written to `workspace/packs/<pack>.md`. `use <pack>/<id> --install` enables one component; a scene then uses it with `"template": { "id": "<pack>/<id>", "props": {...}, "mode": "replace"|"overlay", "at": s, "seconds": s }` in `scenes.json`. The editor and visual director do this when it fits. Components that need Next.js are refused. All three packs are MIT licensed.
-- **Explainer Video styles** (`npm run explainer -- add|update|list|info|start|sample|check|build|skill`; doorlessai/explainer-video, MIT): 132 code-drawn 3D and animation styles (Three.js and Canvas, in 8 categories: product launches, shorts and countdowns, AI and dev workflows, investigations, business and maps, how things work, mindset and books, cinematic essays), plus 82 guide styles of the office's own (`setup/explainer/extra-styles.json`, shown as "guide": a written direction without a demo film; `start <style> <project>` writes the first `index.html`). Unlike the packs above they are not Remotion components: the engine renders a short silent clip (mp4) that a scene uses as its `visual` (the render plays video visuals). It is installed with the office (`npm run setup`) and is asked about once per video, on the production approval card ("use Explainer clips" / "pictures only"); the visual director then picks the scenes that suit it. The channel's `memory.md` can settle it for good ("always use Explainer clips" / "never"), then the question is skipped. Briefs say "Explainer: yes" or "Explainer: no". `add` clones it into `apps/render/packs/explainer-video` and installs its packages (Node, headless Chromium and FFmpeg are needed); its index is `workspace/packs/explainer.md`. The visual director reads the engine's own instructions (`npm run explainer -- skill` prints the path), writes a small project (`index.html`) in `<video folder>/explainer/<name>/` with this video's own text and numbers, runs `check` until it passes, then `build <project> <video folder>/assets/NN.mp4` (silent; never use the engine's voice, the office's voice artist makes the narration). `sample` renders a style's demo film for looking only (its text is placeholder). It costs no credits but a 1080p render takes a while on a slow computer (tell the user). Many styles are "inspired by" real channels: never use those channel names, logos, characters or signature artwork (rule 5), and vary the style from video to video (rule 6).
+- **Explainer Video styles** (`npm run explainer -- add|update|list|info|start|still|sample|check|build|skill`; doorlessai/explainer-video, MIT): 132 code-drawn 3D and animation styles (Three.js and Canvas, in 8 categories: product launches, shorts and countdowns, AI and dev workflows, investigations, business and maps, how things work, mindset and books, cinematic essays), plus 82 guide styles of the office's own (`setup/explainer/extra-styles.json`, shown as "guide": a written direction without a demo film; `start <style> <project>` writes the first `index.html`). Unlike the packs above they are not Remotion components: the engine renders a short silent clip (mp4) that a scene uses as its `visual` (the render plays video visuals). It is installed with the office (`npm run setup`) and is asked about once per video, on the production approval card ("use Explainer clips" / "pictures only"); the visual director then picks the scenes that suit it. The channel's `memory.md` can settle it for good ("always use Explainer clips" / "never"), then the question is skipped. Briefs say "Explainer: yes" or "Explainer: no". `add` clones it into `apps/render/packs/explainer-video` and installs its packages (Node, headless Chromium and FFmpeg are needed); its index is `workspace/packs/explainer.md`. The visual director reads the engine's own instructions (`npm run explainer -- skill` prints the path), writes a small project (`index.html`) in `<video folder>/explainer/<name>/` with this video's own text and numbers, runs `check` until it passes, then `build <project> <video folder>/assets/NN.mp4` (silent; never use the engine's voice, the office's voice artist makes the narration). `sample` renders a style's demo film for looking only (its text is placeholder). It costs no credits but a 1080p render takes a while on a slow computer (tell the user). Many styles are "inspired by" real channels: never use those channel names, logos, characters or signature artwork (rule 5), and vary the style from video to video (rule 6).
+- **Own Three.js scenes:** within "Explainer: yes" the visual director may also draw 3D scenes without a style (`npm run explainer -- start three <project>`, `still` to look at a frame; guide: `setup/guides/threejs.md`), and the cover designer a 3D thumbnail. No question of its own on the approval card.
+- **Blender** (`npm run blender -- check|start|still|build`; guide: `setup/guides/blender.md`): off. Don't offer it or ask about it; only when the user asks for Blender, write "Blender: yes" in the visual director's brief.
 - **remotion-superpowers** (DojoCodingLabs, MIT): a Claude Code plugin with Remotion skills (transitions, captions, footage search, video review). Install it in Claude Code: `/plugin marketplace add DojoCodingLabs/remotion-superpowers`, then `/plugin install remotion-superpowers@remotion-superpowers`, then `/setup`. Or `npx skills add DojoCodingLabs/remotion-superpowers`. Its Pexels, Replicate and TwelveLabs keys are optional and are given only to that plugin's own setup, never written to a project file. Credit-spending tools of the plugin follow rule 1 like any other provider. The editor uses its skills when they are listed.
 
 ## Master prompt files
@@ -133,6 +137,7 @@ The `office` MCP server keeps the screen up to date:
 | --- | --- | --- |
 | `profile.md` | Channel name, niche, audience, video language, tone, format, links, **Platforms** (YouTube, YouTube Shorts, Instagram, TikTok) | Everyone |
 | `style.md` | Visual style, thumbnail rules, colours, voice (provider, voice id) and speed | Production, design |
+| `palette.json` | The chosen colours and what each is for (`npm run palette`). A video folder may have its own, which wins for that video | Production, design |
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `schedule.json` | The channel's weekly publish rhythm: days, time, time zone | Publish planner, `npm run schedule` |
@@ -272,6 +277,24 @@ Turns a finished long video into 2-5 Shorts. Stages: `pick` Moments / Anlar · `
 2. Approval: kind `idea`, the moments as options (several can be chosen).
 3. For each chosen one, create `videos/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
 
+### Palette
+
+The user picks a palette on https://colorhunt.co (tags such as /palettes/dark, /palettes/retro, /palettes/warm; clicking a palette puts its colours into the address) and pastes the link anywhere: in the chat, or in the note of an approval card. Colours typed as `#rrggbb` work the same way.
+
+1. Run `npm run palette -- show "<link>"` and tell the user which colour gets which job. Ask only one thing if it is unclear: for the whole channel or only this video? (No open video: the channel.)
+2. `npm run palette -- set "<link>" "<channel or video folder>"`, with `--light` when they want a light ground. For a channel, also write the colours into `style.md`, and into `brand/brand.json` if it exists (then offer to make the banner again: it changes the look of the channel, so ask first).
+3. In "New channel", ask for a palette at `brand` before `cover-designer` starts: give the Color Hunt link and say they may skip it, then `cover-designer` chooses the colours.
+
+### Study a reference video
+
+Stages: `study` Study / İnceleme · `lessonsApproval` What we take / Alacaklarımız (approval).
+
+1. Ask which channel it is for if unclear. The first time a link is given, say in one sentence that YouTube's terms do not allow downloading without permission, that the video is only measured and then deleted, and that it is the user's decision; note their answer in `memory.md` and don't ask again. A file the user already has needs no question.
+2. `trend-analyst` measures it (`research/references/<name>/report.md`) and writes "What we take".
+3. Approval: kind `report`, body: the numbers and "What we take". If approved, name the report in the briefs of the scriptwriter and the visual director for the next video, or, when the user wants it for good, add the points to the channel's `style.md`.
+
+A link given together with "New video" ("make one like this") runs step 2 before the idea or research stage. The result is our own video in a similar rhythm; rule 6 still holds.
+
 ### Video results
 
 Stages: `data` Data / Veri · `analysis` Analysis / Analiz · `resultsApproval` Results / Sonuç (approval).
@@ -288,4 +311,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.

@@ -34,6 +34,8 @@ These are defaults; the channel's `style.md` and the treatment win when they dif
 5. Ask for likes or subscriptions only after something of value was given, and end within about 10 seconds of the last piece of value.
 6. No worn-out phrases ("little did they know", "nefes kesici") and no dash used as a pause; speech engines read it badly. If the brief names `output/check/words.md`, fix its `FAIL` lines and decide on each `WARN`.
 
+If the brief names a report in `research/references/`, use its "What we take" part for the pace and the order of the parts. Don't open `transcript.txt` while writing and don't retell that video: the facts, the angle and every sentence are ours (`npm run words` compares).
+
 ## Short scripts (vertical)
 
 When the brief says "short": 20-60 seconds of narration (about 55-160 words), the hook is the first sentence and makes a promise in under 2 seconds, one idea only, no intro or greeting, and the last line either loops back to the first or points to the long video. Write `treatment.md` the same way (rule 6 applies to Shorts too). For "Shorts from video", pick self-contained moments of the long video's `script.md` with the `yt-shorts` skill and rewrite each as its own short script; do not just cut the long narration.

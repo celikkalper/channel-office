@@ -152,6 +152,21 @@ npm run setup:codex   # Codex (ChatGPT uygulaması, CLI, IDE)
 
 `AGENTS.md` (araç `CLAUDE.md`'yi izler ve her ajanı adıyla başlatır; Codex alt ajanı yalnızca istenince başlatır), 16 ajanı `.codex/agents/*.toml` olarak ve `office` MCP sunucusu ile hook'lar içeren `.codex/config.toml` dosyasını yazar. `AGENTS.md` içindeki kendi yazın ve `config.toml` içindeki kendi ayarların korunur; yalnızca işaretli blok yeniden yazılır. Sonra klasörü Codex'te aç ve projeye güven. Codex hook'ları çalışmadan önce gözden geçirmeni ister (`/hooks`); bunu yapana kadar ofis ekranı ajanların hareketini göstermez ama iş yine de yürür. Sağlayıcıları (ai33, Flow…) Codex'in MCP ayarlarına da ekle. ChatGPT planının kotasını kullanır. Ajan ayarlarında "hızlı" ve "güçlü", `workspace/office.config.json` içindeki `codexModels` adlarını kullanır (varsayılan `gpt-5.4-mini` ve `gpt-5.5`); Codex'in model adları farklıysa değiştir.
 
+## Renkleri seç
+
+[Color Hunt](https://colorhunt.co) sitesini aç, beğendiğin palete tıkla, adres çubuğundaki linki kopyala ve yapıştır: `Palet: https://colorhunt.co/palette/222831393e46ffd369eeeeee`. Renk kodu da olur (`Palet: #222831 #393e46 #ffd369 #eeeeee`). Ofis bütün kanal için mi yoksa yalnızca bu video için mi olduğunu sorar, hangi rengin nerede kullanılacağını söyler; görseller, çizilen klipler, kapaklar, logo ve banner ona uyar. Linki onay kartının not alanına da yazabilirsin.
+
+## Beğendiğin bir videoyu incele
+
+`Videoyu incele: <link ya da dosya>` de (ya da "buna benzer bir video yap: <link>"). Ofis kurguyu ölçer: dakikadaki kesme sayısı, ilk 30 saniyenin geri kalandan farkı, plan süreleri, ana renkler, ses seviyesi, dakikadaki kelime; açılışın ve bütün videonun resimlerini de çıkarır. Sonra alınacakları önerir: ritim ve yapı. Görüntü, ses ve cümle asla alınmaz.
+
+```bash
+npm run reference -- setup                                  # bir kez: yt-dlp'yi workspace/tools/ içine indirir
+npm run reference -- study "<link ya da dosya>" "workspace/channels/<kanal>"
+```
+
+İndirilen video ölçüldükten sonra silinir (`--keep` bırakır). YouTube'un kuralları izinsiz indirmeye izin vermez; link kullanıp kullanmamak senin kararın, elindeki bir dosya da aynı şekilde çalışır. Yalnızca herkese açık videolar, oturum açmadan.
+
 ## Kalite denetimleri
 
 Her render kendini ölçer ve video klasöründe `output/check/` içine yazar: bir rapor (siyah ekran, hiçbir şeyin değişmediği yerler, parlamalar, sessizlik, ses seviyesi, tekrar eden görseller, eşit uzunlukta sahneler) ve her sahnenin ve açılışın resimleri. Kalite denetçisi raporu okur ve resimlere bakar. Ses -14 LUFS seviyesine getirilir (`workspace/office.config.json` içinde `"render": { "loudness": -16 }` değiştirir, `false` kapatır).
@@ -187,6 +202,8 @@ npm run explainer -- list map             # stil ara
 npm run explainer -- info <stil>          # nasıl göründüğü
 npm run explainer -- sample <stil> out.mp4
 ```
+
+**Kendi 3D sahneleri:** görsel yönetmen, cümle derinliği olan bir şeyi anlatıyorsa (makine, bina, kesit) hazır stil olmadan da Three.js sahnesi çizebilir. `npm run explainer -- start three <proje klasörü>` ilk sayfayı yazar, `npm run explainer -- still <proje klasörü> out.png --at 2` tek kare gösterir. "Explainer klipleri kullan" seçeneğinin parçasıdır, ayrıca kurulum istemez. Bilgisayarında Blender 4.2 ya da yenisi varsa ve bir sahnede istersen söylemen yeter ("3. sahneyi Blender ile yap"); istemezsen hiç kullanılmaz.
 
 **Rehber stiller** (listede `[rehber]` yazanlar), örneğin neon tüp, ukiyo-e, termal kamera, vitray ya da piksel RPG, hazır örnek filmle gelmez. Görünümü tarif ederler (renkler, yazı tipleri, imza öğesi, kurallar); klibi görsel yönetmen sıfırdan çizer, bu yüzden hazır şablondan uzun sürer. `npm run explainer -- start neon-tubes <proje klasörü>` ilk sayfayı yazar. Vidbucks ve Lemo-Opuscar projelerinden (MIT) uyarlandı.
 
