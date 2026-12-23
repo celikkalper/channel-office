@@ -2,9 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from './config.js';
 import { agentIdByName, agentIds } from './agentNames.js';
+import { defaultModelFor, platformModels, toPlatform } from './platforms.js';
 
 export const agentSettingsFile = path.join(projectRoot, 'workspace', 'agent-settings.json');
-export const agentModels = ['inherit', 'haiku', 'sonnet', 'opus'];
+export const agentModels = [...new Set(Object.values(platformModels).flat())];
 
 /**
  * The model each agent uses when the user leaves it on "default" (the `model:` line of its file in setup/claude/agents).
@@ -18,29 +19,43 @@ export const defaultModels = {
 };
 const defaultById = Object.fromEntries(Object.entries(defaultModels).map(([name, model]) => [agentIdByName[name], model]));
 
-const clean = (value) => ({
-  enabled: value?.enabled !== false,
-  model: agentModels.includes(value?.model) ? value.model : 'inherit',
-  notes: typeof value?.notes === 'string' ? value.notes.slice(0, 2000) : '',
-});
+const readStored = (file) => {
+  try { return JSON.parse(readFileSync(file, 'utf8'))?.agents ?? {}; } catch { return {}; }
+};
 
-/** Per-agent settings the user makes on the office screen: on/off, model, standing notes. */
-export function readAgentSettings(file = agentSettingsFile) {
-  let stored = {};
-  try { stored = JSON.parse(readFileSync(file, 'utf8'))?.agents ?? {}; } catch { /* no settings yet */ }
-  return Object.fromEntries([...agentIds].map((id) => [id, { ...clean(stored[id]), defaultModel: defaultById[id] ?? 'sonnet' }]));
+/** Each tool keeps its own model choice, so switching between Claude and Google tools loses nothing. */
+const storedModel = (entry, platform) => {
+  const model = entry?.models?.[platform] ?? (platform === 'claude' ? entry?.model : undefined);
+  return platformModels[platform].includes(model) ? model : 'inherit';
+};
+
+/** Per-agent settings the user makes on the office screen: on/off, model, standing notes. The model list follows the tool in use. */
+export function readAgentSettings(file = agentSettingsFile, platformId = 'claude') {
+  const platform = toPlatform(platformId);
+  const stored = readStored(file);
+  return Object.fromEntries([...agentIds].map((id) => [id, {
+    enabled: stored[id]?.enabled !== false,
+    model: storedModel(stored[id], platform),
+    notes: typeof stored[id]?.notes === 'string' ? stored[id].notes.slice(0, 2000) : '',
+    defaultModel: defaultModelFor(platform, defaultById[id] ?? 'sonnet'),
+    models: platformModels[platform],
+    platform,
+  }]));
 }
 
-export function updateAgentSettings(id, patch, file = agentSettingsFile) {
+export function updateAgentSettings(id, patch, file = agentSettingsFile, platformId = 'claude') {
   if (!agentIds.has(id)) return null;
-  const all = readAgentSettings(file);
-  const valid = {};
-  if (typeof patch?.enabled === 'boolean') valid.enabled = patch.enabled;
-  if (agentModels.includes(patch?.model)) valid.model = patch.model;
-  if (typeof patch?.notes === 'string') valid.notes = patch.notes;
-  all[id] = { ...clean({ ...all[id], ...valid }), defaultModel: all[id].defaultModel };
-  const stored = Object.fromEntries(Object.entries(all).map(([key, value]) => [key, clean(value)]));
+  const platform = toPlatform(platformId);
+  const stored = readStored(file);
+  const entry = stored[id] ?? {};
+  const models = { ...(entry.models ?? {}) };
+  if (!models.claude && platformModels.claude.includes(entry.model)) models.claude = entry.model;
+  const next = { enabled: entry.enabled !== false, models, notes: typeof entry.notes === 'string' ? entry.notes : '' };
+  if (typeof patch?.enabled === 'boolean') next.enabled = patch.enabled;
+  if (platformModels[platform].includes(patch?.model)) next.models[platform] = patch.model;
+  if (typeof patch?.notes === 'string') next.notes = patch.notes;
+  stored[id] = next;
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify({ agents: stored }, null, 2)}\n`);
-  return all[id];
+  return readAgentSettings(file, platform)[id];
 }

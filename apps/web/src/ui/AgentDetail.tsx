@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadAgentSettings, saveAgentSettings, type AgentSettings } from '../live/liveConnection';
+import { loadAgentSettings, saveAgentSettings, type AgentModel, type AgentSettings, type Platform } from '../live/liveConnection';
 import { getAgent, getDepartment } from '../domain/catalog';
 import type { AgentState } from '../domain/officeState';
 import type { AgentId } from '../domain/types';
@@ -18,17 +18,23 @@ function AgentSettingsForm({ id }: { id: AgentId }) {
   if (failed) return <p className="empty">{s.agentSettingsUnavailable}</p>;
   if (!settings) return null;
   const change = (patch: Partial<AgentSettings>) => { setSaved(false); setSettings({ ...settings, ...patch }); };
+  const platform: Platform = settings.platform ?? 'claude';
+  const models: AgentModel[] = settings.models ?? ['inherit', 'haiku', 'sonnet', 'opus'];
+  const platformName: Record<Platform, string> = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity' };
+  const shortName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', flash: 'Gemini Flash', pro: 'Gemini Pro' };
+  const longName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: s.agentModelHaiku, sonnet: s.agentModelSonnet, opus: s.agentModelOpus, flash: s.agentModelFlash, pro: s.agentModelPro };
   return (
     <form className="agent-settings" onSubmit={(event) => { event.preventDefault(); saveAgentSettings(id, settings).then(() => setSaved(true)).catch(() => setFailed(true)); }}>
       <h3>{s.agentSettings}</h3>
-      <p className="hint">{s.agentSettingsHelp}</p>
+      <p className="hint">{s.agentSettingsHelp(platformName[platform])}</p>
       <label className="check"><input type="checkbox" checked={settings.enabled} onChange={(event) => change({ enabled: event.target.checked })} /> {s.agentEnabled}</label>
       <label>{s.agentModel}
-        <select value={settings.model} onChange={(event) => change({ model: event.target.value as AgentSettings['model'] })}>
-          <option value="inherit">{s.agentModelInherit}{settings.defaultModel ? ` (${({ haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus' })[settings.defaultModel]})` : ''}</option>
-          <option value="haiku">{s.agentModelHaiku}</option>
-          <option value="sonnet">{s.agentModelSonnet}</option>
-          <option value="opus">{s.agentModelOpus}</option>
+        <select value={settings.model} onChange={(event) => change({ model: event.target.value as AgentModel })}>
+          {models.map((model) => (
+            <option key={model} value={model}>
+              {model === 'inherit' ? `${s.agentModelInherit}${settings.defaultModel ? ` (${shortName[settings.defaultModel]})` : ''}` : longName[model]}
+            </option>
+          ))}
         </select>
       </label>
       <label>{s.agentNotes}

@@ -140,7 +140,7 @@ npm run setup:gemini        # Gemini CLI
 npm run setup:antigravity   # Antigravity (uygulama, IDE ve CLI)
 ```
 
-`GEMINI.md` dosyasını (araca `CLAUDE.md`'yi izlemesini, farklarıyla birlikte söyler), 16 ajanı (`.gemini/agents/` ya da `.agents/agents/`), `office` MCP sunucusunu ve ajanları ofis ekranında gösteren hook'ları yazarlar. Güncellemeden sonra yeniden çalıştır. Sonra klasörü o araçta aç: Gemini CLI'da `/mcp` ve `/agents`'ı kontrol et; Antigravity'de klasöre güven ve Customizations'ı kontrol et. Sağlayıcıları (ai33, Flow, ElevenLabs…) o aracın MCP ayarlarına da eklemelisin. Araç, Claude'un değil Google hesabının kotasını kullanır. Antigravity'de ajanlar arka planda çalışır; ana ajan bittiklerini `office_agent_status` ile ekrana bildirir.
+`GEMINI.md` dosyasını (araca `CLAUDE.md`'yi izlemesini, farklarıyla birlikte söyler), 16 ajanı (`.gemini/agents/` ya da `.agents/agents/`), `office` MCP sunucusunu ve ajanları ofis ekranında gösteren hook'ları yazarlar. Güncellemeden sonra yeniden çalıştır. Sonra klasörü o araçta aç: Gemini CLI'da `/mcp` ve `/agents`'ı kontrol et; Antigravity'de klasöre güven ve Customizations'ı kontrol et. Ofis ekranındaki ajan ayarları (bir ajanı aç) o zaman Haiku / Sonnet / Opus yerine aracın kendi modellerini listeler: Gemini Flash, Gemini Pro ya da oturumun modeli. Ofis aracı hook'lardan tanır ve `workspace/office.config.json` içine `platform` olarak yazar (`claude`, `gemini` ya da `antigravity`); seçimin ajanın dosyasına yazılır. Sağlayıcıları (ai33, Flow, ElevenLabs…) o aracın MCP ayarlarına da eklemelisin. Araç, Claude'un değil Google hesabının kotasını kullanır. Antigravity'de ajanlar arka planda çalışır; ana ajan bittiklerini `office_agent_status` ile ekrana bildirir.
 
 ## Hazır şablon paketleri (isteğe bağlı)
 

@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.8.1
+
+- The agent settings on the office screen show the model names of the tool the office runs in: Haiku / Sonnet / Opus in Claude Code, Gemini Flash / Gemini Pro / the session's model in Gemini CLI and Antigravity. The tool is saved as `platform` in `workspace/office.config.json` (written by `npm run setup:gemini` / `setup:antigravity` and kept current by the hooks).
+- In Gemini CLI and Antigravity the chosen model is written into the agent's file, and the setup commands keep it when they are run again. Each tool remembers its own choice.
+
 ## 1.8.0
 
 - **Render progress:** the office screen shows a percentage bar and the time left while a video renders (`render.mjs` reports to the office server; the estimate appears after the first few percent and is smoothed). The draft render and the final render both show it; a failed render is shown too. Nothing changes when the office is closed.

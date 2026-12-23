@@ -7,6 +7,7 @@ export const configFile = path.join(projectRoot, 'workspace', 'office.config.jso
 /** Allowed values for each setting. Claude reads the same file to pick the tools it uses. */
 export const choices = {
   language: ['tr', 'en'],
+  platform: ['claude', 'gemini', 'antigravity'],
   voice: ['ai33', 'elevenlabs', 'manual'],
   images: ['flow', 'canva', 'higgsfield', 'topview', 'manual'],
   video: ['none', 'flow', 'higgsfield', 'topview'],
@@ -28,6 +29,7 @@ export function updateConfig(patch, file = configFile) {
   const current = readConfig(file);
   const next = { ...current, providers: { ...(current.providers ?? {}) } };
   if (choices.language.includes(patch?.language)) next.language = patch.language;
+  if (choices.platform.includes(patch?.platform)) next.platform = patch.platform;
   for (const key of ['voice', 'images', 'video', 'music', 'sfx']) {
     const value = patch?.providers?.[key];
     if (choices[key].includes(value)) next.providers[key] = value;

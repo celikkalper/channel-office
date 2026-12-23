@@ -4,10 +4,11 @@ import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins } from './config.js';
-import { normalizeHook, translateHook } from './hookTranslator.js';
+import { detectPlatform, normalizeHook, translateHook } from './hookTranslator.js';
 import { normalizeRenderProgress } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
+import { applyModelToAgentFile, toPlatform } from './platforms.js';
 import { serveMedia, toMediaPath } from './media.js';
 import { createPromptLibrary } from './prompts.js';
 import { createVersionStore } from './versions.js';
@@ -45,7 +46,7 @@ function send(response, status, body, origin) {
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(store, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, promptsDir, versions = createVersionStore() } = {}) {
+export function createOfficeServer(store, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, promptsDir, versions = createVersionStore() } = {}) {
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
   /** The current job's folder (under workspace/channels): from the latest event that named one. */
   const jobFolder = () => [...store.events].reverse().find((event) => event.folder || event.type === 'job.started')?.folder ?? null;
@@ -78,13 +79,16 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       }
       if (request.method === 'GET' && url.pathname === '/config') return send(response, 200, readConfig(configFile), origin);
       if (request.method === 'POST' && url.pathname === '/config') {
-        const { language, providers } = await readJson(request);
-        return send(response, 200, updateConfig({ language, providers }, configFile), origin);
+        const { language, providers, platform } = await readJson(request);
+        return send(response, 200, updateConfig({ language, providers, platform }, configFile), origin);
       }
-      if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile), origin);
+      if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile, toPlatform(readConfig(configFile).platform)), origin);
       const agentMatch = url.pathname.match(/^\/agents\/([A-Za-z]+)\/settings$/);
       if (agentMatch && request.method === 'POST') {
-        const saved = updateAgentSettings(agentMatch[1], await readJson(request), agentSettingsFile);
+        const platform = toPlatform(readConfig(configFile).platform);
+        const saved = updateAgentSettings(agentMatch[1], await readJson(request), agentSettingsFile, platform);
+        // Google tools read the model from the agent's file, so the choice is written there too (the file is made by the setup).
+        if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model);
         return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/versions') {
@@ -129,7 +133,11 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (request.method === 'GET' && url.pathname === '/events') return send(response, 200, { events: store.events }, origin);
 
       if (request.method === 'POST' && url.pathname === '/hooks') {
-        const payloads = normalizeHook(await readJson(request));
+        const body = await readJson(request);
+        // The tool that sends the hooks is the one in use: the screen then shows its model names.
+        const platform = detectPlatform(body);
+        if (platform && readConfig(configFile).platform !== platform) updateConfig({ platform }, configFile);
+        const payloads = normalizeHook(body);
         for (const { onlyIfWorking, ...event } of payloads.flatMap((payload) => translateHook(payload, configLanguage(configFile)))) {
           if (onlyIfWorking && !store.isAgentWorking(event.agentId)) continue;
           store.emit(event);

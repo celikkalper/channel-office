@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { toAgentId } from '../src/agentNames.js';
-import { readVerdict, translateHook } from '../src/hookTranslator.js';
+import { detectPlatform, readVerdict, translateHook } from '../src/hookTranslator.js';
 import { OfficeStore } from '../src/officeStore.js';
 import { createOfficeServer } from '../src/server.js';
 import { configLanguage, readConfig, updateConfig } from '../src/officeConfig.js';
@@ -215,13 +215,53 @@ test('a command such as the upload can show an agent as working', async () => {
 
 test('agent settings are kept per agent and unknown values are ignored', () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'agents-')), 'agent-settings.json');
-  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: true, model: 'inherit', notes: '', defaultModel: 'sonnet' });
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: true, model: 'inherit', notes: '', defaultModel: 'sonnet', models: ['inherit', 'haiku', 'sonnet', 'opus'], platform: 'claude' });
   assert.equal(readAgentSettings(file).voiceArtist.defaultModel, 'haiku');
   updateAgentSettings('scriptwriter', { model: 'opus', notes: 'Plain language', enabled: false }, file);
   updateAgentSettings('scriptwriter', { model: 'gpt-9' }, file);
-  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: false, model: 'opus', notes: 'Plain language', defaultModel: 'sonnet' });
+  assert.deepEqual(readAgentSettings(file).scriptwriter, { enabled: false, model: 'opus', notes: 'Plain language', defaultModel: 'sonnet', models: ['inherit', 'haiku', 'sonnet', 'opus'], platform: 'claude' });
   assert.equal(readAgentSettings(file).planner.enabled, true);
   assert.equal(updateAgentSettings('nobody', { enabled: false }, file), null);
+});
+
+test('model choices follow the tool in use and each tool keeps its own', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'agents-')), 'agent-settings.json');
+  updateAgentSettings('scriptwriter', { model: 'opus' }, file, 'claude');
+  const anti = readAgentSettings(file, 'antigravity');
+  assert.deepEqual(anti.scriptwriter.models, ['inherit', 'flash', 'pro']);
+  assert.equal(anti.scriptwriter.model, 'inherit');
+  assert.equal(anti.scriptwriter.defaultModel, 'inherit');
+  assert.equal(anti.voiceArtist.defaultModel, 'flash');
+  assert.equal(readAgentSettings(file, 'gemini').voiceArtist.defaultModel, 'inherit');
+  updateAgentSettings('scriptwriter', { model: 'opus' }, file, 'gemini');
+  assert.equal(readAgentSettings(file, 'gemini').scriptwriter.model, 'inherit');
+  updateAgentSettings('scriptwriter', { model: 'pro' }, file, 'gemini');
+  assert.equal(readAgentSettings(file, 'gemini').scriptwriter.model, 'pro');
+  assert.equal(readAgentSettings(file, 'claude').scriptwriter.model, 'opus');
+});
+
+test('the tool in use is found from its hooks and the choice is written into the agent file', async () => {
+  assert.equal(detectPlatform({ hook_event_name: 'BeforeTool', tool_name: 'scriptwriter' }), 'gemini');
+  assert.equal(detectPlatform({ hookEventName: 'PreToolUse', toolCall: { name: 'invoke_subagent' } }), 'antigravity');
+  assert.equal(detectPlatform({ hook_event_name: 'PreToolUse', tool_name: 'Agent' }), 'claude');
+  const dir = mkdtempSync(path.join(tmpdir(), 'platform-'));
+  const configFile = path.join(dir, 'office.config.json');
+  const agentsRoot = path.join(dir, 'root');
+  mkdirSync(path.join(agentsRoot, '.agents', 'agents'), { recursive: true });
+  const agentFile = path.join(agentsRoot, '.agents', 'agents', 'scriptwriter.md');
+  writeFileSync(agentFile, '---\nname: scriptwriter\ndescription: "x"\nmodel: inherit\n---\nBody\n');
+  const server = createOfficeServer(new OfficeStore(), { configFile, agentSettingsFile: path.join(dir, 'agent-settings.json'), agentsRoot }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const json = { 'content-type': 'application/json' };
+  await fetch(`${base}/hooks`, { method: 'POST', headers: json, body: JSON.stringify({ hookEventName: 'PreToolUse', toolCall: { name: 'other', args: {} } }) });
+  assert.equal(JSON.parse(readFileSync(configFile, 'utf8')).platform, 'antigravity');
+  const settings = await (await fetch(`${base}/agents/settings`)).json();
+  assert.deepEqual(settings.scriptwriter.models, ['inherit', 'flash', 'pro']);
+  await fetch(`${base}/agents/scriptwriter/settings`, { method: 'POST', headers: json, body: JSON.stringify({ model: 'pro' }) });
+  assert.match(readFileSync(agentFile, 'utf8'), /^model: pro$/m);
+  assert.doesNotMatch(readFileSync(agentFile, 'utf8'), /^model: inherit$/m);
+  server.close();
 });
 
 test('channel identity puts banner, description and watermark on the channel', async () => {

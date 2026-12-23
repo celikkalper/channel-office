@@ -139,3 +139,11 @@ export function normalizeHook(payload) {
   }
   return [];
 }
+
+/** Which tool a hook came from, judged by its shape: Gemini CLI BeforeTool / AfterTool, Antigravity camelCase fields, else Claude Code. */
+export function detectPlatform(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (['BeforeTool', 'AfterTool'].includes(payload.hook_event_name)) return 'gemini';
+  if (payload.hookEventName) return 'antigravity';
+  return payload.hook_event_name ? 'claude' : null;
+}

@@ -6,6 +6,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { msg } from './lang.mjs';
+import { agentIdByName } from '../apps/server/src/agentNames.js';
+import { readAgentSettings } from '../apps/server/src/agentSettings.js';
+import { updateConfig } from '../apps/server/src/officeConfig.js';
+import { geminiModelNames } from '../apps/server/src/platforms.js';
 
 const root = process.env.SETUP_TARGET_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'setup', 'claude', 'agents');
@@ -31,10 +35,10 @@ export function parseAgent(text) {
 const quote = (value) => JSON.stringify(value);
 
 /** One agent file for the target tool. */
-export function convertAgent(text, target) {
+export function convertAgent(text, target, chosenModel = 'inherit') {
   const agent = parseAgent(text);
   if (!agent) return null;
-  const { name, description, tools, model } = agent.fields;
+  const { name, description, tools } = agent.fields;
   const lines = ['---', `name: ${name}`, `description: ${quote(description)}`];
   if (target === 'gemini') {
     // Listed tools are kept to the same set; agents without a list inherit everything (provider MCP tools included).
@@ -42,10 +46,11 @@ export function convertAgent(text, target) {
       const mapped = [...new Set(tools.split(',').map((tool) => tool.trim()).flatMap((tool) => GEMINI_TOOLS[tool] ?? []))];
       lines.push('tools:', ...mapped.map((tool) => `  - ${tool}`));
     }
+    if (geminiModelNames[chosenModel]) lines.push(`model: ${geminiModelNames[chosenModel]}`);
     lines.push('max_turns: 60', 'timeout_mins: 30');
   } else {
-    // Antigravity: default tools; light jobs on the fast tier, the rest on the session's model.
-    lines.push(`model: ${model === 'haiku' ? 'flash' : 'inherit'}`);
+    // Antigravity: default tools; the model tier is the one chosen on the office screen (light jobs: flash, the rest: the session's model).
+    lines.push(`model: ${chosenModel}`);
     if (/Bash/.test(tools ?? 'Bash')) lines.push('commandExecutionPolicy: auto');
   }
   lines.push('---', '');
@@ -68,7 +73,7 @@ function instructions() {
     '',
     '- **Agents in Gemini CLI:** installed as `.gemini/agents/*.md`. Where CLAUDE.md says "the Agent tool", call the tool with the agent\'s name (for example `scriptwriter`) and give it the whole brief. The office screen sees agents start and finish by itself.',
     '- **Agents in Antigravity:** installed as `.agents/agents/*.md`. Where CLAUDE.md says "the Agent tool", use `invoke_subagent` with the agent\'s name and the whole brief. Subagents run in the background: wait for each report before the next stage. When a report comes back, call `office_agent_status` (state `finished`, with the report) so the office screen shows it; call it with state `started` too if the screen does not show the agent working.',
-    '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md. The agents use the model in their files or the session\'s model. The "Agent settings" model choice on the office screen applies only to Claude Code.',
+    '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md and never pass a `model` when you start an agent. Each agent uses the model in its own file (Flash, Pro or the session\'s model); the "Agent settings" model choice on the office screen is written into those files by the office and shows this tool\'s model names.',
     '- **Office tools:** the `office` MCP server is the same: `office_start_job`, `office_enter_stage`, approvals, versions and the rest work exactly as CLAUDE.md says.',
     '- **Providers:** ai33, Flow, Canva, ElevenLabs, Higgsfield, Topview, vidIQ and NexLev are used only if their MCP servers are added to this tool too. If one is missing, say which and how to add it, and offer the "manual" option.',
     '- **Commands** (`npm run ...`) and every rule in CLAUDE.md are the same, rule 1 (approval before credits, uploads and publishing) and rule 2 (no secrets in files) above all.',
@@ -92,9 +97,13 @@ function writeInstructions() {
 function writeAgents(target) {
   const dir = path.join(root, target === 'gemini' ? '.gemini' : '.agents', 'agents');
   mkdirSync(dir, { recursive: true });
+  const settings = readAgentSettings(path.join(root, 'workspace', 'agent-settings.json'), target);
   const written = [];
   for (const file of readdirSync(source).filter((name) => name.endsWith('.md'))) {
-    const converted = convertAgent(readFileSync(path.join(source, file), 'utf8'), target);
+    const name = file.replace(/\.md$/, '');
+    const id = agentIdByName[name];
+    const saved = id ? settings[id] : null;
+    const converted = convertAgent(readFileSync(path.join(source, file), 'utf8'), target, saved ? (saved.model === 'inherit' ? saved.defaultModel : saved.model) : 'inherit');
     if (!converted) continue;
     writeFileSync(path.join(dir, file), converted);
     written.push(file.replace(/\.md$/, ''));
@@ -118,6 +127,7 @@ export function setupGemini() {
   settings.hooks.BeforeTool = [...(settings.hooks.BeforeTool ?? []).filter(ours('hook-forward.mjs')), hook(forward, 'channel-office-agent-start', agentsPattern)];
   settings.hooks.AfterTool = [...(settings.hooks.AfterTool ?? []).filter(ours('hook-forward.mjs')), hook(forward, 'channel-office-agent-end', agentsPattern)];
   writeJson(settingsFile, settings);
+  updateConfig({ platform: 'gemini' }, path.join(root, 'workspace', 'office.config.json'));
   return { instructionsFile, agents, settingsFile };
 }
 
@@ -136,6 +146,7 @@ export function setupAntigravity() {
     PreToolUse: [{ matcher: 'invoke_subagent', hooks: [{ type: 'command', command: forward, timeout: 5 }] }],
   };
   writeJson(hooksFile, hooks);
+  updateConfig({ platform: 'antigravity' }, path.join(root, 'workspace', 'office.config.json'));
   return { instructionsFile, agents, mcpFile, hooksFile };
 }
 
