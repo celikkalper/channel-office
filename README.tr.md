@@ -179,7 +179,7 @@ npm run packs -- use rendercomp/chapter-title --install
 
 ### Explainer Video stilleri (isteğe bağlı)
 
-[Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT), kodla çizilen 132 3D ve animasyon stili sunar: ürün tanıtımı, geri sayım, nasıl çalışır kesitleri, harita ve grafikler, denemeler. Bir sahnenin görseli olarak kullanılan sessiz kliplere dönüşürler, görsel kredisi harcamazlar. Node, Chromium ve FFmpeg gerekir; yavaş bilgisayarlarda render biraz sürer.
+Ofis kodla çizilen 214 stil bilir: 132 hazır şablon ve 82 rehber. [Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT) 132 3D ve animasyon stilini sunar: ürün tanıtımı, geri sayım, nasıl çalışır kesitleri, harita ve grafikler, denemeler. Bir sahnenin görseli olarak kullanılan sessiz kliplere dönüşürler, görsel kredisi harcamazlar. Node, Chromium ve FFmpeg gerekir; yavaş bilgisayarlarda render biraz sürer.
 
 ```bash
 npm run explainer -- add                  # indir ve kur
@@ -187,6 +187,8 @@ npm run explainer -- list map             # stil ara
 npm run explainer -- info <stil>          # nasıl göründüğü
 npm run explainer -- sample <stil> out.mp4
 ```
+
+**Rehber stiller** (listede `[rehber]` yazanlar), örneğin neon tüp, ukiyo-e, termal kamera, vitray ya da piksel RPG, hazır örnek filmle gelmez. Görünümü tarif ederler (renkler, yazı tipleri, imza öğesi, kurallar); klibi görsel yönetmen sıfırdan çizer, bu yüzden hazır şablondan uzun sürer. `npm run explainer -- start neon-tubes <proje klasörü>` ilk sayfayı yazar. Vidbucks ve Lemo-Opuscar projelerinden (MIT) uyarlandı.
 
 **Nasıl kullanılır:** `npm run setup` motoru ofisle birlikte kurar, ayrıca açman gereken bir şey yok. `Yeni video` akışında üretim onayı kartı video başına bir kez sorar: **Explainer klipleri kullan (ücretsiz)** ya da **Sadece resimler**; ve hangi sahnelerin uygun olduğunu söyler (diyagram, harita, kesit, geri sayım, sayı gösterimi). Bir kanal için soruyu kapatmak istersen o kanalın `memory.md` dosyasına bir satır ekle, örneğin `2026-12-22: Explainer klipleri her zaman kullan` ya da `Explainer klipleri kullanma`. Motor eksikse bir kez `npm run explainer -- add` çalıştır.
 

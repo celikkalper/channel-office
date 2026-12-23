@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseIndex } from '../../../scripts/explainer.mjs';
+import { describeGuide, extraStyles, parseIndex, starterPage } from '../../../scripts/explainer.mjs';
 import { choices } from '../src/officeConfig.js';
 
 const sample = `# Style Index
@@ -26,4 +26,16 @@ test('the style index is read into styles with their category, without channel n
 
 test('canva is an allowed images provider', () => {
   assert.ok(choices.images.includes('canva'));
+});
+
+test('every guide style is complete, unique and gives a starter page with its own colours', () => {
+  const styles = extraStyles();
+  assert.equal(styles.length, 82);
+  assert.equal(new Set(styles.map(({ id }) => id)).size, styles.length);
+  for (const style of styles) {
+    assert.match(style.id, /^[a-z0-9-]+$/);
+    assert.ok(style.title && style.category && style.bestFor && style.signature && style.base && style.rules.length && style.avoid.length, style.id);
+    for (const role of ['bg', 'ink', 'accent', 'accent2', 'highlight']) assert.match(style.palette[role], /^#[0-9a-f]{6}$/i, `${style.id} ${role}`);
+    assert.ok(starterPage(style).includes(style.palette.accent) && describeGuide(style).includes(style.signature));
+  }
 });

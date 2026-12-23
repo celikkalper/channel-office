@@ -10,6 +10,7 @@ Ideas taken from [Vidbucks](https://github.com/eynalliomer/vidbucks) (MIT, see `
 - **Even loudness:** the render brings the sound to -14 LUFS without touching the picture (`"render": { "loudness": -16 }` changes it, `false` turns it off).
 - **Words check:** `npm run words -- "<video folder>"` runs before the fact check: places without a source, sentences copied from the channel's other videos, figures missing from `research.md`, worn-out phrases (Turkish and English), paragraphs and sentences that are too long, prompts that ask for writing in the picture.
 - **Agents:** quality checker (pictures, priorities P0/P1/P2, strongest and weakest moment), fact checker, scriptwriter (writing for the ear), visual director (show the meaning, motion rules), editor, stats analyst (reading order, one change at a time) and trend analyst (outlier score against the channel's median).
+- **82 more Explainer styles** (214 in all): neon tubes, ukiyo-e, thermal camera, stained glass, pixel RPG, blueprint, paper pop-up, x-ray, newsreel and more, in `setup/explainer/extra-styles.json`. They are guides (colours, fonts, signature, rules) that the visual director draws with the Explainer engine; `npm run explainer -- start <style> <project>` writes the first page. 20 styles that look like one of the engine's own 132 were left out.
 - Notes from the user are split into numbered changes with what stays as it is.
 
 ## 1.9.0

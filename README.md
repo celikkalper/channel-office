@@ -179,7 +179,7 @@ In `scenes.json`: `"template": { "id": "rendercomp/chapter-title", "props": { "t
 
 ### Explainer Video styles (optional)
 
-[Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT) has 132 code-drawn 3D and animation styles: product launches, countdowns, how-it-works cutaways, maps and charts, essays. They become silent clips that a scene uses as its picture, at no image credits. Needs Node, Chromium and FFmpeg; rendering takes a while on slow computers.
+The office knows 214 code-drawn styles: 132 ready templates and 82 guides. [Explainer Video](https://doorlessai.github.io/explainer-video/) (MIT) has the 132 3D and animation styles: product launches, countdowns, how-it-works cutaways, maps and charts, essays. They become silent clips that a scene uses as its picture, at no image credits. Needs Node, Chromium and FFmpeg; rendering takes a while on slow computers.
 
 ```bash
 npm run explainer -- add                  # download and install
@@ -187,6 +187,8 @@ npm run explainer -- list map             # find a style
 npm run explainer -- info <style>         # what it looks like
 npm run explainer -- sample <style> out.mp4
 ```
+
+**Guide styles** (marked `[guide]` in the list) such as neon tubes, ukiyo-e, thermal camera, stained glass or pixel RPG have no demo film. They describe the look (colours, fonts, signature, rules) and the visual director draws the clip from scratch, so they take longer than a ready template. `npm run explainer -- start neon-tubes <project folder>` writes the first page. Adapted from Vidbucks and Lemo-Opuscar (MIT).
 
 **How it is used:** `npm run setup` installs the engine with the office, so there is nothing else to enable. In `New video`, the production approval card asks once per video: **Use Explainer clips (free)** or **Pictures only**, and says which scenes it thinks suit them (diagrams, maps, cutaways, countdowns, number reveals). To stop the question for a channel, add a line to that channel's `memory.md`, for example `2026-12-22: always use Explainer clips` or `never use Explainer clips`. If the engine is missing, run `npm run explainer -- add` once.
 
