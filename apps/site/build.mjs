@@ -1,4 +1,4 @@
-// Builds framecrew.flgraph.com into apps/site/dist: the pages in English and Turkish, the live demo and the 3D office of the hero.
+// Builds framecrew.flagraph.com into apps/site/dist: the pages in English and Turkish, the live demo and the 3D office of the hero.
 //   node apps/site/build.mjs [--pages]   (--pages: only the pages, for quick text changes)
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
