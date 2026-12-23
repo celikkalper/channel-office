@@ -125,7 +125,7 @@ export function setupGemini() {
   const agents = writeAgents('gemini');
   const settingsFile = path.join(root, '.gemini', 'settings.json');
   const settings = readJson(settingsFile);
-  settings.mcpServers = { ...(settings.mcpServers ?? {}), office: { command: node, args: [bridge], cwd: root.split(path.sep).join('/') } };
+  settings.mcpServers = { ...(settings.mcpServers ?? {}), office: { command: node, args: [bridge], env: { OFFICE_PLATFORM: 'gemini' }, cwd: root.split(path.sep).join('/') } };
   const ours = (command) => (entry) => !JSON.stringify(entry).includes(command);
   const forward = `${node} "${script('hook-forward.mjs')}"`;
   const hook = (command, name, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: [{ name, type: 'command', command, timeout: 5000 }] });
@@ -145,7 +145,7 @@ export function setupAntigravity() {
   const agents = writeAgents('antigravity');
   const mcpFile = path.join(root, '.agents', 'mcp_config.json');
   const mcp = readJson(mcpFile);
-  mcp.mcpServers = { ...(mcp.mcpServers ?? {}), office: { command: node, args: [bridge] } };
+  mcp.mcpServers = { ...(mcp.mcpServers ?? {}), office: { command: node, args: [bridge], env: { OFFICE_PLATFORM: 'antigravity' } } };
   writeJson(mcpFile, mcp);
   const hooksFile = path.join(root, '.agents', 'hooks.json');
   const hooks = readJson(hooksFile);
@@ -202,6 +202,7 @@ function codexConfig() {
     '[mcp_servers.office]',
     `command = ${JSON.stringify(node)}`,
     `args = [${JSON.stringify(bridge)}]`,
+    'env = { OFFICE_PLATFORM = "codex" }',
     '',
     ...hook('SessionStart', `${forward} --session`, 300),
     ...hook('SubagentStart', `${forward} --platform codex`, 5),

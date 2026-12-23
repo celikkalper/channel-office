@@ -65,8 +65,11 @@ The first video edit downloads a browser for Remotion once, so it takes longer.
 ## Every day
 
 - Open the office: `npm run office` (or `start-office.cmd`, or ask Claude to "open office").
+- **Channels and jobs:** the screen has a tab for every channel in the folder. Give each chat one job; jobs on different channels run side by side, each with its own approvals. Two jobs on one channel share its plan files, so the agents take care there; two on the same video are stopped with a question. Renders wait for each other.
+- **An office per AI tool:** you can keep one folder for Claude and another for Antigravity. Each office shows its tool next to the name and opens on its own address: if 5173 is taken it picks a free one and prints it.
+- **On a small screen** everything is in one column. The office only answers on the computer it runs on, so a phone cannot open it over the network.
 - Close it: `npm run office:stop` (or `stop-office.cmd`).
-- Give work in the Claude chat; follow progress and approve on the office screen at <http://127.0.0.1:5173>.
+- Give work in the Claude chat; follow progress and approve on the office screen (usually <http://127.0.0.1:5173>; the command prints the address).
 - Switch the language with the TR / EN buttons on the screen.
 
 ## Updating
@@ -140,7 +143,7 @@ npm run setup:gemini        # Gemini CLI
 npm run setup:antigravity   # Antigravity (app, IDE and CLI)
 ```
 
-They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 16 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. The agent settings on the office screen (open an agent) then list that tool's own models: Gemini Flash, Gemini Pro or the session's model in Gemini CLI, and a fast or strong tier in Antigravity (its subagents take tiers, not names like Neon), instead of Haiku / Sonnet / Opus. The office finds the tool from its hooks and saves it as `platform` in `workspace/office.config.json` (`claude`, `gemini` or `antigravity`); your choice is written into the agent's file. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
+They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 16 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. The agent settings on the office screen (open an agent) then list that tool's own models: Gemini Flash, Gemini Pro or the session's model in Gemini CLI, and a fast or strong tier in Antigravity (its subagents take tiers, not names like Neon), instead of Haiku / Sonnet / Opus. The setup saves the tool as `platform` in `workspace/office.config.json` (`claude`, `gemini` or `antigravity`); your choice is written into the agent's file. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
 
 ## Codex (ChatGPT) — experimental, NOT TESTED
 

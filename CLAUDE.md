@@ -58,7 +58,7 @@ When the user says "set up office" / "update office", or `.claude/agents/scriptw
 1. Copy the files in `setup/claude/agents/` to `.claude/agents/` (on update, only the ones that differ, showing the differences).
 2. Merge `setup/claude/settings.json` into `.claude/settings.json`: add every `allow` and `deny` entry that is missing (a union), update the hooks, and keep permissions and hooks the user added. The allow list is wide on purpose (the office runs on the user's own computer, so the user gives the permissions once and is not asked again for each tool). Tell the user in one sentence what it now allows without asking: the office's commands, file work in the project, the connected providers, and the browsers. It still never lets the agents read `~/.channel-office/` (the YouTube tokens).
 3. Add the "office" server from `setup/claude/mcp.json` to `.mcp.json` at the project root (create it if missing).
-4. If `workspace/office.config.json` is missing, run the Settings flow.
+4. If `workspace/office.config.json` is missing, run the Settings flow. If it has no `platform`, write `"platform": "claude"` (the `setup:` commands of the other tools write their own). It is the AI tool this folder's office works with; the user can change it at the top of the office screen.
 5. The code-drawn Explainer Video styles are installed by `npm run setup` (`npm run explainer -- add --soft`); if `workspace/packs/explainer.md` is missing, run `npm run explainer -- add` now and tell the user in one sentence if it failed (the office works without it). Offer the optional template packs (`npm run packs -- add rendercomp`, `add rve`, `add remocn`; MIT licensed, downloaded into `apps/render/packs/`) and the optional remotion-superpowers plugin (see "Template packs and plugins"). Only do what the user says yes to.
 6. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
 
@@ -94,9 +94,22 @@ When a provider returns a download link instead of a file, save it with `npm run
 
 ## Opening and closing the office
 
-- "Open office": run `npm run office`. It starts the office in the background and opens it in the browser if it is closed; if it is open it does nothing. Don't open it in the side pane.
-- "Close office": `npm run office:stop`.
+- "Open office": run `npm run office`. It starts the office in the background and opens it in the browser if it is closed. If this folder's office is already open, use it. If the usual address (5173/5174) is taken, by the office of another folder or any other program, it takes the next free one by itself and keeps it (`workspace/.office/ports.json`): always tell the user the address the command prints, never assume 5173, and never close another folder's office. Don't open it in the side pane.
+- "Close office": `npm run office:stop`. If it answers that several jobs are running, show the list and add `-- --force` only after the user says yes: it closes the screen for the other chats too.
 - On Windows the user can also double-click `start-office.cmd` / `stop-office.cmd`.
+
+## Several jobs at once
+
+The office belongs to this folder and its AI tool. A user with two tools may keep a folder for each (one for Claude, one for Antigravity): those are two separate offices with their own address, channels and jobs, and neither knows about the other.
+
+In one office the screen has a tab per channel folder, and several chats may each run a job at the same time. Every job has its own agents and approvals and shows in its channel's tab.
+
+- `office_start_job` returns a **jobId**. Keep it and pass it to every office tool of this job. If a tool answers that several jobs are running, call it again with your jobId.
+- Give `folder` as early as you can (the channel folder at the start, the video folder once it exists), and write that folder's path in every agent's brief: agents, renders and uploads are shown on the right tab by it.
+- `office_start_job`, `office_rename_job` and `office_enter_stage` may list the other running jobs. **SAME FOLDER:** stop and ask the user which job goes on. **Same channel:** the jobs share `plan.md`, `variety.md`, `memory.md`, `lessons.md` and `schedule.json`: read the file again right before changing it, change only your own lines, and take another idea and another publish slot than the other job. **Different channels:** nothing to do.
+- Never touch another job's folder or approvals, and never tell the user the other job is stuck because of yours.
+- Renders take turns by themselves: `npm run render` waits while another video renders and says so. Let it wait (run it in the background or with a long time limit); don't stop the other render and don't delete the lock file.
+- Providers, their credits and the plan's quota are shared: before a large picture or clip batch, if another job is in its production stages with the same provider, tell the user and offer to wait. Approval for credits is per job.
 
 ## Template packs and plugins
 
@@ -123,7 +136,7 @@ The user adds master prompts on the office screen (Master prompt button). They a
 
 The `office` MCP server keeps the screen up to date:
 
-- `office_start_job` at the start of a job, `office_enter_stage` when entering each stage, `office_finish_job` at the end. `office_rename_job` once the topic is known.
+- `office_start_job` at the start of a job (it returns the `jobId` for all the other tools, see "Several jobs at once"), `office_enter_stage` when entering each stage, `office_finish_job` at the end. `office_rename_job` once the topic is known.
 - Approvals are requested with `office_request_approval`. If it returns `WAITING`, ask again with `office_wait_approval` without doing other work. If the user decides in the chat instead (answers your question, or says yes/no/send back with a note), use that decision **and close the card with `office_resolve_approval`** so it does not keep waiting in the browser. Never ask the same question twice: once the user has decided in either place, that is the answer.
 - To show video, images or audio, pass their paths in `media` (only files under `workspace/channels` are shown).
 - Agents starting, using tools and finishing show up on screen by themselves through hooks.
@@ -166,7 +179,7 @@ The main chat runs the whole office, so it uses the most quota: Sonnet is enough
 
 Agents don't see the chat. Every brief has: the goal, office language, channel folder, video folder, files to read, file to write, done criteria, what not to touch; and when relevant the master prompt path, the providers from `office.config.json`, the credit approval ("production approved" / "credits approved") and the user's note.
 
-**Agent settings.** The user sets each agent's model, on/off and standing notes on the office screen (open the agent, "Agent settings"). The screen lists the model names of the tool the office runs in (`platform` in `office.config.json`: `claude`, `gemini`, `antigravity` or `codex`, set by the setup commands and kept current by the hooks). The model rules below are for Claude Code; in Gemini CLI, Antigravity and Codex the choice is written into each agent's file by the office, so never pass a `model` there. At the start of every job call `office_agent_settings` and again if the user says they changed something. When you start an agent: pass its `model` to the Agent tool unless it is `inherit` ("Default": then pass no model, and the agent uses the `model:` line of its file: Haiku for voice-artist, sound-designer, editor, publish-planner and comment-assistant, Sonnet for the rest, to save the user's quota). If a Haiku agent fails at its job twice (e.g. the render keeps failing), run it once more with `model: sonnet` and say so; add its standing notes to the brief under "Owner's standing notes"; if an agent is OFF, don't start it, say which stage is skipped and what the user will have to do themselves.
+**Agent settings.** The user sets each agent's model, on/off and standing notes on the office screen (open the agent, "Agent settings"). The screen lists the model names of the tool the office runs in (`platform` in `office.config.json`: `claude`, `gemini`, `antigravity` or `codex`, set by the setup commands or at the top of the office screen). The model rules below are for Claude Code; in Gemini CLI, Antigravity and Codex the choice is written into each agent's file by the office, so never pass a `model` there. At the start of every job call `office_agent_settings` and again if the user says they changed something. When you start an agent: pass its `model` to the Agent tool unless it is `inherit` ("Default": then pass no model, and the agent uses the `model:` line of its file: Haiku for voice-artist, sound-designer, editor, publish-planner and comment-assistant, Sonnet for the rest, to save the user's quota). If a Haiku agent fails at its job twice (e.g. the render keeps failing), run it once more with `model: sonnet` and say so; add its standing notes to the brief under "Owner's standing notes"; if an agent is OFF, don't start it, say which stage is skipped and what the user will have to do themselves.
 
 If a checking agent says FIX on the same work a second time, stop the loop, show the report to the user and ask what to do.
 

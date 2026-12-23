@@ -14,6 +14,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPorts } from '../server/src/ports.js';
+import { waitForTurn } from './renderQueue.mjs';
 import { checkVideo, DEFAULT_LOUDNESS, normalizeLoudness } from './quality.mjs';
 import { resolveTreatment } from './treatment.mjs';
 
@@ -26,17 +28,25 @@ const videoDir = path.resolve(videoArg ?? '');
 const fail = (message) => { console.error(message); process.exit(1); };
 
 // Progress goes to the office screen (a bar with the time left); the office being closed is not a problem.
-const officeUrl = `http://127.0.0.1:${process.env.OFFICE_PORT ?? 5174}`;
+const officeUrl = `http://127.0.0.1:${readPorts(path.resolve(here, '..', '..')).server}`;
 const videoLabel = path.basename(videoDir);
 const report = (info) => {
   fetch(`${officeUrl}/render-progress`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ draft, video: videoLabel, ...info }), signal: AbortSignal.timeout(1500),
+    body: JSON.stringify({ draft, video: videoLabel, folder: videoDir, ...info }), signal: AbortSignal.timeout(1500),
   }).catch(() => {});
 };
 const clock = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s` : `${Math.round(seconds)}s`);
 
 if (!videoArg || !existsSync(path.join(videoDir, 'scenes.json'))) fail(`scenes.json not found: ${videoDir}`);
+// Several jobs may want to render at once: they take turns.
+let toldToWait = false;
+await waitForTurn(path.join(here, '.cache', 'render.lock'), videoLabel, { onWait: (other) => {
+  if (!toldToWait) console.log(`Another video is rendering (${other || 'unknown'}). This one starts when it is done...`);
+  toldToWait = true;
+  report({ phase: 'waiting', percent: 0 });
+} });
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
 const plan = JSON.parse(readFileSync(path.join(videoDir, 'scenes.json'), 'utf8'));
 const fps = 30;
 // The generated template registry must exist for the bundle to compile (an empty one when no pack is enabled).

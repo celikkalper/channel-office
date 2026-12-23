@@ -65,6 +65,9 @@ Sonra Claude Desktop'ta:
 ## Her gün
 
 - Ofisi aç: `npm run office` (ya da `start-office.cmd`, ya da Claude'a "ofisi aç" de).
+- **Kanallar ve işler:** ekranda klasördeki her kanal için bir sekme vardır. Her sohbete bir iş ver; farklı kanallardaki işler yan yana yürür, her birinin onayı ayrıdır. Aynı kanaldaki iki iş plan dosyalarını paylaşır, ajanlar buna dikkat eder; aynı videoda iki iş başlarsa ofis durup sorar. Render'lar birbirini bekler.
+- **Her yapay zekâ aracına bir ofis:** Claude için bir klasör, Antigravity için başka bir klasör kullanabilirsin. Her ofis adının yanında aracını gösterir ve kendi adresinde açılır: 5173 doluysa boş bir adres seçip yazar.
+- **Küçük ekranda** her şey tek sütundadır. Ofis yalnızca çalıştığı bilgisayardan açılır; telefon ağ üzerinden bağlanamaz.
 - Kapat: `npm run office:stop` (ya da `stop-office.cmd`).
 - İşi Claude sohbetinden ver; ilerlemeyi <http://127.0.0.1:5173> adresindeki ofis ekranından izle ve onayla.
 - Dili ekrandaki TR / EN düğmeleriyle değiştir.

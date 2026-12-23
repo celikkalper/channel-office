@@ -10,13 +10,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accessToken, addCaptions, adoptLegacyConnection, applyChannelBranding, authorize, hasLegacyConnection, listConnections, myVideos, readClient, rememberChannel, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
 import { msg } from './lang.mjs';
-import { activity } from './office-activity.mjs';
+import { activity as reportActivity } from './office-activity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const channels = path.join(root, 'workspace', 'channels');
 const [command, target, ...flags] = process.argv.slice(2);
 
 let busyAgent = null;
+const activity = (agentId, phase, text) => reportActivity(agentId, phase, text, target);
 // Ctrl+C or a closed window must not leave the worker "working" on the office screen.
 process.on('SIGINT', () => {
   const done = busyAgent ? activity(busyAgent, 'finish', msg('Yükleme durduruldu', 'Upload stopped')) : Promise.resolve();

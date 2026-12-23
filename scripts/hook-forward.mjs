@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPorts } from '../apps/server/src/ports.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const done = () => { process.stdout.write('{}\n'); process.exit(0); };
@@ -22,7 +23,7 @@ process.stdin.on('data', (chunk) => { input += chunk; });
 process.stdin.on('end', async () => {
   try {
     const platform = process.argv.includes('--platform') ? process.argv[process.argv.indexOf('--platform') + 1] : '';
-    await fetch(`http://127.0.0.1:5174/hooks${platform ? `?platform=${encodeURIComponent(platform)}` : ''}`, {
+    await fetch(`http://127.0.0.1:${readPorts(root).server}/hooks${platform ? `?platform=${encodeURIComponent(platform)}` : ''}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: input || '{}', signal: AbortSignal.timeout(2000),
     });
   } catch { /* the office is closed: nothing to show */ }

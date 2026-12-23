@@ -1,8 +1,8 @@
 // The render script reports how far it is; the office screen shows it as a bar with the time left.
 // Only whole-percent changes become events, so a render adds about a hundred events, not thousands.
 
-const phases = ['bundle', 'frames', 'done', 'failed'];
-let last = { phase: '', percent: -1, video: '' };
+const phases = ['waiting', 'bundle', 'frames', 'done', 'failed'];
+const last = new Map(); // by video, because several jobs may report
 
 const whole = (value, max) => Math.min(max, Math.max(0, Math.round(Number(value) || 0)));
 
@@ -12,8 +12,10 @@ export function normalizeRenderProgress(body) {
   if (!phase) return null;
   const percent = phase === 'done' ? 100 : whole(body.percent, 100);
   const video = typeof body.video === 'string' ? body.video.slice(0, 200) : '';
-  if (phase === last.phase && percent === last.percent && video === last.video) return null;
-  last = { phase, percent, video };
+  const key = `${body.folder ?? ''}|${video}`;
+  if (last.get(key) === `${phase}:${percent}`) return null;
+  last.set(key, `${phase}:${percent}`);
+  if (last.size > 50) last.delete(last.keys().next().value);
   const event = { type: 'render.progress', phase, percent, draft: Boolean(body.draft), video };
   if (phase === 'frames') {
     if (Number.isFinite(Number(body.etaSeconds))) event.etaSeconds = whole(body.etaSeconds, 86_400);
@@ -24,4 +26,4 @@ export function normalizeRenderProgress(body) {
 }
 
 /** Tests start from a clean slate. */
-export const resetRenderProgress = () => { last = { phase: '', percent: -1, video: '' }; };
+export const resetRenderProgress = () => last.clear();

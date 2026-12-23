@@ -16,6 +16,8 @@ interface OfficeSceneProps {
   office: OfficeState;
   time: TimeOfDay;
   calm: boolean;
+  /** Small screens: the page scrolls over the scene, so it is not turned by touch. */
+  still: boolean;
   focus: DepartmentId | null;
   selected: AgentId | null;
   onFocus: (id: DepartmentId | null) => void;
@@ -23,7 +25,7 @@ interface OfficeSceneProps {
   onOpenApproval: () => void;
 }
 
-export function OfficeScene({ office, time, calm, focus, selected, onFocus, onSelect, onOpenApproval }: OfficeSceneProps) {
+export function OfficeScene({ office, time, calm, still, focus, selected, onFocus, onSelect, onOpenApproval }: OfficeSceneProps) {
   const theme = sceneTheme[time];
   const workingIds = agents.filter((agent) => office.agents[agent.id].status !== 'idle').map((agent) => agent.id);
 
@@ -40,7 +42,7 @@ export function OfficeScene({ office, time, calm, focus, selected, onFocus, onSe
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
         shadow-camera-left={-13} shadow-camera-right={13} shadow-camera-top={13} shadow-camera-bottom={-13} shadow-camera-far={50}
       />
-      <CameraRig focus={focus} calm={calm} />
+      <CameraRig focus={focus} calm={calm} still={still} />
       <LabelProjector layer={layer} />
 
       <mesh position-y={-0.2} receiveShadow>
@@ -68,13 +70,13 @@ export function OfficeScene({ office, time, calm, focus, selected, onFocus, onSe
   );
 }
 
-function CameraRig({ focus, calm }: { focus: DepartmentId | null; calm: boolean }) {
+function CameraRig({ focus, calm, still }: { focus: DepartmentId | null; calm: boolean; still: boolean }) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const moving = useRef(true);
   const { camera, size } = useThree();
-  // The header and the job strip sit over the scene; the office is fitted into the space between them.
-  const top = size.width < 480 ? 92 : 58;
-  const bottom = 106;
+  // Room for the labels at the edges.
+  const top = 22;
+  const bottom = 36;
   const usable = Math.max(size.height - top - bottom, 160) / size.height;
   const aspect = size.width / size.height;
 
@@ -106,7 +108,7 @@ function CameraRig({ focus, calm }: { focus: DepartmentId | null; calm: boolean 
 
   return (
     <OrbitControls
-      ref={controls} enablePan={false} minDistance={9} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={1.3}
+      ref={controls} enabled={!still} enablePan={false} minDistance={9} maxDistance={90} minPolarAngle={0.25} maxPolarAngle={1.3}
       onStart={() => { moving.current = false; }}
     />
   );

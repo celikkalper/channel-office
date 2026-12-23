@@ -3,18 +3,18 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import path from 'node:path';
 
 /**
- * The office event log and pending approvals. The last job is written to disk and shown again after a restart.
+ * The event log and approvals of one job. With a file, they are written to disk and shown again after a restart.
  */
 export class OfficeStore {
-  constructor({ dataDir = null, now = () => Date.now() } = {}) {
+  constructor({ file = null, now = () => Date.now() } = {}) {
     this.now = now;
     this.events = [];
     this.listeners = new Set();
     this.approvals = new Map();
     this.waiters = new Map();
-    this.file = dataDir ? path.join(dataDir, 'current-job.jsonl') : null;
+    this.file = file;
     if (this.file) {
-      mkdirSync(dataDir, { recursive: true });
+      mkdirSync(path.dirname(file), { recursive: true });
       if (existsSync(this.file)) this.restore();
     }
   }
@@ -101,12 +101,20 @@ export class OfficeStore {
     return entry.decision ? { status: 'decided', decision: entry.decision, approval: entry.approval } : { status: 'waiting', approval: entry.approval };
   }
 
+  /** The job was taken off the screen: nobody waits for its approvals any more. */
+  close() {
+    for (const waiting of this.waiters.values()) for (const resolve of waiting) resolve(null);
+    this.waiters.clear();
+    this.listeners.clear();
+    this.file = null;
+  }
+
   /** Waits until a decision arrives or the time runs out. */
   waitForDecision(approvalId, timeoutMs) {
     const current = this.approvalStatus(approvalId);
     if (current.status !== 'waiting') return Promise.resolve(current);
     return new Promise((resolve) => {
-      const done = (decision) => { clearTimeout(timer); resolve({ status: 'decided', decision, approval: current.approval }); };
+      const done = (decision) => { clearTimeout(timer); resolve(decision ? { status: 'decided', decision, approval: current.approval } : { status: 'closed' }); };
       const timer = setTimeout(() => {
         this.waiters.get(approvalId)?.delete(done);
         resolve({ status: 'waiting', approval: current.approval });

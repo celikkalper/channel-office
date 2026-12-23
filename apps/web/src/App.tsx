@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { applyEvent, createOfficeState } from './domain/officeState';
-import { canUseLive, connectLive, loadConfig, saveLanguage, sendDecision, type LiveStatus } from './live/liveConnection';
+import { applyLive, createLiveOffice, lobbyId, onScreen, type Choice } from './live/liveJobs';
+import { ChannelSummary, ChannelTabs, CloseJob, JobPicker, platformNames, ToolPicker } from './ui/ChannelTabs';
+import { canUseLive, closeJob, connectLive, loadConfig, saveLanguage, savePlatform, sendDecision, type LiveStatus } from './live/liveConnection';
 import type { OfficeState } from './domain/officeState';
 import { SampleRunner } from './domain/sampleRunner';
 import type { AgentId, ApprovalDecision, DepartmentId, TimedEvent } from './domain/types';
@@ -33,8 +35,9 @@ function LiveWelcome({ finished, prompts, onOpenPrompts }: { finished: boolean; 
 
 const OfficeScene = lazy(() => import('./scene/OfficeScene').then((module) => ({ default: module.OfficeScene })));
 
+const narrowQuery = '(max-width: 959px)';
 function useNarrow() {
-  const query = '(max-width: 900px)';
+  const query = narrowQuery;
   const [narrow, setNarrow] = useState(() => matchMedia(query).matches);
   useEffect(() => {
     const list = matchMedia(query);
@@ -54,14 +57,17 @@ function canRender3d() {
   }
 }
 
-type Action = TimedEvent | { type: 'reset'; events: TimedEvent[] };
-const reducer = (state: OfficeState, action: Action): OfficeState =>
-  action.type === 'reset' ? action.events.reduce(applyEvent, createOfficeState()) : applyEvent(state, action);
+const reducer = (state: OfficeState, event: TimedEvent): OfficeState => applyEvent(state, event);
+/** The chosen channel and job are in the address, so two browser tabs can show two channels. */
+const fromAddress = (): Choice => { const hash = new URLSearchParams(location.hash.slice(1)); return { channel: hash.get('channel'), job: hash.get('job') }; };
 const initialTime = (): TimeOfDay => (new Date().getHours() >= 7 && new Date().getHours() < 19 ? 'day' : 'night');
 
 export function App() {
   const [sampleOffice, dispatchSample] = useReducer(reducer, undefined, createOfficeState);
-  const [liveOffice, dispatchLive] = useReducer(reducer, undefined, createOfficeState);
+  const [liveAll, dispatchLive] = useReducer(applyLive, undefined, createLiveOffice);
+  const [choice, setChoice] = useState<Choice>(fromAddress);
+  const screen = onScreen(liveAll, choice);
+  const { tabs, tab: channelTab, job: liveJob, office: liveOffice } = screen;
   const runner = useMemo(() => new SampleRunner(dispatchSample), []);
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('off');
   const [showSample, setShowSample] = useState(false);
@@ -82,8 +88,7 @@ export function App() {
     if (!canUseLive()) return;
     return connectLive({
       onStatus: setLiveStatus,
-      onSnapshot: (events) => dispatchLive({ type: 'reset', events }),
-      onEvent: dispatchLive,
+      onMessage: dispatchLive,
     });
   }, []);
   useEffect(() => {
@@ -92,7 +97,19 @@ export function App() {
       if (config.language === 'tr' || config.language === 'en') { setLang(config.language); setLangState(config.language); }
     }).catch(() => {});
   }, [liveStatus]);
-  useEffect(() => { document.documentElement.lang = lang; document.title = t().appName; }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const waitingCount = live ? tabs.reduce((sum, item) => sum + item.waiting, 0) : 0;
+  const officeName = platformNames[liveAll.platform];
+  const channelTitle = channelTab.channel?.name;
+  useEffect(() => {
+    const about = live ? [officeName, channelTitle].filter(Boolean).join(' · ') : '';
+    document.title = `${waitingCount ? `(${waitingCount}) ` : ''}${about ? `${about} · ` : ''}${t().appName}`;
+  }, [lang, live, officeName, channelTitle, waitingCount]);
+  useEffect(() => {
+    const change = () => setChoice(fromAddress());
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
   const s = t();
   const [time, setTime] = useState<TimeOfDay>(initialTime);
   const has3d = useMemo(canRender3d, []);
@@ -110,7 +127,12 @@ export function App() {
   const prompts = live ? livePrompts : samplePrompts;
   const setPrompts = live ? setLivePrompts : setSamplePrompts;
   const narrow = useNarrow();
-  const [sheetOpen, setSheetOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** Brings the panel into view: it scrolls on its own beside the scene, with the page on small screens. */
+  const showPanel = () => {
+    if (matchMedia(narrowQuery).matches) requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }));
+    else panel.current?.scrollTo({ top: 0 });
+  };
   const calm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
   useEffect(() => () => runner.stop(), [runner]);
@@ -121,9 +143,9 @@ export function App() {
   useEffect(() => {
     if (!office.approval) return;
     setSelected(null);
-    setSheetOpen(true);
-    panel.current?.scrollTo({ top: 0 });
-  }, [office.approval]);
+    setView('office');
+    showPanel();
+  }, [office.approval]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [lastJob, setLastJob] = useState<StartRequest>({ kind: 'video', prompt: null });
   const start = (request: StartRequest) => {
@@ -132,9 +154,14 @@ export function App() {
     void runner.start(request.kind, request.prompt);
   };
   restartSample.current = () => start(lastJob);
-  const openPrompts = () => { setSelected(null); setView('prompts'); panel.current?.scrollTo({ top: 0 }); };
-  const openAgent = (id: AgentId) => { setView('office'); setSelected(id); panel.current?.scrollTo({ top: 0 }); };
-  const openApproval = () => { setSelected(null); setFocus(null); setSheetOpen(true); panel.current?.scrollTo({ top: 0 }); };
+  const openPrompts = () => { setSelected(null); setView('prompts'); setMenuOpen(false); showPanel(); };
+  const openAgent = (id: AgentId) => { setView('office'); setSelected(id); showPanel(); };
+  const openApproval = () => { setSelected(null); setFocus(null); setView('office'); showPanel(); };
+  const choose = (next: Choice) => {
+    history.replaceState(null, '', `#${new URLSearchParams(Object.entries(next).filter(([, value]) => value) as [string, string][])}`);
+    setChoice(next); setSelected(null); setFocus(null); setView('office'); setDecisionError(null);
+    if (!narrow) panel.current?.scrollTo({ top: 0 });
+  };
   const running = office.jobTitle !== null && !office.jobFinished;
   const decide = (decision: ApprovalDecision) => {
     const approval = office.approval!;
@@ -150,66 +177,75 @@ export function App() {
   );
 
   return (
-    <div className="app">
-      <main className="stage-area">
+    <div className="app" data-waiting={office.approval !== null}>
+      <div className="top">
         <header>
           <h1>{s.appName}</h1>
-          <a className="version" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
-          {live ? <span className="live-badge">{s.live}</span> : <span className="sample">{s.sampleData}</span>}
-          {liveStatus === 'live' && (
-            <button type="button" className="mode-switch" onClick={() => setShowSample(!showSample)}>{showSample ? s.backToLive : s.showSample}</button>
-          )}
-          <button type="button" className="prompt-button" aria-pressed={view === 'prompts'} onClick={() => (view === 'prompts' ? setView('office') : openPrompts())}>
-            {s.masterPrompt}
-            {prompts.activeId && <span className="dot" aria-label={s.promptChosen} />}
-          </button>
-          <div className="toggles">
+          {live
+            ? <ToolPicker platform={liveAll.platform} connected={liveAll.clients.length > 0} onChange={(platform) => void savePlatform(platform).catch(() => {})} />
+            : <span className="sample">{s.sampleData}</span>}
+          <button type="button" className="menu-button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>{s.menu}</button>
+          <div id="menu" className="menu" data-open={menuOpen}>
+            <button type="button" className="prompt-button" aria-pressed={view === 'prompts'} onClick={() => (view === 'prompts' ? setView('office') : openPrompts())}>
+              {s.masterPrompt}
+              {prompts.activeId && <span className="dot" aria-label={s.promptChosen} />}
+            </button>
+            {liveStatus === 'live' && <button type="button" onClick={() => setShowSample(!showSample)}>{showSample ? s.backToLive : s.showSample}</button>}
+            <button type="button" onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</button>
+            {has3d && <button type="button" onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</button>}
             <div className="lang" role="group" aria-label={s.languageLabel}>
               {(['tr', 'en'] as const).map((code) => (
                 <button key={code} type="button" aria-pressed={lang === code} onClick={() => changeLang(code)}>{code.toUpperCase()}</button>
               ))}
             </div>
-            <button type="button" onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</button>
-            {has3d && <button type="button" onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</button>}
+            <a className="version" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
           </div>
         </header>
-        <div className="view">
-          {simple
-            ? <SimpleOffice office={office} onSelect={openAgent} />
-            : (
-              <Suspense fallback={<p className="loading">{s.opening}</p>}>
-                <OfficeScene office={office} time={time} calm={calm} focus={focus} selected={selected} onFocus={setFocus} onSelect={openAgent} onOpenApproval={openApproval} />
-              </Suspense>
-            )}
+        {live && <ChannelTabs tabs={tabs} selected={channelTab.key} onSelect={(key) => choose({ channel: key, job: null })} />}
+      </div>
+
+      <section className="job-strip" aria-label={s.jobs}>
+        {live && <JobPicker jobs={channelTab.jobs} selected={liveJob?.info.id ?? null} onSelect={(id) => choose({ channel: channelTab.key, job: id })} />}
+        <div className="job">
+          <strong>{office.jobTitle ?? s.noJob}</strong>
+          {running && !live && <button type="button" aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? s.normalSpeed : s.faster}</button>}
+          {office.jobTitle && !live && <button type="button" onClick={() => start(lastJob)}>{s.restart}</button>}
+          {liveJob && live && (
+            <>
+              <button type="button" aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); showPanel(); }}>{s.versions}</button>
+              <CloseJob key={liveJob.info.id} job={liveJob} onClose={() => { choose({ channel: channelTab.key, job: null }); void closeJob(liveJob.info.id).catch(() => {}); }} />
+            </>
+          )}
         </div>
-        <footer>
-          <div className="job">
-            <strong>{office.jobTitle ?? s.noJob}</strong>
-            {running && !live && <button type="button" aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? s.normalSpeed : s.faster}</button>}
-            {office.jobTitle && !live && <button type="button" onClick={() => start(lastJob)}>{s.restart}</button>}
-            {office.jobTitle && live && (
-              <button type="button" aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); }}>{s.versions}</button>
-            )}
-          </div>
-          <RenderBar render={office.render} />
-          <StageStrip office={office} />
-        </footer>
+        <RenderBar render={office.render} />
+        <StageStrip office={office} />
+      </section>
+
+      <main className="view">
+        {simple
+          ? <SimpleOffice office={office} onSelect={openAgent} />
+          : (
+            <Suspense fallback={<p className="loading">{s.opening}</p>}>
+              <OfficeScene office={office} time={time} calm={calm} still={narrow} focus={focus} selected={selected} onFocus={setFocus} onSelect={openAgent} onOpenApproval={openApproval} />
+            </Suspense>
+          )}
       </main>
 
       <aside ref={panel} aria-label={s.panel}>
         {view === 'prompts' && !selected ? (
           <PromptPanel key={live ? 'live' : 'sample'} store={promptStore} live={live} onChange={setPrompts} onClose={() => setView('office')} />
         ) : view === 'versions' && live && !selected ? (
-          <VersionsPanel busy={Object.values(office.agents).some((agent) => agent.status === 'working')} refreshKey={office.log.length} onClose={() => setView('office')} />
+          <VersionsPanel key={liveJob?.info.id ?? lobbyId} jobId={liveJob?.info.id ?? null} busy={Object.values(office.agents).some((agent) => agent.status === 'working')} refreshKey={office.log.length} onClose={() => setView('office')} />
         ) : (
         <>
-        {!narrow && !selected && approvalCard}
+        {!selected && approvalCard}
+        {live && !office.jobTitle && !selected && channelTab.channel && <ChannelSummary channel={channelTab.channel} />}
         {(!office.jobTitle || office.jobFinished) && !selected && (live
           ? <LiveWelcome finished={office.jobFinished} prompts={prompts} onOpenPrompts={openPrompts} />
           : <NewJob finished={office.jobFinished} prompts={prompts} onStart={start} onOpenPrompts={openPrompts} />)}
 
         {selected ? (
-          <AgentDetail id={selected} state={office.agents[selected]} live={live} onClose={() => setSelected(null)} />
+          <AgentDetail id={selected} state={office.agents[selected]} live={live} officePlatform={liveAll.platform} onClose={() => setSelected(null)} />
         ) : (
           <section className="lists">
             <div className="tabs" role="tablist" aria-label="Panel">
@@ -226,17 +262,6 @@ export function App() {
         </>
         )}
       </aside>
-
-      {narrow && office.approval && (sheetOpen ? (
-        <div className="sheet" role="dialog" aria-modal="true" aria-label={s.awaitingYou}>
-          <div className="sheet-body">
-            <button type="button" className="sheet-close" onClick={() => setSheetOpen(false)}>{s.showOffice}</button>
-            {approvalCard}
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="sheet-reopen primary" onClick={() => setSheetOpen(true)}>{s.reopenCard}</button>
-      ))}
     </div>
   );
 }

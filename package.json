@@ -1,6 +1,6 @@
 {
   "name": "framecrew",
-  "version": "1.10.1",
+  "version": "1.11.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
@@ -15,7 +15,7 @@
     "setup": "npm --prefix apps/web install && npm --prefix apps/server install && npm --prefix apps/render install && node scripts/explainer.mjs add --soft",
     "dev": "node scripts/dev.mjs",
     "build": "npm --prefix apps/web run build",
-    "office": "node scripts/ensure-office.mjs",
+    "office": "node scripts/ensure-office.mjs --open",
     "office:stop": "node scripts/stop-office.mjs",
     "render": "node apps/render/render.mjs",
     "blender": "node scripts/blender.mjs",

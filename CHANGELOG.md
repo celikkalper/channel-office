@@ -2,6 +2,20 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.11.0
+
+**Two offices side by side, channels as tabs, several jobs at once, and a screen made for the phone first.**
+
+- **Taken port:** if 5173/5174 are in use (another folder's office, an older version or any other program), the office opens on the next free address and keeps it for this folder (`workspace/.office/ports.json`). So a Claude folder and an Antigravity folder can both be open. Claude Code's hooks follow the address; open a new chat when the office says so.
+- **Whose office is it:** the AI tool of the folder stands next to the name on the screen and in the browser tab's title. It is set by the setup, or chosen there; another tool working in the folder no longer changes it by itself. The model names in the agent settings follow it.
+- **A tab per channel** of the folder, with its logo and what is going on (waiting for you, working, number of videos). A channel without a job shows its videos and their state. Work that has no channel yet has its own tab.
+- **Several jobs at once.** Before, a second job wiped the first one's screen and its waiting approval. Now each has its own desks, feed, approvals, restore points and render bar, and the office tools take a `jobId`. Two jobs in one channel: the agents are told, so they re-read shared files before changing them; the same video twice stops and asks you.
+- **Phone first:** one scrolling column with the channels always on top, the question for you before the scene, large buttons and a menu; from 960px wide the scene and the panel stand side by side.
+- **Opening twice is safe:** two starts at the same moment no longer stop each other. `npm run office` shows the screen again if no browser has it open.
+- **Renders take turns** within a folder. Two at once shared a temporary folder and could spoil each other; the second now waits and the screen says so.
+- Closing the office while several jobs run asks first (`npm run office:stop -- --force` closes it anyway).
+- After updating each folder: close its office, open it again, start new chats. In the Gemini CLI, Antigravity or Codex folder also run that tool's `setup:` command again.
+
 ## 1.10.1
 
 - The office screen shows the running version next to the name; clicking it opens the release notes.

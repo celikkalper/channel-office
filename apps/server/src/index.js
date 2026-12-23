@@ -1,9 +1,8 @@
 import { officeDataDir, serverPort } from './config.js';
-import { OfficeStore } from './officeStore.js';
+import { OfficeHub } from './officeHub.js';
 import { createOfficeServer } from './server.js';
 
-const store = new OfficeStore({ dataDir: officeDataDir });
-const server = createOfficeServer(store);
+const server = createOfficeServer(new OfficeHub({ dataDir: officeDataDir }));
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') console.error(`The office server already seems to be running (port ${serverPort}).`);
   else console.error(error);

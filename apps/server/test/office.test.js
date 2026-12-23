@@ -86,7 +86,7 @@ test('the server refuses other sites and streams live events', async () => {
     await fetch(`${base}/hooks`, { method: 'POST', body: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'scriptwriter', description: 'Yaz' } }) });
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(messages[0].type, 'snapshot');
-    assert.deepEqual(messages.slice(1).map((message) => message.event.type), ['job.started', 'agent.started']);
+    assert.deepEqual(messages.filter((message) => message.type === 'event').map((message) => message.event.type), ['job.started', 'agent.started']);
     socket.close();
   } finally {
     server.close();

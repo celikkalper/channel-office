@@ -6,13 +6,13 @@ import { loadVersions, restoreVersion, type RestorePoint } from '../live/liveCon
 const time = (at: number) => new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Restore points saved at every stage of the live job, with a way back to any of them. */
-export function VersionsPanel({ busy, refreshKey, onClose }: { busy: boolean; refreshKey: number; onClose: () => void }) {
+export function VersionsPanel({ jobId, busy, refreshKey, onClose }: { jobId: string | null; busy: boolean; refreshKey: number; onClose: () => void }) {
   const [state, setState] = useState<{ folder: string | null; items: RestorePoint[] } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const s = t();
 
-  const refresh = () => loadVersions().then(setState).catch(() => setMessage({ text: s.versionsUnavailable, error: true }));
+  const refresh = () => loadVersions(jobId).then(setState).catch(() => setMessage({ text: s.versionsUnavailable, error: true }));
   useEffect(() => { void refresh(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const restore = async (point: RestorePoint) => {

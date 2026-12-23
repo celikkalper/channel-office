@@ -132,5 +132,5 @@ export function createVersionStore({
     return { restored: point, backup };
   }
 
-  return { save, list, restore, resolveFolder };
+  return { save, list, restore, resolveFolder, folderOf: (id) => readPoint(id)?.folder ?? null };
 }

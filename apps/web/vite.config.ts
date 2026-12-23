@@ -8,7 +8,7 @@ const { version } = JSON.parse(readFileSync(new URL('../../package.json', import
 
 export default defineConfig(({ mode }) => ({
   plugins: mode === 'single' ? [react(), viteSingleFile()] : [react()],
-  define: { __APP_VERSION__: JSON.stringify(version) },
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, open: true },
+  define: { __APP_VERSION__: JSON.stringify(version), __OFFICE_PORT__: JSON.stringify(Number(process.env.OFFICE_PORT ?? 5174)) },
+  server: { host: '127.0.0.1', port: Number(process.env.OFFICE_WEB_PORT ?? 5173), strictPort: true, open: true },
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 2500 },
 }));

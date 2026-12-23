@@ -13,8 +13,8 @@ export function duration(seconds: number): string {
 export function RenderBar({ render }: { render: RenderState | null }) {
   if (!render) return null;
   const s = t().render;
-  const working = render.phase === 'bundle' || render.phase === 'frames';
-  const label = render.phase === 'bundle' ? s.bundle
+  const working = render.phase === 'waiting' || render.phase === 'bundle' || render.phase === 'frames';
+  const label = render.phase === 'waiting' ? s.waiting : render.phase === 'bundle' ? s.bundle
     : render.phase === 'failed' ? s.failed
     : render.phase === 'done' ? s.done(duration(render.elapsedSeconds ?? 0))
     : render.etaSeconds === undefined ? s.estimating : s.left(duration(render.etaSeconds));
@@ -22,10 +22,10 @@ export function RenderBar({ render }: { render: RenderState | null }) {
     <div className="render-bar" data-phase={render.phase} role="status" aria-live="polite">
       <div className="render-head">
         <strong>{s.title(render.draft)}</strong>
-        {render.phase !== 'bundle' && render.phase !== 'failed' && <span>{s.frames(render.percent)}</span>}
+        {render.phase !== 'waiting' && render.phase !== 'bundle' && render.phase !== 'failed' && <span>{s.frames(render.percent)}</span>}
         <em>{label}</em>
       </div>
-      <progress max={100} value={render.phase === 'bundle' ? undefined : render.percent} aria-label={s.title(render.draft)} />
+      <progress max={100} value={render.phase === 'waiting' || render.phase === 'bundle' ? undefined : render.percent} aria-label={s.title(render.draft)} />
       {working && render.video && <small>{render.video}</small>}
     </div>
   );

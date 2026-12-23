@@ -15,7 +15,7 @@ export interface AgentState {
 }
 
 export interface RenderState {
-  phase: 'bundle' | 'frames' | 'done' | 'failed';
+  phase: 'waiting' | 'bundle' | 'frames' | 'done' | 'failed';
   percent: number;
   draft: boolean;
   video: string;

@@ -3,12 +3,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { agentIds } from './agentNames.js';
-import { projectRoot, allowedOrigins } from './config.js';
+import { projectRoot, allowedOrigins, webPort } from './config.js';
+import { OfficeHub, overlaps } from './officeHub.js';
 import { detectPlatform, normalizeHook, translateHook } from './hookTranslator.js';
 import { normalizeRenderProgress } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
-import { applyModelToAgentFile, toPlatform } from './platforms.js';
+import { channelsDir, listChannels } from './channels.js';
+import { applyModelToAgentFile, platformIds as platforms, toPlatform } from './platforms.js';
 import { serveMedia, toMediaPath } from './media.js';
 import { createPromptLibrary } from './prompts.js';
 import { createVersionStore } from './versions.js';
@@ -43,23 +45,34 @@ function send(response, status, body, origin) {
   response.end(JSON.stringify(body));
 }
 
+const version = (() => { try { return JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8')).version; } catch { return null; } })();
+
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(store, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, promptsDir, versions = createVersionStore() } = {}) {
+export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore() } = {}) {
+  // A single store (tests) becomes the lobby of a hub that is not written to disk.
+  const hub = source instanceof OfficeHub ? source : new OfficeHub({ lobby: source });
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
-  /** The current job's folder (under workspace/channels): from the latest event that named one. */
-  const jobFolder = () => [...store.events].reverse().find((event) => event.folder || event.type === 'job.started')?.folder ?? null;
-  const jobInfo = () => {
-    const started = [...store.events].reverse().find((event) => event.type === 'job.started');
-    const renamed = [...store.events].reverse().find((event) => event.type === 'job.renamed');
-    return { title: renamed?.title ?? started?.title ?? null, stages: started?.stages ?? [] };
+  /** Who is calling: the office tools send these with every request. */
+  const caller = (request, jobId) => {
+    const platform = request.headers['x-office-platform'];
+    return { jobId: typeof jobId === 'string' && jobId ? jobId : undefined, clientId: request.headers['x-office-client'] || null, platform: platforms.includes(platform) ? platform : null, clientName: text(request.headers['x-office-name'], 60) || null };
   };
   const folderField = (value) => {
     const absolute = versions.resolveFolder(value);
     return absolute ? { folder: path.relative(projectRoot, absolute).split(path.sep).join('/') } : {};
   };
-  const agentWorking = () => [...new Set(store.events.filter((event) => event.agentId).map((event) => event.agentId))].some((id) => store.isAgentWorking(id));
+  const settingsPlatform = (asked) => toPlatform(platforms.includes(asked) ? asked : readConfig(configFile).platform);
+  let screens = 0;
+  // The channels of this folder and the AI tool it is set up for, for the screen. Looked up again regularly and sent when changed.
+  const place = () => ({ type: 'office', platform: toPlatform(readConfig(configFile).platform), channels: listChannels(channelsRoot) });
+  let sentPlace = '';
+  const sendPlace = () => {
+    const current = place();
+    const text = JSON.stringify(current);
+    if (text !== sentPlace) { sentPlace = text; hub.broadcast(current); }
+  };
   const server = createServer(async (request, response) => {
     const origin = request.headers.origin;
     if (origin && !allowedOrigins.has(origin)) return send(response, 403, { error: 'Access from this origin is not allowed' });
@@ -73,6 +86,11 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     try {
       if (request.method === 'POST' && url.pathname === '/shutdown') {
+        // Closing the office from one chat must not cut off the work of another.
+        const running = hub.active().filter((job) => hub.connected(job));
+        if (running.length > 1 && url.searchParams.get('force') !== '1') {
+          return send(response, 409, { error: 'busy', jobs: running.map((job) => ({ title: hub.title(job), platform: job.platform })) }, origin);
+        }
         send(response, 200, { ok: true }, origin);
         setTimeout(() => process.exit(0), 100);
         return;
@@ -80,35 +98,40 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (request.method === 'GET' && url.pathname === '/config') return send(response, 200, readConfig(configFile), origin);
       if (request.method === 'POST' && url.pathname === '/config') {
         const { language, providers, platform } = await readJson(request);
-        return send(response, 200, updateConfig({ language, providers, platform }, configFile), origin);
+        const saved = updateConfig({ language, providers, platform }, configFile);
+        sendPlace();
+        return send(response, 200, saved, origin);
       }
-      if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile, toPlatform(readConfig(configFile).platform)), origin);
+      if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile, settingsPlatform(url.searchParams.get('platform') ?? request.headers['x-office-platform'])), origin);
       const agentMatch = url.pathname.match(/^\/agents\/([A-Za-z]+)\/settings$/);
       if (agentMatch && request.method === 'POST') {
         const config = readConfig(configFile);
-        const platform = toPlatform(config.platform);
+        const platform = settingsPlatform(url.searchParams.get('platform'));
         const saved = updateAgentSettings(agentMatch[1], await readJson(request), agentSettingsFile, platform);
         // Google tools read the model from the agent's file, so the choice is written there too (the file is made by the setup).
         if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model, config.codexModels);
         return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/versions') {
-        const folder = url.searchParams.get('folder') || jobFolder();
+        const folder = url.searchParams.get('folder') || hub.folder(hub.forCaller(caller(request, url.searchParams.get('jobId'))));
         const items = folder ? versions.list(folder).map(({ files, ...point }) => ({ ...point, fileCount: Object.keys(files).length })) : [];
         return send(response, 200, { folder, items }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/versions') {
-        const { folder, label } = await readJson(request);
-        const target = folder || jobFolder();
-        const point = target ? await versions.save(target, { label: text(label, 80), jobTitle: jobInfo().title, reason: 'manual' }) : null;
+        const { folder, label, jobId } = await readJson(request);
+        const job = hub.forCaller(caller(request, jobId));
+        const target = folder || hub.folder(job);
+        const point = target ? await versions.save(target, { label: text(label, 80), jobTitle: hub.title(job), reason: 'manual' }) : null;
         return point ? send(response, 200, { id: point.id }, origin) : send(response, 404, { error: 'No job folder to save' }, origin);
       }
       const restoreMatch = url.pathname.match(/^\/versions\/([0-9]+-[0-9a-f]{6})\/restore$/);
       if (restoreMatch && request.method === 'POST') {
-        if (agentWorking()) return send(response, 409, { error: 'An agent is still working; restore once it has finished' }, origin);
+        const folder = versions.folderOf(restoreMatch[1]);
+        const touched = [hub.lobby, ...hub.list()].filter((job) => job === hub.lobby || overlaps(hub.folder(job), folder));
+        if (touched.some((job) => hub.agentWorking(job))) return send(response, 409, { error: 'An agent is still working; restore once it has finished' }, origin);
         const result = await versions.restore(restoreMatch[1]);
         if (!result) return send(response, 404, { error: 'Not found' }, origin);
-        store.emit({ type: 'version.restored', label: result.restored.label, pointAt: result.restored.at });
+        for (const job of touched) if (job !== hub.lobby || touched.length === 1) job.store.emit({ type: 'version.restored', label: result.restored.label, pointAt: result.restored.at });
         return send(response, 200, { ok: true, backup: result.backup?.id ?? null }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/prompts') return send(response, 200, prompts.list(), origin);
@@ -126,30 +149,41 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (promptMatch && request.method === 'DELETE') {
         return prompts.remove(promptMatch[1]) ? send(response, 200, { ok: true }, origin) : send(response, 404, { error: 'Not found' }, origin);
       }
-      if (request.method === 'GET' && url.pathname === '/health') return send(response, 200, { ok: true }, origin);
+      if (request.method === 'GET' && url.pathname === '/health') return send(response, 200, { ok: true, app: 'framecrew', root: projectRoot, version, webPort, screens }, origin);
+      if (request.method === 'POST' && url.pathname === '/clients') {
+        const body = await readJson(request);
+        if (body.leaving) hub.bye(body.id); else hub.hello(body);
+        return send(response, 200, { ok: true }, origin);
+      }
+      const jobMatch = url.pathname.match(/^\/jobs\/(job-[0-9a-f]{6})$/);
+      if (jobMatch && request.method === 'DELETE') return hub.remove(jobMatch[1]) ? send(response, 200, { ok: true }, origin) : send(response, 404, { error: 'Not found' }, origin);
       if (request.method === 'GET' && url.pathname.startsWith('/media/')) {
         const headers = origin ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {};
         return serveMedia(request, response, url.pathname.slice('/media/'.length), headers);
       }
-      if (request.method === 'GET' && url.pathname === '/events') return send(response, 200, { events: store.events }, origin);
+      if (request.method === 'GET' && url.pathname === '/events') return send(response, 200, hub.snapshot(), origin);
 
       if (request.method === 'POST' && url.pathname === '/hooks') {
         const body = await readJson(request);
         // The tool that sends the hooks is the one in use: the screen then shows its model names.
         const asked = url.searchParams.get('platform');
-        const platform = ['claude', 'gemini', 'antigravity', 'codex'].includes(asked) ? asked : detectPlatform(body);
-        if (platform && readConfig(configFile).platform !== platform) updateConfig({ platform }, configFile);
+        const who = caller(request, body.jobId);
+        const platform = who.platform ?? (platforms.includes(asked) ? asked : detectPlatform(body));
+        const job = who.clientId ? hub.forCaller(who) : hub.forHook(body, platform);
+        // The first tool that works here is taken as this office's tool; after that only the setup or the screen changes it.
+        if (platform && !readConfig(configFile).platform) updateConfig({ platform }, configFile);
         const payloads = normalizeHook(body);
         for (const { onlyIfWorking, ...event } of payloads.flatMap((payload) => translateHook(payload, configLanguage(configFile)))) {
-          if (onlyIfWorking && !store.isAgentWorking(event.agentId)) continue;
-          store.emit(event);
+          if (!job || (onlyIfWorking && !job.store.isAgentWorking(event.agentId))) continue;
+          job.store.emit(event);
         }
         return send(response, 200, {}, origin);
       }
 
       if (request.method === 'POST' && url.pathname === '/render-progress') {
-        const event = normalizeRenderProgress(await readJson(request));
-        if (event) store.emit(event);
+        const body = await readJson(request);
+        const event = normalizeRenderProgress(body);
+        if (event) hub.forFolder(body.folder).store.emit(event);
         return send(response, 200, {}, origin);
       }
 
@@ -158,37 +192,42 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
         const stages = Array.isArray(body.stages) ? body.stages.slice(0, 40).map((stage) => ({
           id: text(stage?.id, 60) || 'stage', label: text(stage?.label, 40) || 'Stage', kind: stage?.kind === 'approval' ? 'approval' : 'work',
         })) : [];
-        store.emit({
+        const who = caller(request);
+        if (who.clientId) hub.hello({ id: who.clientId, platform: who.platform, name: who.clientName });
+        const job = hub.start({
           type: 'job.started', kind: text(body.kind, 40) || 'custom', title: text(body.title, 120) || 'New job', stages,
           ...(body.promptName ? { promptName: text(body.promptName, 120) } : {}),
           ...folderField(body.folder),
-        });
-        return send(response, 200, { ok: true }, origin);
+        }, who);
+        return send(response, 200, { ok: true, jobId: job.id, others: hub.others(job) }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/stage') {
-        const { stageId, folder } = await readJson(request);
+        const { stageId, folder, jobId } = await readJson(request);
+        const job = hub.forCaller(caller(request, jobId));
         const id = text(stageId, 60);
         const named = folderField(folder);
-        store.emit({ type: 'stage.entered', stageId: id, ...named });
+        job.store.emit({ type: 'stage.entered', stageId: id, ...named });
         // A restore point before the stage's work starts, so the stage can be undone.
-        const current = named.folder ?? jobFolder();
+        const current = named.folder ?? hub.folder(job);
         let point = null;
         if (current) {
-          const { title, stages } = jobInfo();
-          point = await versions.save(current, { label: stages.find((stage) => stage.id === id)?.label ?? id, stageId: id, jobTitle: title }).catch(() => null);
+          point = await versions.save(current, { label: hub.stages(job).find((stage) => stage.id === id)?.label ?? id, stageId: id, jobTitle: hub.title(job) }).catch(() => null);
         }
-        return send(response, 200, { ok: true, ...(point ? { restorePoint: point.id } : {}) }, origin);
+        return send(response, 200, { ok: true, ...(point ? { restorePoint: point.id } : {}), ...(named.folder ? { others: hub.others(job) } : {}) }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/rename') {
-        const { title, folder } = await readJson(request);
-        store.emit({ type: 'job.renamed', title: text(title, 120), ...folderField(folder) });
-        return send(response, 200, { ok: true }, origin);
+        const { title, folder, jobId } = await readJson(request);
+        const job = hub.forCaller(caller(request, jobId));
+        job.store.emit({ type: 'job.renamed', title: text(title, 120), ...folderField(folder) });
+        return send(response, 200, { ok: true, others: hub.others(job) }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/jobs/finish') {
-        const folder = jobFolder();
-        store.emit({ type: 'job.finished' });
+        const { jobId } = await readJson(request);
+        const job = hub.forCaller(caller(request, jobId));
+        const folder = hub.folder(job);
+        job.store.emit({ type: 'job.finished' });
         // How long each stage and agent took, kept with the job's folder so slow steps can be found later.
-        const report = jobTimings(store.events);
+        const report = jobTimings(job.store.events);
         if (report && folder) {
           try {
             const file = path.join(projectRoot, folder, 'timings.json');
@@ -200,18 +239,19 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       }
       if (request.method === 'POST' && url.pathname === '/activity') {
         // Work done by a command (e.g. the YouTube upload) instead of an agent: shows the agent as working on screen.
-        const { agentId, phase, text: note } = await readJson(request);
+        const { agentId, phase, text: note, folder } = await readJson(request);
         if (!agentIds.has(agentId)) return send(response, 400, { error: 'Unknown agent' }, origin);
         const line = text(note, 280);
+        const { store } = hub.forFolder(folder);
         if (phase === 'start') store.emit({ type: 'agent.started', agentId, task: line });
         else if (phase === 'finish') store.emit({ type: 'agent.finished', agentId, output: line });
         else store.emit({ type: 'agent.progressed', agentId, text: line });
         return send(response, 200, { ok: true }, origin);
       }
       if (request.method === 'POST' && url.pathname === '/notes') {
-        const { agentId, text: note } = await readJson(request);
+        const { agentId, text: note, jobId } = await readJson(request);
         if (!agentIds.has(agentId)) return send(response, 400, { error: 'Bilinmeyen ajan' }, origin);
-        store.emit({ type: 'agent.progressed', agentId, text: text(note, 280) });
+        hub.forCaller(caller(request, jobId)).store.emit({ type: 'agent.progressed', agentId, text: text(note, 280) });
         return send(response, 200, { ok: true }, origin);
       }
 
@@ -222,22 +262,22 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
         })) : undefined;
         const requested = Array.isArray(body.media) ? body.media.slice(0, 12) : [];
         const media = requested.map((file) => toMediaPath(file)).filter(Boolean);
-        const approval = store.requestApproval({
+        const approval = hub.forCaller(caller(request, body.jobId)).store.requestApproval({
           stageId: text(body.stageId, 60), kind: text(body.kind, 30) || 'plan', title: text(body.title, 160) || 'Your approval is needed', body: text(body.body, 200_000), options, media,
         });
         return send(response, 200, { id: approval.id, media, missingMedia: requested.length - media.length }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/approvals/pending') {
-        return send(response, 200, { approvals: store.pendingApprovals().map(({ id, title, kind }) => ({ id, title, kind })) }, origin);
+        return send(response, 200, { approvals: hub.forCaller(caller(request, url.searchParams.get('jobId'))).store.pendingApprovals().map(({ id, title, kind }) => ({ id, title, kind })) }, origin);
       }
       const waitMatch = url.pathname.match(/^\/approvals\/([\w-]+)\/wait$/);
       if (request.method === 'GET' && waitMatch) {
         const timeout = Math.min(Number(url.searchParams.get('timeout') ?? 45_000) || 45_000, 55_000);
-        return send(response, 200, await store.waitForDecision(waitMatch[1], timeout), origin);
+        return send(response, 200, await (hub.withApproval(waitMatch[1]) ?? hub.lobby).store.waitForDecision(waitMatch[1], timeout), origin);
       }
       const decideMatch = url.pathname.match(/^\/approvals\/([\w-]+)\/decision$/);
       if (request.method === 'POST' && decideMatch) {
-        const decided = store.decide(decideMatch[1], await readJson(request));
+        const decided = (hub.withApproval(decideMatch[1]) ?? hub.lobby).store.decide(decideMatch[1], await readJson(request));
         return send(response, decided ? 200 : 409, decided ? { ok: true } : { error: 'This approval was already decided or does not exist' }, origin);
       }
       return send(response, 404, { error: 'Not found' }, origin);
@@ -251,10 +291,14 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
     const origin = request.headers.origin;
     if ((origin && !allowedOrigins.has(origin)) || !request.url?.startsWith('/live')) return socket.destroy();
     sockets.handleUpgrade(request, socket, head, (client) => {
-      client.send(JSON.stringify({ type: 'snapshot', events: store.events }));
-      const unsubscribe = store.subscribe((event) => client.send(JSON.stringify({ type: 'event', event })));
-      client.on('close', unsubscribe);
+      screens += 1;
+      client.send(JSON.stringify({ ...hub.snapshot(), ...place(), type: 'snapshot' }));
+      const unsubscribe = hub.subscribe((message) => client.send(JSON.stringify(message)));
+      client.on('close', () => { screens -= 1; unsubscribe(); });
     });
   });
+  const sweeper = setInterval(() => { hub.sweep(); if (screens) sendPlace(); }, 5_000);
+  sweeper.unref();
+  server.on('close', () => clearInterval(sweeper));
   return server;
 }

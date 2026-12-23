@@ -1,21 +1,21 @@
 import { t } from '../i18n/strings';
-import type { ApprovalDecision, TimedEvent } from '../domain/types';
+import type { ApprovalDecision } from '../domain/types';
+import type { LiveMessage } from './liveJobs';
 
 export type LiveStatus = 'off' | 'connecting' | 'live' | 'offline';
 
-export const serverUrl = 'http://127.0.0.1:5174';
+export const serverUrl = `http://127.0.0.1:${__OFFICE_PORT__}`;
 
 /** The office server is only contacted from a page opened on this computer, never from a shared page. */
 export const canUseLive = () => ['127.0.0.1', 'localhost'].includes(location.hostname);
 
 interface Handlers {
   onStatus: (status: LiveStatus) => void;
-  onSnapshot: (events: TimedEvent[]) => void;
-  onEvent: (event: TimedEvent) => void;
+  onMessage: (message: LiveMessage) => void;
 }
 
 /** Connects to the server and retries every few seconds when the connection drops. Returns a close function. */
-export function connectLive({ onStatus, onSnapshot, onEvent }: Handlers): () => void {
+export function connectLive({ onStatus, onMessage }: Handlers): () => void {
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
@@ -28,9 +28,7 @@ export function connectLive({ onStatus, onSnapshot, onEvent }: Handlers): () => 
     socket.onopen = () => { delay = 1000; onStatus('live'); };
     socket.onmessage = (message) => {
       try {
-        const data = JSON.parse(String(message.data)) as { type: 'snapshot'; events: TimedEvent[] } | { type: 'event'; event: TimedEvent };
-        if (data.type === 'snapshot') onSnapshot(data.events);
-        else onEvent(data.event);
+        onMessage(JSON.parse(String(message.data)) as LiveMessage);
       } catch { /* skip unknown message */ }
     };
     socket.onclose = () => {
@@ -58,12 +56,21 @@ export async function sendDecision(approvalId: string, decision: ApprovalDecisio
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? t().sendFailed);
 }
 
+/** Takes a job off the screen; its files stay. */
+export async function closeJob(jobId: string) {
+  await fetch(`${serverUrl}/jobs/${jobId}`, { method: 'DELETE' });
+}
+
 export interface OfficeConfig { language?: 'tr' | 'en'; providers?: Record<string, string> }
 
 export async function loadConfig(): Promise<OfficeConfig> {
   const response = await fetch(`${serverUrl}/config`);
   if (!response.ok) throw new Error(`config ${response.status}`);
   return response.json();
+}
+
+export async function savePlatform(platform: Platform) {
+  await fetch(`${serverUrl}/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform }) });
 }
 
 export async function saveLanguage(language: 'tr' | 'en') {
@@ -75,8 +82,8 @@ export async function saveLanguage(language: 'tr' | 'en') {
 
 export interface RestorePoint { id: string; at: number; label: string; stageId: string | null; jobTitle: string | null; reason: 'stage' | 'manual' | 'beforeRestore'; fileCount: number; folder: string }
 
-export async function loadVersions(): Promise<{ folder: string | null; items: RestorePoint[] }> {
-  const response = await fetch(`${serverUrl}/versions`);
+export async function loadVersions(jobId: string | null): Promise<{ folder: string | null; items: RestorePoint[] }> {
+  const response = await fetch(`${serverUrl}/versions${jobId ? `?jobId=${jobId}` : ''}`);
   if (!response.ok) throw new Error(`versions ${response.status}`);
   return response.json();
 }
@@ -92,13 +99,13 @@ export type Platform = 'claude' | 'gemini' | 'antigravity' | 'codex';
 /** `models` and `platform` come from the server: the model names are those of the tool the office runs in. */
 export interface AgentSettings { enabled: boolean; model: AgentModel; notes: string; defaultModel?: AgentModel; models?: AgentModel[]; platform?: Platform }
 
-export async function loadAgentSettings(id: string): Promise<AgentSettings> {
-  const response = await fetch(`${serverUrl}/agents/settings`);
+export async function loadAgentSettings(id: string, platform: Platform | null): Promise<AgentSettings> {
+  const response = await fetch(`${serverUrl}/agents/settings${platform ? `?platform=${platform}` : ''}`);
   if (!response.ok) throw new Error(`agent settings ${response.status}`);
   return ((await response.json()) as Record<string, AgentSettings>)[id];
 }
 
 export async function saveAgentSettings(id: string, settings: AgentSettings): Promise<void> {
-  const response = await fetch(`${serverUrl}/agents/${id}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings) });
+  const response = await fetch(`${serverUrl}/agents/${id}/settings${settings.platform ? `?platform=${settings.platform}` : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings) });
   if (!response.ok) throw new Error(`agent settings ${response.status}`);
 }
