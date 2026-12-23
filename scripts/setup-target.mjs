@@ -76,9 +76,9 @@ const MARK_END = '<!-- channel-office:end -->';
 function instructions() {
   return [
     MARK_START,
-    '# Channel Office (Gemini CLI and Antigravity)',
+    '# Framecrew (Gemini CLI and Antigravity)',
     '',
-    'This folder is Channel Office, an agent office that sets up and runs YouTube channels. Its full instructions are in **CLAUDE.md** (written for Claude Code). At the start of every session, read CLAUDE.md completely and follow it, with these differences:',
+    'This folder is Framecrew, an agent office that sets up and runs YouTube channels. Its full instructions are in **CLAUDE.md** (written for Claude Code). At the start of every session, read CLAUDE.md completely and follow it, with these differences:',
     '',
     '- **Agents in Gemini CLI:** installed as `.gemini/agents/*.md`. Where CLAUDE.md says "the Agent tool", call the tool with the agent\'s name (for example `scriptwriter`) and give it the whole brief. The office screen sees agents start and finish by itself.',
     '- **Agents in Antigravity:** installed as `.agents/agents/*.md`. Where CLAUDE.md says "the Agent tool", use `invoke_subagent` with the agent\'s name and the whole brief. Subagents run in the background: wait for each report before the next stage. When a report comes back, call `office_agent_status` (state `finished`, with the report) so the office screen shows it; call it with state `started` too if the screen does not show the agent working.',
@@ -176,11 +176,11 @@ function writeBlock(file, block, start, end, atEnd) {
 function codexInstructions() {
   return [
     CODEX_START,
-    '# Channel Office (Codex)',
+    '# Framecrew (Codex)',
     '',
     'EXPERIMENTAL: the Codex setup has not been tested yet.',
     '',
-    'This folder is Channel Office, an agent office that sets up and runs YouTube channels. Its full instructions are in **CLAUDE.md** (written for Claude Code). At the start of every session, read CLAUDE.md completely and follow it, with these differences:',
+    'This folder is Framecrew, an agent office that sets up and runs YouTube channels. Its full instructions are in **CLAUDE.md** (written for Claude Code). At the start of every session, read CLAUDE.md completely and follow it, with these differences:',
     '',
     '- **Agents:** the custom agents are in `.codex/agents/*.toml`, named with underscores (`scriptwriter`, `fact_checker`, `visual_director`...). Where CLAUDE.md says "the Agent tool", spawn the custom agent of that name and give it the whole brief. Codex starts subagents only when you ask for them explicitly, so always do. Wait for each agent\'s report before the next stage. The office screen sees agents start and finish through hooks; if it does not show an agent, call `office_agent_status` (state `started` or `finished`).',
     '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md and never pass a model when you spawn an agent. Each agent uses the model in its own file or the session\'s model; the "Agent settings" model choice on the office screen is written into those files by the office.',
@@ -198,7 +198,7 @@ function codexConfig() {
   const hook = (event, command, timeout) => [`[[hooks.${event}]]`, `[[hooks.${event}.hooks]]`, 'type = "command"', `command = '${command}'`, `timeout = ${timeout}`, ''];
   return [
     TOML_START,
-    '# Channel Office for Codex (experimental, not tested yet). Rewritten by `npm run setup:codex`; keep your own settings outside these markers.',
+    '# Framecrew for Codex (experimental, not tested yet). Rewritten by `npm run setup:codex`; keep your own settings outside these markers.',
     '[mcp_servers.office]',
     `command = ${JSON.stringify(node)}`,
     `args = [${JSON.stringify(bridge)}]`,

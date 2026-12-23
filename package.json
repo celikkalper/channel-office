@@ -1,12 +1,12 @@
 {
-  "name": "channel-office",
+  "name": "framecrew",
   "version": "1.10.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/celikkalper/channel-office.git"
+    "url": "https://github.com/celikkalper/framecrew.git"
   },
   "engines": {
     "node": ">=22"

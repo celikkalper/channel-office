@@ -1,4 +1,4 @@
-# A Blender scene of Channel Office. Look at one frame:  npm run blender -- still <project> <out.png> --at 2
+# A Blender scene of Framecrew. Look at one frame:  npm run blender -- still <project> <out.png> --at 2
 # Make the clip:                                          npm run blender -- build <project> <assets/NN.mp4>
 # Units are metres, Z is up, the camera looks along +Y. Read setup/guides/blender.md for what stage offers.
 import math

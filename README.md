@@ -1,10 +1,10 @@
-# Channel Office
+# Framecrew
 
 **English** · [Türkçe](README.tr.md)
 
 An AI agent office that sets up and runs a YouTube channel for you, new or existing. Sixteen Claude agents work in six departments like a small media company; you watch them in a 3D office and make the decisions.
 
-![Channel Office in English](docs/screenshot-en.jpg)
+![Framecrew in English](docs/screenshot-en.jpg)
 
 - **Runs on your own Claude plan.** No API key and no extra subscription for the office itself. Everything runs on your computer in Claude Desktop's Code tab (or Claude Code).
 - **You approve every step that matters.** Ideas, scripts, the finished video and anything that spends credits come to the Founder's Room on the office screen.
@@ -46,8 +46,8 @@ Your **master prompt** goes in with the Master prompt button at the top of the o
 ## Install
 
 ```bash
-git clone https://github.com/celikkalper/channel-office.git
-cd channel-office
+git clone https://github.com/celikkalper/framecrew.git
+cd framecrew
 npm run office        # installs packages the first time, then opens the office in your browser
 ```
 
@@ -55,7 +55,7 @@ On Windows you can double-click `start-office.cmd` instead.
 
 Then in Claude Desktop:
 
-1. Open the **Code** tab and choose the `channel-office` folder.
+1. Open the **Code** tab and choose the `framecrew` folder.
 2. Type `Set up office` (or `Ofisi kur`). Claude copies the agents and settings and asks for your language and providers. Allow the file changes.
 3. Close that chat and open a new one in the same folder. Allow the `office` MCP server if asked.
 4. Type `New channel` or `New video`.
@@ -245,7 +245,7 @@ Code identifiers are English; screen text lives in `apps/web/src/i18n/strings.ts
 
 ## Notes
 
-- Channel Office is an independent open-source project. It is not affiliated with or endorsed by Anthropic, YouTube/Google, ElevenLabs, Higgsfield, Topview or ai33.
+- Framecrew is an independent open-source project. It is not affiliated with or endorsed by Anthropic, YouTube/Google, ElevenLabs, Higgsfield, Topview or ai33.
 - Agents use your Claude plan's usage limits. Long video jobs can use a good share of them.
 - You are responsible for what you publish. Follow YouTube's policies, including the altered or synthetic content disclosure.
 

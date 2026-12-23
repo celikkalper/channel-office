@@ -1,7 +1,7 @@
 // Obsidian notes: keeps the channels' Markdown files in the user's Obsidian vault, both ways.
 //   npm run notes -- sync      copy new and changed notes between workspace/channels and the vault
 //   npm run notes -- status    show the vault and what would change
-// The vault is set in workspace/office.config.json: { "obsidian": { "vault": "C:/Users/me/Notes", "folder": "Channel Office" } }
+// The vault is set in workspace/office.config.json: { "obsidian": { "vault": "C:/Users/me/Notes", "folder": "Framecrew" } }
 // Only .md files are synced (never audio, video or pictures). Nothing is ever deleted. When a note changed on both sides
 // since the last sync, the project's version is kept and the vault's version is saved next to it as "<name> (vault).md".
 import { createHash } from 'node:crypto';
@@ -46,7 +46,7 @@ function writeIndex(channelsDir, target) {
       `# ${channel.name}`, '',
       '[[profile]] · [[plan]] · [[memory|Hatırlanacaklar / To remember]] · [[lessons]] · [[variety]]', '',
       '| Video | Status | Publish |', '| --- | --- | --- |', ...rows, '',
-      '_Written by Channel Office on every sync. Edit the other notes, not this one._', '',
+      '_Written by Framecrew on every sync. Edit the other notes, not this one._', '',
     ].join('\n');
     const file = path.join(target, channel.name, 'Videos.md');
     mkdirSync(path.dirname(file), { recursive: true });
@@ -92,11 +92,11 @@ function main([command]) {
   const config = readJson(path.join(root, 'workspace', 'office.config.json'), {});
   const vault = config.obsidian?.vault;
   if (!vault) {
-    console.log(msg('Obsidian ayarlı değil. office.config.json içine şunu ekle: "obsidian": { "vault": "<kasa klasörü>", "folder": "Channel Office" }', 'Obsidian is not set. Add to office.config.json: "obsidian": { "vault": "<vault folder>", "folder": "Channel Office" }'));
+    console.log(msg('Obsidian ayarlı değil. office.config.json içine şunu ekle: "obsidian": { "vault": "<kasa klasörü>", "folder": "Framecrew" }', 'Obsidian is not set. Add to office.config.json: "obsidian": { "vault": "<vault folder>", "folder": "Framecrew" }'));
     return;
   }
   if (!existsSync(path.join(vault, '.obsidian'))) console.log(msg(`Uyarı: ${vault} bir Obsidian kasası gibi görünmüyor (.obsidian klasörü yok).`, `Warning: ${vault} does not look like an Obsidian vault (no .obsidian folder).`));
-  const target = path.join(vault, config.obsidian.folder || 'Channel Office');
+  const target = path.join(vault, config.obsidian.folder || (existsSync(path.join(vault, 'Channel Office')) ? 'Channel Office' : 'Framecrew'));
   const channelsDir = path.join(root, 'workspace', 'channels');
   const stateFile = path.join(root, 'workspace', '.office', 'notes-sync.json');
   const dryRun = command !== 'sync';

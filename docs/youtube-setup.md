@@ -8,11 +8,11 @@ Automatic upload and reading your own channel's numbers need a Google "OAuth cli
 
 ### 1. Make the client (once, about 10 minutes)
 
-1. Open https://console.cloud.google.com and sign in with any Google account. Create a project (name it "Channel Office").
+1. Open https://console.cloud.google.com and sign in with any Google account. Create a project (name it "Framecrew").
 2. **APIs & Services → Library** → search "YouTube Data API v3" → **Enable**.
-3. **APIs & Services → OAuth consent screen** (Google may call it "Google Auth platform") → **Get started**. App name "Channel Office", your email, audience **External**, your email again, accept the terms, **Create**.
+3. **APIs & Services → OAuth consent screen** (Google may call it "Google Auth platform") → **Get started**. App name "Framecrew", your email, audience **External**, your email again, accept the terms, **Create**.
 4. **Audience → Test users → Add users**: add **every Google account** that owns a channel you will connect (up to 100).
-5. **Clients → Create client**, type **Desktop app**, name "Channel Office", **Create**, then **Download JSON**.
+5. **Clients → Create client**, type **Desktop app**, name "Framecrew", **Create**, then **Download JSON**.
 6. Save that file as `google-client.json` in your user folder's `.channel-office` folder:
    - Windows: `C:\Users\<you>\.channel-office\google-client.json`
    - Mac / Linux: `~/.channel-office/google-client.json`
@@ -28,7 +28,7 @@ While the app is in "Testing", Google expires the connection every **7 days**. T
 Say "YouTube'u bağla" / "Connect YouTube" in Claude Code and name the channel, or run `npm run youtube -- connect "workspace/channels/<channel>"`. The browser opens:
 
 - Choose the Google account **that owns that channel**.
-- Google shows "Google hasn't verified this app": click **Advanced → Go to Channel Office (unsafe)**. It is your own app, so this is expected.
+- Google shows "Google hasn't verified this app": click **Advanced → Go to Framecrew (unsafe)**. It is your own app, so this is expected.
 - Allow the YouTube permissions. The command prints the channel name; confirm it is the right one.
 
 Each channel folder has its own connection (`youtube.json` in the folder, token in `~/.channel-office/tokens/`), so channels on different Google accounts work side by side. Check with `npm run youtube -- status`.
@@ -53,11 +53,11 @@ Otomatik yükleme ve kendi kanalının rakamlarını okumak için **senin** bir 
 
 ### 1. İstemciyi oluştur (bir kez, yaklaşık 10 dakika)
 
-1. https://console.cloud.google.com adresini aç, herhangi bir Google hesabıyla gir. Bir proje oluştur ("Channel Office").
+1. https://console.cloud.google.com adresini aç, herhangi bir Google hesabıyla gir. Bir proje oluştur ("Framecrew").
 2. **API'ler ve Hizmetler → Kitaplık** → "YouTube Data API v3" ara → **Etkinleştir**.
-3. **API'ler ve Hizmetler → OAuth izin ekranı** ("Google Auth platform" da denebilir) → **Başlayın**. Uygulama adı "Channel Office", e-postan, kitle **Harici**, e-postan, şartları kabul et, **Oluştur**.
+3. **API'ler ve Hizmetler → OAuth izin ekranı** ("Google Auth platform" da denebilir) → **Başlayın**. Uygulama adı "Framecrew", e-postan, kitle **Harici**, e-postan, şartları kabul et, **Oluştur**.
 4. **Kitle → Test kullanıcıları → Kullanıcı ekle**: bağlayacağın her kanalın sahibi olan **her Google hesabını** ekle (en fazla 100).
-5. **İstemciler → İstemci oluştur**, tür **Masaüstü uygulaması**, ad "Channel Office", **Oluştur**, sonra **JSON'u indir**.
+5. **İstemciler → İstemci oluştur**, tür **Masaüstü uygulaması**, ad "Framecrew", **Oluştur**, sonra **JSON'u indir**.
 6. Dosyayı `google-client.json` adıyla kullanıcı klasöründeki `.channel-office` klasörüne koy:
    - Windows: `C:\Users\<sen>\.channel-office\google-client.json`
    - Mac / Linux: `~/.channel-office/google-client.json`
@@ -73,7 +73,7 @@ Uygulama "Test" durumundayken Google bağlantıyı her **7 günde** bir düşür
 Claude Code'da "YouTube'u bağla" de ve kanalı söyle, ya da `npm run youtube -- connect "workspace/channels/<kanal>"` çalıştır. Tarayıcı açılır:
 
 - **O kanalın sahibi olan** Google hesabını seç.
-- Google "Google bu uygulamayı doğrulamadı" der: **Gelişmiş → Channel Office'e git (güvenli değil)**. Uygulama senin kendi uygulaman, bu normal.
+- Google "Google bu uygulamayı doğrulamadı" der: **Gelişmiş → Framecrew'e git (güvenli değil)**. Uygulama senin kendi uygulaman, bu normal.
 - YouTube izinlerini ver. Komut kanal adını yazar; doğru kanal olduğunu onayla.
 
 Her kanal klasörünün kendi bağlantısı vardır (klasörde `youtube.json`, token `~/.channel-office/tokens/` içinde), bu yüzden farklı Google hesaplarındaki kanallar yan yana çalışır. Kontrol: `npm run youtube -- status`.

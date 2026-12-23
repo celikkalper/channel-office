@@ -1,4 +1,4 @@
-# Channel Office
+# Framecrew
 
 An agent office that sets up and runs a YouTube channel from scratch. It runs in the Code tab of Claude Desktop (or Claude Code) with the user's own Claude account.
 
@@ -71,7 +71,7 @@ Ask, one question at a time, and write the answers to `workspace/office.config.j
 3. **Images:** `flow`, `canva`, `higgsfield`, `topview` or `manual`.
 4. **Video clips** (optional moving shots instead of still images): `none`, `flow`, `higgsfield` or `topview`.
 5. **Music** and 6. **Sound effects:** `youtube` (YouTube Studio's Audio Library, through the user's browser signed in to YouTube), `library` (the user's own files in `workspace/library/music/` and `workspace/library/sfx/`), `elevenlabs` or `none`.
-7. **Obsidian** (optional): ask whether they use Obsidian. If yes, ask for the vault folder and write `"obsidian": { "vault": "<path>", "folder": "Channel Office" }`, then run `npm run notes -- sync`.
+7. **Obsidian** (optional): ask whether they use Obsidian. If yes, ask for the vault folder and write `"obsidian": { "vault": "<path>", "folder": "Framecrew" }`, then run `npm run notes -- sync`.
 8. **Render:** by default a render uses half of the processor's cores at low priority, so the computer stays usable while it runs. Ask whether they want it faster (more cores, normal priority) and whether to try the graphics card; write `"render": { "cores": <number>, "priority": "low"|"normal", "gpu": true|false }`. The render also brings the sound to -14 LUFS; `"loudness": -16` changes the target and `false` leaves the sound alone. With `gpu` on, the graphics card draws and encodes; if it fails on that computer the render finishes with the processor and the graphics card is not tried again.
 9. **YouTube connection** (optional, for automatic upload and reading their own channel's stats): offer the "YouTube connection" flow. Each channel gets its own connection, so this is done per channel, not once for the office.
 

@@ -1,10 +1,10 @@
-# Kanal Ofisi
+# Framecrew
 
 [English](README.md) · **Türkçe**
 
 YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yeni ya da mevcut kanal için. On altı Claude ajanı küçük bir medya şirketi gibi altı departmanda çalışır; sen onları 3D ofiste izler ve kararları verirsin.
 
-![Kanal Ofisi Türkçe](docs/screenshot-tr.jpg)
+![Framecrew Türkçe](docs/screenshot-tr.jpg)
 
 - **Kendi Claude planınla çalışır.** Ofis için API anahtarı ya da ek abonelik gerekmez. Her şey bilgisayarında, Claude Desktop'ın Code sekmesinde (ya da Claude Code'da) çalışır.
 - **Önemli her adımı sen onaylarsın.** Fikir, senaryo, bitmiş video ve kredi harcayan her şey ofis ekranındaki Kurucu Odası'na gelir.
@@ -46,8 +46,8 @@ YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yen
 ## Kurulum
 
 ```bash
-git clone https://github.com/celikkalper/channel-office.git
-cd channel-office
+git clone https://github.com/celikkalper/framecrew.git
+cd framecrew
 npm run office        # ilk seferde paketleri kurar, sonra ofisi tarayıcıda açar
 ```
 
@@ -55,7 +55,7 @@ Windows'ta bunun yerine `start-office.cmd` dosyasına çift tıklayabilirsin.
 
 Sonra Claude Desktop'ta:
 
-1. **Code** sekmesini aç ve `channel-office` klasörünü seç.
+1. **Code** sekmesini aç ve `framecrew` klasörünü seç.
 2. `Ofisi kur` yaz. Claude ajanları ve ayarları kopyalar, dilini ve sağlayıcılarını sorar. Dosya değişikliklerine izin ver.
 3. O sohbeti kapat, aynı klasörde yeni sohbet aç. `office` MCP sunucusu için izin sorulursa ver.
 4. `Yeni kanal kur` ya da `Yeni video` yaz.
@@ -245,7 +245,7 @@ Koddaki adlar İngilizce; ekran metinleri `apps/web/src/i18n/strings.ts` dosyas�
 
 ## Notlar
 
-- Kanal Ofisi bağımsız bir açık kaynak projedir. Anthropic, YouTube/Google, ElevenLabs, Higgsfield, Topview ya da ai33 ile bağlantısı yoktur ve onlar tarafından desteklenmez.
+- Framecrew bağımsız bir açık kaynak projedir. Anthropic, YouTube/Google, ElevenLabs, Higgsfield, Topview ya da ai33 ile bağlantısı yoktur ve onlar tarafından desteklenmez.
 - Ajanlar Claude planının kullanım limitinden harcar. Uzun video işleri bu limitin önemli bir kısmını kullanabilir.
 - Yayınladığın içerikten sen sorumlusun. YouTube kurallarına, yapay ya da değiştirilmiş içerik beyanı dahil, uy.
 

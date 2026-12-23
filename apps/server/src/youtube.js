@@ -75,7 +75,7 @@ export async function authorize({ open, log = console.log, fetchImpl = fetch, sl
       if (url.pathname !== '/callback') { response.writeHead(404).end(); return; }
       const ok = url.searchParams.get('state') === state && url.searchParams.get('code');
       response.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8' })
-        .end(ok ? '<p>Channel Office: YouTube connected. You can close this tab.</p>' : '<p>Channel Office: authorization failed.</p>');
+        .end(ok ? '<p>Framecrew: YouTube connected. You can close this tab.</p>' : '<p>Framecrew: authorization failed.</p>');
       server.close();
       if (ok) resolve({ code: url.searchParams.get('code'), redirectUri });
       else reject(new Error(url.searchParams.get('error') ?? 'Authorization failed'));

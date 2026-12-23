@@ -1,10 +1,10 @@
 # Privacy Policy
 
-Channel Office is a program that runs only on the user's own computer. It has no server and the developer receives no data.
+Framecrew is a program that runs only on the user's own computer. It has no server and the developer receives no data.
 
 ## What it accesses
 
-When the user connects a YouTube channel, Channel Office asks Google for permission to:
+When the user connects a YouTube channel, Framecrew asks Google for permission to:
 
 - upload videos, thumbnails and captions to the channel (`youtube.upload`),
 - read and update the channel's own settings and videos (`youtube.force-ssl`): banner, description, keywords, watermark, video list and statistics.
@@ -18,7 +18,7 @@ It only uses these permissions for actions the user approves.
 
 ## What it shares
 
-Nothing. Channel Office does not send YouTube or Google data to the developer or to any third party. Data goes only between the user's computer and Google's YouTube API.
+Nothing. Framecrew does not send YouTube or Google data to the developer or to any third party. Data goes only between the user's computer and Google's YouTube API.
 
 ## Revoking access
 
@@ -26,10 +26,10 @@ The user can remove access at any time at https://myaccount.google.com/permissio
 
 ## Contact
 
-Open an issue at https://github.com/celikkalper/channel-office/issues
+Open an issue at https://github.com/celikkalper/framecrew/issues
 
 ---
 
 # Gizlilik Politikası (Türkçe özet)
 
-Channel Office yalnızca kullanıcının kendi bilgisayarında çalışır; sunucusu yoktur ve geliştiriciye hiçbir veri gitmez. Google izin anahtarları kullanıcının bilgisayarında (`~/.channel-office/`) saklanır, hiçbir yere gönderilmez. Veriler yalnızca kullanıcının bilgisayarı ile Google'ın YouTube API'si arasında dolaşır. Erişim, https://myaccount.google.com/permissions adresinden istenildiği zaman kaldırılabilir.
+Framecrew yalnızca kullanıcının kendi bilgisayarında çalışır; sunucusu yoktur ve geliştiriciye hiçbir veri gitmez. Google izin anahtarları kullanıcının bilgisayarında (`~/.channel-office/`) saklanır, hiçbir yere gönderilmez. Veriler yalnızca kullanıcının bilgisayarı ile Google'ın YouTube API'si arasında dolaşır. Erişim, https://myaccount.google.com/permissions adresinden istenildiği zaman kaldırılabilir.

@@ -1,5 +1,5 @@
 @echo off
-title Channel Office
+title Framecrew
 cd /d "%~dp0"
 node scripts\stop-office.mjs
 timeout /t 3 >nul

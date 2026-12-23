@@ -4,6 +4,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## 1.10.0
 
+**Channel Office is now called Framecrew.** Only the name changed: your channels, settings, Obsidian notes and YouTube connections stay where they are (the folder `~/.channel-office/` keeps its name on purpose). The repository moved to `github.com/celikkalper/framecrew`; the old address leads there.
+
 Ideas taken from [Vidbucks](https://github.com/eynalliomer/vidbucks) (MIT, see `THIRD_PARTY_NOTICES.md`), rewritten for this office. No Python and nothing else to install.
 
 - **Measured quality check:** every render now measures itself and writes `output/check/`: black picture, stretches without change, flashes, silence, loudness, sound longer than the picture, format and resolution, repeated pictures, scenes cut on a timer, plus pictures of every scene and of the first 2.5 seconds. The quality checker reads the report and looks at the pictures; before, it only read files. By hand: `npm run check -- "<video folder>"`.

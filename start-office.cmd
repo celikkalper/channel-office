@@ -1,5 +1,5 @@
 @echo off
-title Channel Office
+title Framecrew
 cd /d "%~dp0"
 where node >nul 2>nul || (echo Node.js not found. Install the LTS version from https://nodejs.org / Node.js bulunamadi, https://nodejs.org adresinden LTS surumunu kurun. & pause & exit /b 1)
 node scripts\ensure-office.mjs

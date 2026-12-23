@@ -1,7 +1,7 @@
 import { getLang } from './lang';
 
 const tr = {
-  appName: 'Kanal Ofisi',
+  appName: 'Framecrew',
   live: 'Canlı',
   sampleData: 'Örnek veriler',
   backToLive: 'Canlı ofise dön',
@@ -171,7 +171,7 @@ const tr = {
 export type Strings = typeof tr;
 
 const en: Strings = {
-  appName: 'Channel Office',
+  appName: 'Framecrew',
   live: 'Live',
   sampleData: 'Sample data',
   backToLive: 'Back to live office',
