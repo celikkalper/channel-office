@@ -4,6 +4,8 @@
 
 An AI agent office that sets up and runs a YouTube channel for you, new or existing. Sixteen Claude agents work in six departments like a small media company; you watch them in a 3D office and make the decisions.
 
+**Website and live demo:** [framecrew.flgraph.com](https://framecrew.flgraph.com)
+
 ![Framecrew in English](docs/screenshot-en.jpg)
 
 - **Runs on your own Claude plan.** No API key and no extra subscription for the office itself. Everything runs on your computer in Claude Desktop's Code tab (or Claude Code).
@@ -229,6 +231,7 @@ Claude Desktop (your account)
 
 - `apps/web`: the office screen (React, three.js). Without the server it runs a sample job so you can try it.
 - `apps/server`: the local office server, Claude Code hook receiver, the `office` MCP bridge, restore points, master prompts and the YouTube client.
+- `apps/site`: the website, [framecrew.flgraph.com](https://framecrew.flgraph.com), in English and Turkish (`node apps/site/build.mjs`; Vercel builds it).
 - `apps/render`: the Remotion template that joins scenes, voice and captions into `output/video.mp4` and `captions.srt`.
 - `setup/claude`: the agents, permissions and hooks that `Set up office` copies into `.claude/`.
 - `workspace/channels/<channel>`: your channels. This folder is never committed.

@@ -18,6 +18,8 @@ interface OfficeSceneProps {
   calm: boolean;
   /** Small screens: the page scrolls over the scene, so it is not turned by touch. */
   still: boolean;
+  /** Stops drawing, e.g. while the scene is out of view. */
+  paused?: boolean;
   focus: DepartmentId | null;
   selected: AgentId | null;
   onFocus: (id: DepartmentId | null) => void;
@@ -25,7 +27,7 @@ interface OfficeSceneProps {
   onOpenApproval: () => void;
 }
 
-export function OfficeScene({ office, time, calm, still, focus, selected, onFocus, onSelect, onOpenApproval }: OfficeSceneProps) {
+export function OfficeScene({ office, time, calm, still, paused = false, focus, selected, onFocus, onSelect, onOpenApproval }: OfficeSceneProps) {
   const theme = sceneTheme[time];
   const workingIds = agents.filter((agent) => office.agents[agent.id].status !== 'idle').map((agent) => agent.id);
 
@@ -34,7 +36,7 @@ export function OfficeScene({ office, time, calm, still, focus, selected, onFocu
 
   return (
     <>
-    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ fov: 30, position: [0, 24, 30], near: 1, far: 140 }} onPointerMissed={() => onFocus(null)}>
+    <Canvas frameloop={paused ? 'never' : 'always'} shadows="percentage" dpr={[1, 2]} camera={{ fov: 30, position: [0, 24, 30], near: 1, far: 140 }} onPointerMissed={() => onFocus(null)}>
       <color attach="background" args={[theme.background]} />
       <hemisphereLight args={[theme.sky, theme.ground, theme.hemisphere]} />
       <directionalLight

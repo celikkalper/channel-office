@@ -4,6 +4,8 @@
 
 YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yeni ya da mevcut kanal için. On altı Claude ajanı küçük bir medya şirketi gibi altı departmanda çalışır; sen onları 3D ofiste izler ve kararları verirsin.
 
+**Web sitesi ve canlı demo:** [framecrew.flgraph.com](https://framecrew.flgraph.com/tr/)
+
 ![Framecrew Türkçe](docs/screenshot-tr.jpg)
 
 - **Kendi Claude planınla çalışır.** Ofis için API anahtarı ya da ek abonelik gerekmez. Her şey bilgisayarında, Claude Desktop'ın Code sekmesinde (ya da Claude Code'da) çalışır.
@@ -229,6 +231,7 @@ Claude Desktop (senin hesabın)
 
 - `apps/web`: ofis ekranı (React, three.js). Sunucu yokken örnek bir işi oynatır, böylece deneyebilirsin.
 - `apps/server`: yerel ofis sunucusu, Claude Code hook alıcısı, `office` MCP köprüsü, sürüm noktaları, master prompt'lar ve YouTube istemcisi.
+- `apps/site`: web sitesi, [framecrew.flgraph.com](https://framecrew.flgraph.com), Türkçe ve İngilizce (`node apps/site/build.mjs`; Vercel derler).
 - `apps/render`: sahneleri, sesi ve altyazıyı `output/video.mp4` ve `captions.srt` olarak birleştiren Remotion şablonu.
 - `setup/claude`: `Ofisi kur` komutunun `.claude/` klasörüne kopyaladığı ajanlar, izinler ve hook'lar.
 - `workspace/channels/<kanal>`: senin kanalların. Bu klasör depoya hiç girmez.
