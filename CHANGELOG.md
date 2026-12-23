@@ -4,7 +4,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 ## 1.8.1
 
-- The agent settings on the office screen show the model names of the tool the office runs in: Haiku / Sonnet / Opus in Claude Code, Gemini Flash / Gemini Pro / the session's model in Gemini CLI and Antigravity. The tool is saved as `platform` in `workspace/office.config.json` (written by `npm run setup:gemini` / `setup:antigravity` and kept current by the hooks).
+- The agent settings on the office screen show the model names of the tool the office runs in: Haiku / Sonnet / Opus in Claude Code, Gemini Flash / Gemini Pro / the session's model in Gemini CLI, and fast tier / strong tier / the session's model in Antigravity (its subagents take tiers, not model names such as Neon or Carbon). The tool is saved as `platform` in `workspace/office.config.json` (written by `npm run setup:gemini` / `setup:antigravity` and kept current by the hooks).
 - In Gemini CLI and Antigravity the chosen model is written into the agent's file, and the setup commands keep it when they are run again. Each tool remembers its own choice.
 
 ## 1.8.0
