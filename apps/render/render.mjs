@@ -14,6 +14,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkVideo, DEFAULT_LOUDNESS, normalizeLoudness } from './quality.mjs';
 import { resolveTreatment } from './treatment.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -229,6 +230,20 @@ const srt = scenes.flatMap((scene) => {
 }).map((block, index) => `${index + 1}\n${block}\n`).join('\n');
 writeFileSync(path.join(outputDir, 'captions.srt'), srt);
 rmSync(jobDir, { recursive: true, force: true });
+// Sound level and measurements. Neither may cost the user the finished video: on an error the render stays as it is.
+// "render": { "loudness": -16 } changes the target, false leaves the sound alone.
+const targetLoudness = Number(renderConfig.loudness) || DEFAULT_LOUDNESS;
+if (renderConfig.loudness !== false) {
+  try {
+    const before = await normalizeLoudness(outputLocation, targetLoudness);
+    if (before !== null) console.log(`Loudness ${before.toFixed(1)} -> ${targetLoudness} LUFS`);
+  } catch (error) { console.log(`Loudness was not changed (${String(error.message).split('\n')[0].slice(0, 160)}).`); }
+}
+try {
+  const check = await checkVideo(videoDir, { draft, targetLoudness });
+  console.log(`Measured: ${check.verdict}, ${check.findings.length} finding(s). See output/check/report.md`);
+  for (const { level, id, at, text } of check.findings) console.log(`  ${level} [${id}]${at === undefined ? '' : ` ${at}s`} ${text}`);
+} catch (error) { console.log(`The video could not be measured (${String(error.message).split('\n')[0].slice(0, 160)}).`); }
 console.log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s: ${outputLocation}`);
 report({ phase: 'done', percent: 100, elapsedSeconds: (Date.now() - startedAt) / 1000 });
 await new Promise((resolve) => setTimeout(resolve, 300));

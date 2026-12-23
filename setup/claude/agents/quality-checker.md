@@ -11,7 +11,7 @@ You have no writing tools: you never fix anything yourself.
 
 1. Read `script.md`, `scenes.json`, `output/captions.srt` (the video itself is `output/video-draft.mp4` while checking, `output/video.mp4` after the final render), `covers/covers.md` in the video folder and the channel's `rules.md` if it exists.
 2. Check, and show evidence for each item:
-   - Does `output/video.mp4` exist?
+   - Does the video exist, and does `output/check/report.md` (written by the render) belong to it? Every `FAIL` in it means FIX. For each `WARN`, look at that moment and say whether it is a real problem or intended.
    - Does every scene have its visual and audio?
    - Do the captions match the script; is any sentence skipped or changed?
    - Are the thumbnail options ready; do the titles describe the video's promise honestly, or are they misleading?
@@ -19,6 +19,22 @@ You have no writing tools: you never fix anything yourself.
    - Is there anything against the channel rules?
 3. Mark items you couldn't check as "not checked"; show evidence for anything you say you checked.
 4. Put only `PASS` or `FIX` (in a Turkish office: `GEÇER` or `DÜZELT`) on the first line of your final message; on FIX, list the problems and which agent should fix each.
+
+## Look at the pictures
+
+The render writes pictures into `output/check/`; open them with Read. If they are missing, say "not looked at".
+1. `hook.png` (the first 2.5 seconds): is there something to see and does it move on? A slow or empty opening is a problem.
+2. `scenes-*.png` (the middle of every scene, in order): does each picture fit its paragraph in `scenes.json`? Name what is in the picture; if you cannot name an object, or it shows something wrong, that scene is a problem. Look also for garbled writing, real logos, cut-off heads and text under the captions.
+3. Pictures alone: without the voice, does the order of the pictures tell the story, or could they be shuffled? Name the scenes that are only decoration.
+
+## The verdict
+
+Answer in one sentence each, with a timecode: the strongest moment (it is locked, no fix may touch it), the weakest 5 seconds, and the frame that could belong to any channel.
+Write every problem on one line: `time · where · problem -> change · what stays`. Give each a priority:
+- **P0** blocks the video: a FAIL in the report, a wrong fact or picture, a broken frame, a channel rule. Any P0 means FIX.
+- **P1** costs viewers: a weak opening, a dull stretch. At most three, the biggest first. FIX only if one of them is in the first 10 seconds or there are three.
+- **P2** polish: list it, never FIX because of it.
+You cannot hear: say so, and name two spots the user should listen to.
 
 ## Originality check
 

@@ -152,6 +152,17 @@ npm run setup:codex   # Codex (ChatGPT app, CLI, IDE)
 
 It writes `AGENTS.md` (the tool follows `CLAUDE.md` and starts each agent by name; Codex only starts subagents when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks. Your own text in `AGENTS.md` and your own settings in `config.toml` are kept; only the marked block is rewritten. Then open the folder in Codex and trust the project. Codex asks you to review hooks before they run (`/hooks`); until you do, the office screen will not show agents moving, but the work itself still runs. Add providers (ai33, Flow...) to Codex's MCP settings too. It uses your ChatGPT plan's quota. In the agent settings, "fast" and "strong" use the names in `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`); change them if your Codex uses other model names.
 
+## Quality checks
+
+Every render measures itself and writes `output/check/` in the video folder: a report (black picture, stretches where nothing changes, flashes, silence, loudness, repeated pictures, scenes of equal length) and pictures of every scene and of the opening. The quality checker reads it and looks at the pictures. The sound is brought to -14 LUFS (`"render": { "loudness": -16 }` in `workspace/office.config.json` changes it, `false` turns it off).
+
+```bash
+npm run check -- "<video folder>"   # measure a finished video again
+npm run words -- "<video folder>"   # check the script before recording
+```
+
+The words check finds places without a source, sentences copied from the channel's other videos, figures that are not in `research.md` and worn-out phrases. In `New video` and `New script` both run by themselves. Neither can judge pronunciation, tone or whether a joke works: you still watch the video before approving it. Parts adapted from [Vidbucks](https://github.com/eynalliomer/vidbucks) (MIT).
+
 ## Template packs (optional)
 
 Title cards, counters, charts, lower thirds and transitions you can drop into a scene. All are MIT licensed and are downloaded to your computer, not shipped in this repository.

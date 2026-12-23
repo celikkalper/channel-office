@@ -152,6 +152,17 @@ npm run setup:codex   # Codex (ChatGPT uygulaması, CLI, IDE)
 
 `AGENTS.md` (araç `CLAUDE.md`'yi izler ve her ajanı adıyla başlatır; Codex alt ajanı yalnızca istenince başlatır), 16 ajanı `.codex/agents/*.toml` olarak ve `office` MCP sunucusu ile hook'lar içeren `.codex/config.toml` dosyasını yazar. `AGENTS.md` içindeki kendi yazın ve `config.toml` içindeki kendi ayarların korunur; yalnızca işaretli blok yeniden yazılır. Sonra klasörü Codex'te aç ve projeye güven. Codex hook'ları çalışmadan önce gözden geçirmeni ister (`/hooks`); bunu yapana kadar ofis ekranı ajanların hareketini göstermez ama iş yine de yürür. Sağlayıcıları (ai33, Flow…) Codex'in MCP ayarlarına da ekle. ChatGPT planının kotasını kullanır. Ajan ayarlarında "hızlı" ve "güçlü", `workspace/office.config.json` içindeki `codexModels` adlarını kullanır (varsayılan `gpt-5.4-mini` ve `gpt-5.5`); Codex'in model adları farklıysa değiştir.
 
+## Kalite denetimleri
+
+Her render kendini ölçer ve video klasöründe `output/check/` içine yazar: bir rapor (siyah ekran, hiçbir şeyin değişmediği yerler, parlamalar, sessizlik, ses seviyesi, tekrar eden görseller, eşit uzunlukta sahneler) ve her sahnenin ve açılışın resimleri. Kalite denetçisi raporu okur ve resimlere bakar. Ses -14 LUFS seviyesine getirilir (`workspace/office.config.json` içinde `"render": { "loudness": -16 }` değiştirir, `false` kapatır).
+
+```bash
+npm run check -- "<video klasörü>"   # bitmiş videoyu yeniden ölç
+npm run words -- "<video klasörü>"   # seslendirmeden önce senaryoyu denetle
+```
+
+Metin denetimi kaynağı olmayan yerleri, kanalın başka videolarından kopyalanmış cümleleri, `research.md` içinde olmayan sayıları ve kalıp ifadeleri bulur. `Yeni video` ve `Yeni senaryo` akışlarında ikisi de kendiliğinden çalışır. Telaffuzu, ses tonunu ya da bir esprinin tutup tutmadığını ölçemezler: onaylamadan önce videoyu yine sen izlersin. Bir kısmı [Vidbucks](https://github.com/eynalliomer/vidbucks) projesinden (MIT) uyarlandı.
+
 ## Hazır şablon paketleri (isteğe bağlı)
 
 Bir sahneye koyabileceğin başlık kartları, sayaçlar, grafikler, alt bantlar ve geçişler. Hepsi MIT lisanslıdır ve bilgisayarına indirilir; bu depoyla birlikte gelmez.

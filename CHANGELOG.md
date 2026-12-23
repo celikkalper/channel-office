@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.10.0
+
+Ideas taken from [Vidbucks](https://github.com/eynalliomer/vidbucks) (MIT, see `THIRD_PARTY_NOTICES.md`), rewritten for this office. No Python and nothing else to install.
+
+- **Measured quality check:** every render now measures itself and writes `output/check/`: black picture, stretches without change, flashes, silence, loudness, sound longer than the picture, format and resolution, repeated pictures, scenes cut on a timer, plus pictures of every scene and of the first 2.5 seconds. The quality checker reads the report and looks at the pictures; before, it only read files. By hand: `npm run check -- "<video folder>"`.
+- **Even loudness:** the render brings the sound to -14 LUFS without touching the picture (`"render": { "loudness": -16 }` changes it, `false` turns it off).
+- **Words check:** `npm run words -- "<video folder>"` runs before the fact check: places without a source, sentences copied from the channel's other videos, figures missing from `research.md`, worn-out phrases (Turkish and English), paragraphs and sentences that are too long, prompts that ask for writing in the picture.
+- **Agents:** quality checker (pictures, priorities P0/P1/P2, strongest and weakest moment), fact checker, scriptwriter (writing for the ear), visual director (show the meaning, motion rules), editor, stats analyst (reading order, one change at a time) and trend analyst (outlier score against the channel's median).
+- Notes from the user are split into numbered changes with what stays as it is.
+
 ## 1.9.0
 
 - **Codex (ChatGPT) support, experimental and NOT TESTED:** `npm run setup:codex` sets the office up for OpenAI's Codex (ChatGPT desktop app, CLI, IDE) next to Claude Code, Gemini CLI and Antigravity. It writes `AGENTS.md` (follow CLAUDE.md; spawn the named agent explicitly, because Codex starts subagents only when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks (`SessionStart`, `SubagentStart`, `SubagentStop`) that show agents on the office screen. Your own settings in those files are kept. Nothing here has been run in Codex yet; please report errors.
