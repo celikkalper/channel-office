@@ -87,8 +87,8 @@ export async function restoreVersion(id: string): Promise<void> {
   if (!response.ok) throw new Error(response.status === 409 ? 'busy' : (body as { error?: string }).error ?? `HTTP ${response.status}`);
 }
 
-export type AgentModel = 'inherit' | 'haiku' | 'sonnet' | 'opus' | 'flash' | 'pro';
-export type Platform = 'claude' | 'gemini' | 'antigravity';
+export type AgentModel = 'inherit' | 'haiku' | 'sonnet' | 'opus' | 'flash' | 'pro' | 'fast' | 'strong';
+export type Platform = 'claude' | 'gemini' | 'antigravity' | 'codex';
 /** `models` and `platform` come from the server: the model names are those of the tool the office runs in. */
 export interface AgentSettings { enabled: boolean; model: AgentModel; notes: string; defaultModel?: AgentModel; models?: AgentModel[]; platform?: Platform }
 

@@ -23,3 +23,5 @@ apps/render/.cache/
 GEMINI.md
 .gemini/
 .agents/
+AGENTS.md
+.codex/

@@ -85,10 +85,11 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (request.method === 'GET' && url.pathname === '/agents/settings') return send(response, 200, readAgentSettings(agentSettingsFile, toPlatform(readConfig(configFile).platform)), origin);
       const agentMatch = url.pathname.match(/^\/agents\/([A-Za-z]+)\/settings$/);
       if (agentMatch && request.method === 'POST') {
-        const platform = toPlatform(readConfig(configFile).platform);
+        const config = readConfig(configFile);
+        const platform = toPlatform(config.platform);
         const saved = updateAgentSettings(agentMatch[1], await readJson(request), agentSettingsFile, platform);
         // Google tools read the model from the agent's file, so the choice is written there too (the file is made by the setup).
-        if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model);
+        if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model, config.codexModels);
         return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/versions') {
@@ -135,7 +136,8 @@ export function createOfficeServer(store, { configFile = defaultConfigFile, agen
       if (request.method === 'POST' && url.pathname === '/hooks') {
         const body = await readJson(request);
         // The tool that sends the hooks is the one in use: the screen then shows its model names.
-        const platform = detectPlatform(body);
+        const asked = url.searchParams.get('platform');
+        const platform = ['claude', 'gemini', 'antigravity', 'codex'].includes(asked) ? asked : detectPlatform(body);
         if (platform && readConfig(configFile).platform !== platform) updateConfig({ platform }, configFile);
         const payloads = normalizeHook(body);
         for (const { onlyIfWorking, ...event } of payloads.flatMap((payload) => translateHook(payload, configLanguage(configFile)))) {

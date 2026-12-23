@@ -57,3 +57,11 @@ test('setup writes agents, MCP and hooks for both tools and keeps the user\'s ow
   assert.match(gemini, /my notes/);
   assert.ok(JSON.parse(readFileSync(path.join(root, '.agents', 'mcp_config.json'), 'utf8')).mcpServers.office);
 });
+
+test('Codex: a subagent start shows the agent on screen and its stop finishes it', () => {
+  assert.deepEqual(events({ hook_event_name: 'SubagentStart', agent_type: 'fact_checker', prompt: 'Check the script' }),
+    [{ type: 'agent.started', agentId: 'factChecker', task: 'Check the script' }]);
+  const finished = events({ hook_event_name: 'SubagentStop', agent_type: 'fact_checker', last_assistant_message: 'PASS' });
+  assert.equal(finished[0].type, 'agent.finished');
+  assert.equal(finished[0].agentId, 'factChecker');
+});

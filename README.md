@@ -76,7 +76,7 @@ git pull --no-edit
 npm run setup          # also installs the Explainer Video engine
 ```
 
-Then say `Update office` in Claude Code and open a new chat. Gemini CLI / Antigravity users also run `npm run setup:gemini` / `npm run setup:antigravity` again.
+Then say `Update office` in Claude Code and open a new chat. Gemini CLI / Antigravity users also run `npm run setup:gemini` / `npm run setup:antigravity` / `npm run setup:codex` again.
 
 ## Providers
 
@@ -141,6 +141,16 @@ npm run setup:antigravity   # Antigravity (app, IDE and CLI)
 ```
 
 They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 16 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. The agent settings on the office screen (open an agent) then list that tool's own models: Gemini Flash, Gemini Pro or the session's model in Gemini CLI, and a fast or strong tier in Antigravity (its subagents take tiers, not names like Neon), instead of Haiku / Sonnet / Opus. The office finds the tool from its hooks and saves it as `platform` in `workspace/office.config.json` (`claude`, `gemini` or `antigravity`); your choice is written into the agent's file. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
+
+## Codex (ChatGPT) — experimental, NOT TESTED
+
+> **Not tested yet.** This setup was written from OpenAI's Codex documentation and has not been run in Codex. Expect rough edges and tell us what breaks.
+
+```bash
+npm run setup:codex   # Codex (ChatGPT app, CLI, IDE)
+```
+
+It writes `AGENTS.md` (the tool follows `CLAUDE.md` and starts each agent by name; Codex only starts subagents when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks. Your own text in `AGENTS.md` and your own settings in `config.toml` are kept; only the marked block is rewritten. Then open the folder in Codex and trust the project. Codex asks you to review hooks before they run (`/hooks`); until you do, the office screen will not show agents moving, but the work itself still runs. Add providers (ai33, Flow...) to Codex's MCP settings too. It uses your ChatGPT plan's quota. In the agent settings, "fast" and "strong" use the names in `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`); change them if your Codex uses other model names.
 
 ## Template packs (optional)
 

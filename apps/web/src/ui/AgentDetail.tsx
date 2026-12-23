@@ -20,14 +20,15 @@ function AgentSettingsForm({ id }: { id: AgentId }) {
   const change = (patch: Partial<AgentSettings>) => { setSaved(false); setSettings({ ...settings, ...patch }); };
   const platform: Platform = settings.platform ?? 'claude';
   const models: AgentModel[] = settings.models ?? ['inherit', 'haiku', 'sonnet', 'opus'];
-  const platformName: Record<Platform, string> = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity' };
-  const shortName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', flash: platform === 'antigravity' ? s.agentTierFast : 'Gemini Flash', pro: platform === 'antigravity' ? s.agentTierStrong : 'Gemini Pro' };
-  const longName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: s.agentModelHaiku, sonnet: s.agentModelSonnet, opus: s.agentModelOpus, flash: platform === 'antigravity' ? s.agentTierFast : s.agentModelFlash, pro: platform === 'antigravity' ? s.agentTierStrong : s.agentModelPro };
+  const platformName: Record<Platform, string> = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity', codex: 'Codex (ChatGPT)' };
+  const shortName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', flash: platform === 'antigravity' ? s.agentTierFast : 'Gemini Flash', pro: platform === 'antigravity' ? s.agentTierStrong : 'Gemini Pro', fast: s.agentCodexFast, strong: s.agentCodexStrong };
+  const longName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: s.agentModelHaiku, sonnet: s.agentModelSonnet, opus: s.agentModelOpus, flash: platform === 'antigravity' ? s.agentTierFast : s.agentModelFlash, pro: platform === 'antigravity' ? s.agentTierStrong : s.agentModelPro, fast: s.agentCodexFast, strong: s.agentCodexStrong };
   return (
     <form className="agent-settings" onSubmit={(event) => { event.preventDefault(); saveAgentSettings(id, settings).then(() => setSaved(true)).catch(() => setFailed(true)); }}>
       <h3>{s.agentSettings}</h3>
       <p className="hint">{s.agentSettingsHelp(platformName[platform])}</p>
       {platform === 'antigravity' && <p className="hint">{s.agentTierHint}</p>}
+      {platform === 'codex' && <p className="hint">{s.agentCodexHint}</p>}
       <label className="check"><input type="checkbox" checked={settings.enabled} onChange={(event) => change({ enabled: event.target.checked })} /> {s.agentEnabled}</label>
       <label>{s.agentModel}
         <select value={settings.model} onChange={(event) => change({ model: event.target.value as AgentModel })}>

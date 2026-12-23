@@ -120,6 +120,11 @@ function resultText(value) {
  */
 export function normalizeHook(payload) {
   if (!payload || typeof payload !== 'object') return [];
+  // Codex reports a subagent's start with its own event; the rest of its hooks have the Claude Code shape.
+  if (payload.hook_event_name === 'SubagentStart') {
+    const name = String(payload.agent_type ?? payload.agent_name ?? '');
+    return toAgentId(name) ? [{ hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: name, description: payload.prompt ?? payload.task ?? '' } }] : [];
+  }
   if (payload.hook_event_name && !['BeforeTool', 'AfterTool'].includes(payload.hook_event_name)) return [payload];
   if (payload.hook_event_name === 'BeforeTool' || payload.hook_event_name === 'AfterTool') {
     const name = String(payload.tool_name ?? '');

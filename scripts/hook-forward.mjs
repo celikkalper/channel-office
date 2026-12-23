@@ -2,6 +2,7 @@
 // server (which knows both formats) and always answers "{}" so the agent carries on. Never blocks anything.
 //   node scripts/hook-forward.mjs            forward stdin to the office
 //   node scripts/hook-forward.mjs --session  start the office if it is closed (SessionStart)
+//   --platform <name>                        tells the office which tool sends the hook (codex, whose hooks look like Claude Code's)
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,8 @@ process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => { input += chunk; });
 process.stdin.on('end', async () => {
   try {
-    await fetch('http://127.0.0.1:5174/hooks', {
+    const platform = process.argv.includes('--platform') ? process.argv[process.argv.indexOf('--platform') + 1] : '';
+    await fetch(`http://127.0.0.1:5174/hooks${platform ? `?platform=${encodeURIComponent(platform)}` : ''}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: input || '{}', signal: AbortSignal.timeout(2000),
     });
   } catch { /* the office is closed: nothing to show */ }

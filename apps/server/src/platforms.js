@@ -3,8 +3,8 @@ import path from 'node:path';
 import { agentIdByName } from './agentNames.js';
 
 /** The tools the office can run in. The screen shows the model names of the one that is in use. */
-export const platformIds = ['claude', 'gemini', 'antigravity'];
-export const platformNames = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity' };
+export const platformIds = ['claude', 'gemini', 'antigravity', 'codex'];
+export const platformNames = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity', codex: 'Codex (ChatGPT)' };
 
 /**
  * Model choices per tool. Claude Code takes haiku / sonnet / opus; Antigravity subagents take the tiers
@@ -14,7 +14,10 @@ export const platformModels = {
   claude: ['inherit', 'haiku', 'sonnet', 'opus'],
   gemini: ['inherit', 'flash', 'pro'],
   antigravity: ['inherit', 'flash', 'pro'],
+  codex: ['inherit', 'fast', 'strong'],
 };
+/** Codex agents name a model. These are examples from OpenAI's documentation; change them with `codexModels` in workspace/office.config.json. */
+export const codexModelDefaults = { fast: 'gpt-5.4-mini', strong: 'gpt-5.5' };
 export const geminiModelNames = { flash: 'gemini-flash-latest', pro: 'gemini-pro-latest' };
 
 export const toPlatform = (value) => (platformIds.includes(value) ? value : 'claude');
@@ -32,17 +35,27 @@ export function defaultModelFor(platform, claudeDefault) {
 const agentNameById = Object.fromEntries(Object.entries(agentIdByName).map(([name, id]) => [id, name]));
 
 /** The `model:` value to write into an agent file of the tool, or null when the tool takes none (Claude Code). */
-export function modelFileValue(platform, model) {
+export function modelFileValue(platform, model, codexModels = {}) {
   if (platform === 'antigravity') return model;
+  if (platform === 'codex') return { ...codexModelDefaults, ...codexModels }[model] ?? 'inherit';
   if (platform === 'gemini') return geminiModelNames[model] ?? 'inherit';
   return null;
 }
 
 /** Sets (or adds) the `model:` line in an agent file's frontmatter. Returns false when there is no such file. */
-export function applyModelToAgentFile(root, platform, agentId, model) {
-  const value = modelFileValue(platform, model);
+export function applyModelToAgentFile(root, platform, agentId, model, codexModels = {}) {
+  const value = modelFileValue(platform, model, codexModels);
   const name = agentNameById[agentId];
   if (value === null || !name) return false;
+  if (platform === 'codex') {
+    const file = path.join(root, '.codex', 'agents', `${name.replace(/-/g, '_')}.toml`);
+    if (!existsSync(file)) return false;
+    const lines = readFileSync(file, 'utf8').split('\n').filter((line) => !line.startsWith('model = '));
+    const at = lines.findIndex((line) => line.startsWith('developer_instructions'));
+    if (value !== 'inherit' && at >= 0) lines.splice(at, 0, `model = ${JSON.stringify(value)}`);
+    writeFileSync(file, lines.join('\n'));
+    return true;
+  }
   const file = path.join(root, platform === 'gemini' ? '.gemini' : '.agents', 'agents', `${name}.md`);
   if (!existsSync(file)) return false;
   const text = readFileSync(file, 'utf8');

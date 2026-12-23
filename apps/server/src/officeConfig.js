@@ -7,7 +7,7 @@ export const configFile = path.join(projectRoot, 'workspace', 'office.config.jso
 /** Allowed values for each setting. Claude reads the same file to pick the tools it uses. */
 export const choices = {
   language: ['tr', 'en'],
-  platform: ['claude', 'gemini', 'antigravity'],
+  platform: ['claude', 'gemini', 'antigravity', 'codex'],
   voice: ['ai33', 'elevenlabs', 'manual'],
   images: ['flow', 'canva', 'higgsfield', 'topview', 'manual'],
   video: ['none', 'flow', 'higgsfield', 'topview'],

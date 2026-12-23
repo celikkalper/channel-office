@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.9.0
+
+- **Codex (ChatGPT) support, experimental and NOT TESTED:** `npm run setup:codex` sets the office up for OpenAI's Codex (ChatGPT desktop app, CLI, IDE) next to Claude Code, Gemini CLI and Antigravity. It writes `AGENTS.md` (follow CLAUDE.md; spawn the named agent explicitly, because Codex starts subagents only when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks (`SessionStart`, `SubagentStart`, `SubagentStop`) that show agents on the office screen. Your own settings in those files are kept. Nothing here has been run in Codex yet; please report errors.
+- Agent settings on the office screen list "fast / strong" for Codex. The model names behind them come from `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`, examples from OpenAI's documentation); the choice is written into the agent's `.toml` file.
+- `scripts/hook-forward.mjs --platform codex` tells the office which tool sent a hook; `platform` can now be `codex`.
+
 ## 1.8.1
 
 - The agent settings on the office screen show the model names of the tool the office runs in: Haiku / Sonnet / Opus in Claude Code, Gemini Flash / Gemini Pro / the session's model in Gemini CLI, and fast tier / strong tier / the session's model in Antigravity (its subagents take tiers, not model names such as Neon or Carbon). The tool is saved as `platform` in `workspace/office.config.json` (written by `npm run setup:gemini` / `setup:antigravity` and kept current by the hooks).

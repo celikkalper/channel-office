@@ -1,6 +1,6 @@
 {
   "name": "channel-office",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
@@ -29,6 +29,7 @@
     "notes": "node scripts/notes.mjs",
     "setup:gemini": "node scripts/setup-target.mjs gemini",
     "setup:antigravity": "node scripts/setup-target.mjs antigravity",
+    "setup:codex": "node scripts/setup-target.mjs codex",
     "explainer": "node scripts/explainer.mjs"
   }
 }

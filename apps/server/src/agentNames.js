@@ -23,7 +23,7 @@ export const agentIds = new Set(Object.values(agentIdByName));
 /** Finds the screen id from names like "fact-checker", "factChecker" or "channel-office:fact-checker". */
 export function toAgentId(name) {
   if (typeof name !== 'string' || !name) return null;
-  const bare = name.split(':').pop().trim();
+  const bare = name.split(':').pop().trim().replace(/_/g, '-');
   if (agentIds.has(bare)) return bare;
   return agentIdByName[bare.toLowerCase()] ?? null;
 }
