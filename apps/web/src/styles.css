@@ -30,6 +30,8 @@ button:hover { background: var(--hover); }
 header { position: absolute; z-index: 40; inset: 16px 16px auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; pointer-events: none; }
 header > * { pointer-events: auto; }
 h1 { font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+.version { font-size: 13px; font-weight: 600; color: inherit; opacity: .75; text-decoration: none; padding: 6px 2px; }
+.version:hover, .version:focus-visible { opacity: 1; text-decoration: underline; }
 .sample { font-size: 13px; padding: 3px 9px; border-radius: 7px; background: var(--work-bg); color: var(--work); font-weight: 600; }
 .live-badge { font-size: 13px; padding: 3px 9px 3px 22px; border-radius: 7px; background: #0f6b47; color: #fff; font-weight: 650; position: relative; }
 .live-badge::before { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #7dffb8; }

@@ -2,6 +2,7 @@ import { getLang } from './lang';
 
 const tr = {
   appName: 'Framecrew',
+  versionHint: 'Çalışan sürüm. Yenilikleri görmek için tıkla.',
   live: 'Canlı',
   sampleData: 'Örnek veriler',
   backToLive: 'Canlı ofise dön',
@@ -172,6 +173,7 @@ export type Strings = typeof tr;
 
 const en: Strings = {
   appName: 'Framecrew',
+  versionHint: 'The version that is running. Click to see what is new.',
   live: 'Live',
   sampleData: 'Sample data',
   backToLive: 'Back to live office',

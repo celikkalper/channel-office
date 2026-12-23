@@ -154,6 +154,7 @@ export function App() {
       <main className="stage-area">
         <header>
           <h1>{s.appName}</h1>
+          <a className="version" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
           {live ? <span className="live-badge">{s.live}</span> : <span className="sample">{s.sampleData}</span>}
           {liveStatus === 'live' && (
             <button type="button" className="mode-switch" onClick={() => setShowSample(!showSample)}>{showSample ? s.backToLive : s.showSample}</button>

@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.10.1
+
+- The office screen shows the running version next to the name; clicking it opens the release notes.
+
 ## 1.10.0
 
 **Channel Office is now called Framecrew.** Only the name changed: your channels, settings, Obsidian notes and YouTube connections stay where they are (the folder `~/.channel-office/` keeps its name on purpose). The repository moved to `github.com/celikkalper/framecrew`; the old address leads there.
