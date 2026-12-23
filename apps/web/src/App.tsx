@@ -70,9 +70,8 @@ export function App() {
   const { tabs, tab: channelTab, job: liveJob, office: liveOffice } = screen;
   const runner = useMemo(() => new SampleRunner(dispatchSample), []);
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('off');
-  const [showSample, setShowSample] = useState(false);
   const [decisionError, setDecisionError] = useState<string | null>(null);
-  const live = liveStatus === 'live' && !showSample;
+  const live = liveStatus === 'live';
   const restartSample = useRef<(() => void) | null>(null);
   const [lang, setLangState] = useState<Lang>(getLang);
   const changeLang = (next: Lang) => {
@@ -190,7 +189,6 @@ export function App() {
               {s.masterPrompt}
               {prompts.activeId && <span className="dot" aria-label={s.promptChosen} />}
             </button>
-            {liveStatus === 'live' && <button type="button" onClick={() => setShowSample(!showSample)}>{showSample ? s.backToLive : s.showSample}</button>}
             <button type="button" onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</button>
             {has3d && <button type="button" onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</button>}
             <div className="lang" role="group" aria-label={s.languageLabel}>

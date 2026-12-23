@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.11.1
+
+- The "Show sample" button is gone from the office screen: a sample video can be tried in the [live demo](https://framecrew.flagraph.com/demo/) on the website.
+- New website in English and Turkish: [framecrew.flagraph.com](https://framecrew.flagraph.com) (its code is in `apps/site`).
+
 ## 1.11.0
 
 **Two offices side by side, channels as tabs, several jobs at once, and a screen made for the phone first.**
