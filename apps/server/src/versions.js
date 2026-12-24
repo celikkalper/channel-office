@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from './config.js';
+import { isVideoFolder, platformFolders } from './videoFolders.js';
 
 /**
  * Restore points for a job folder under workspace/channels.
@@ -37,11 +38,13 @@ export function createVersionStore({
 
   const relativeFolder = (absolute) => path.relative(channelsDir, absolute).split(path.sep).join('/');
 
+  /** The Shorts in a long video's folder are videos of their own with their own points: going back in the long video leaves them alone. */
   function walk(root) {
+    const own = isVideoFolder(relativeFolder(root));
     const files = [];
     const visit = (current) => {
       for (const entry of readdirSync(current, { withFileTypes: true })) {
-        if (entry.name.startsWith('.')) continue;
+        if (entry.name.startsWith('.') || (own && current === root && entry.isDirectory() && platformFolders.includes(entry.name))) continue;
         const full = path.join(current, entry.name);
         if (entry.isDirectory()) visit(full);
         else if (entry.isFile()) files.push(full);

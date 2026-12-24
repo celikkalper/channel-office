@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { platformFolders, videoFolders } from '../apps/server/src/videoFolders.js';
+import { channelOfVideo, videoFolders } from '../apps/server/src/videoFolders.js';
 import { msg } from './lang.mjs';
 
 const wornOut = [
@@ -88,7 +88,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
   const script = read(path.join(videoDir, 'script.md'));
   if (!folder || script === null) { console.error(`${msg('script.md bulunamadı', 'script.md not found')}: ${videoDir}\nUsage: npm run words -- "<video folder>"`); process.exit(1); }
-  const channelDir = platformFolders.includes(path.basename(path.dirname(videoDir))) ? path.resolve(videoDir, '..', '..', '..') : path.resolve(videoDir, '..', '..');
+  const channelDir = channelOfVideo(videoDir);
   const others = videoFolders(channelDir)
     .filter(({ dir }) => dir !== videoDir)
     .map(({ name, dir }) => ({ name, script: read(path.join(dir, 'script.md')) }))

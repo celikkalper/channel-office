@@ -5,7 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { syncOffice } from '../../../scripts/notes.mjs';
 import { shareVideo, tidyChannel } from '../../../scripts/videos.mjs';
-import { videoFolders } from '../src/videoFolders.js';
+import { overlaps } from '../src/officeHub.js';
+import { createVersionStore } from '../src/versions.js';
+import { findVideo, videoFolders } from '../src/videoFolders.js';
 
 function office(files) {
   const root = mkdtempSync(path.join(tmpdir(), 'videos-'));
@@ -29,23 +31,23 @@ test('tidy moves the Shorts with their plan, restore points and vault notes, and
   writeFileSync(path.join(root, 'workspace', 'office.config.json'), JSON.stringify({ obsidian }));
   syncOffice(root, obsidian);
   const busy = (folder) => folder.endsWith('spino-short-2');
-  assert.deepEqual(tidyChannel(root, channel, { dry: true, busy }).moved, ['spino-short-1']);
+  assert.deepEqual(tidyChannel(root, channel, { dry: true, busy }).moved, [{ from: 'spino-short-1', to: 'spino/shorts/spino-short-1' }]);
   assert.ok(existsSync(path.join(channel, 'videos', 'spino-short-1')), 'a dry run moves nothing');
-  assert.deepEqual(tidyChannel(root, channel, { busy }), { moved: ['spino-short-1'], left: [{ name: 'spino-short-2', why: 'busy' }] });
-  assert.deepEqual(videoFolders(channel).map((video) => [video.name, video.kind]), [['shorts/spino-short-1', 'shorts'], ['spino', 'long'], ['spino-short-2', 'shorts']]);
-  assert.equal(json(channel, 'planned.json')[0].video, 'shorts/spino-short-1');
-  assert.equal(json(root, 'workspace/.versions/points/1.json').folder, 'hatch/videos/shorts/spino-short-1');
+  assert.deepEqual(tidyChannel(root, channel, { busy }), { moved: [{ from: 'spino-short-1', to: 'spino/shorts/spino-short-1' }], left: [{ from: 'spino-short-2', why: 'busy' }] });
+  assert.deepEqual(videoFolders(channel).map((video) => [video.name, video.kind]), [['spino', 'long'], ['spino/shorts/spino-short-1', 'shorts'], ['spino-short-2', 'shorts']]);
+  assert.equal(json(channel, 'planned.json')[0].video, 'spino/shorts/spino-short-1');
+  assert.equal(json(root, 'workspace/.versions/points/1.json').folder, 'hatch/videos/spino/shorts/spino-short-1');
   assert.equal(json(root, 'workspace/.versions/points/2.json').folder, 'hatch/videos/spino');
   const next = syncOffice(root, obsidian);
   assert.deepEqual([next.copiedToVault, next.copiedToProject, next.conflicts], [[], [], []]);
   assert.equal(existsSync(path.join(channel, 'videos', 'spino-short-1')), false);
-  assert.ok(existsSync(path.join(root, 'vault/Framecrew/hatch/videos/shorts/spino-short-1/script.md')));
-  assert.deepEqual(tidyChannel(root, channel).moved, ['spino-short-2']);
+  assert.ok(existsSync(path.join(root, 'vault/Framecrew/hatch/videos/spino/shorts/spino-short-1/script.md')));
+  assert.deepEqual(tidyChannel(root, channel).moved, [{ from: 'spino-short-2', to: 'spino/shorts/spino-short-2' }]);
 });
 
-test('a folder of the same name in videos/shorts is never overwritten', () => {
+test('a Short without its long video goes to videos/shorts, and nothing there is overwritten', () => {
   const { root, channel } = office({ [`${at}/videos/a-short-1/script.md`]: 'new', [`${at}/videos/shorts/a-short-1/script.md`]: 'old' });
-  assert.deepEqual(tidyChannel(root, channel), { moved: [], left: [{ name: 'a-short-1', why: 'exists' }] });
+  assert.deepEqual(tidyChannel(root, channel), { moved: [], left: [{ from: 'a-short-1', why: 'exists' }] });
   assert.equal(readFileSync(path.join(channel, 'videos/shorts/a-short-1/script.md'), 'utf8'), 'old');
 });
 
@@ -64,4 +66,29 @@ test('share gives each platform the file and its own text, and keeps what was ad
   shareVideo(source, ['instagram']);
   assert.equal(json(reel, 'publish.json').publishAt, '2027-01-02T10:00:00Z');
   assert.throws(() => shareVideo(reel.replace('instagram', 'nothing'), ['tiktok']));
+});
+
+test('a Short shared from inside its long video stays inside it', () => {
+  const { channel } = office({ [`${at}/videos/spino/script.md`]: 'x', [`${at}/videos/spino/shorts/spino-short-1/output/video.mp4`]: 'film', [`${at}/videos/spino/shorts/spino-short-1/publish.json`]: { title: 'S' } });
+  shareVideo(path.join(channel, 'videos/spino/shorts/spino-short-1'), ['instagram', 'tiktok']);
+  assert.deepEqual(videoFolders(channel).map((video) => video.name), ['spino', 'spino/shorts/spino-short-1', 'spino/instagram/spino-short-1', 'spino/tiktok/spino-short-1']);
+  assert.equal(json(channel, 'videos/spino/instagram/spino-short-1/publish.json').madeFrom, 'videos/spino/shorts/spino-short-1');
+  assert.equal(findVideo(videoFolders(channel), 'spino-short-1').name, 'spino/shorts/spino-short-1');
+});
+
+test('going back in a long video leaves its Shorts alone, and both can be worked on at once', async () => {
+  const { root, channel } = office({ [`${at}/videos/spino/script.md`]: 'first' });
+  const versions = createVersionStore({ channelsDir: path.dirname(channel), dir: path.join(root, '.versions') });
+  const point = await versions.save('hatch/videos/spino');
+  const short = path.join(channel, 'videos/spino/shorts/spino-short-1');
+  mkdirSync(short, { recursive: true });
+  writeFileSync(path.join(short, 'script.md'), 'short');
+  writeFileSync(path.join(channel, 'videos/spino/script.md'), 'second');
+  await versions.restore(point.id);
+  assert.equal(readFileSync(path.join(channel, 'videos/spino/script.md'), 'utf8'), 'first');
+  assert.equal(readFileSync(path.join(short, 'script.md'), 'utf8'), 'short');
+  assert.deepEqual(Object.keys((await versions.save('hatch/videos/spino/shorts/spino-short-1')).files), ['script.md']);
+  assert.equal(overlaps('hatch/videos/spino', 'hatch/videos/spino/shorts/spino-short-1'), false);
+  assert.equal(overlaps('hatch', 'hatch/videos/spino/shorts/spino-short-1'), true);
+  assert.equal(overlaps('hatch/videos/spino', 'hatch/videos/spino/assets'), true);
 });

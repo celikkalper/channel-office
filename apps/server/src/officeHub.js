@@ -5,6 +5,7 @@ import { projectRoot } from './config.js';
 import { OfficeStore } from './officeStore.js';
 import { platformIds } from './platforms.js';
 import { noteAlive, working } from './renderProgress.js';
+import { isVideoFolder, platformFolders } from './videoFolders.js';
 
 const keepFinished = 6;
 const staleAfter = 3 * 24 * 60 * 60 * 1000;
@@ -12,10 +13,13 @@ const clientTtl = 45_000;
 export const lobbyId = 'lobby';
 
 const cleanFolder = (folder) => (typeof folder === 'string' ? folder.replace(/\\/g, '/').replace(/^.*workspace\/channels\//, '').replace(/\/+$/, '') : '');
+const inside = (child, parent) => child.startsWith(`${parent}/`);
+/** A Short lies in the folder of its long video, but it is a video of its own. */
+const ownVideo = (child, parent) => isVideoFolder(parent) && platformFolders.includes(child.slice(parent.length + 1).split('/')[0]);
 /** Same folder, or one inside the other. */
 export const overlaps = (a, b) => {
   const [one, two] = [cleanFolder(a), cleanFolder(b)];
-  return Boolean(one && two) && (one === two || one.startsWith(`${two}/`) || two.startsWith(`${one}/`));
+  return Boolean(one && two) && (one === two || (inside(one, two) && !ownVideo(one, two)) || (inside(two, one) && !ownVideo(two, one)));
 };
 /**
  * Approvals that the job has left behind. The chat should close a card when the user decides there, but it can forget to;
@@ -226,7 +230,7 @@ export class OfficeHub {
 
   /** The job a command (render, upload) works for, found by its video folder. */
   forFolder(folder) {
-    const matching = this.list().filter((job) => overlaps(this.folder(job), folder))
+    const matching = this.list().filter((job) => overlaps(this.folder(job), folder) || (this.folder(job) && inside(cleanFolder(folder), cleanFolder(this.folder(job)))))
       .sort((a, b) => Number(this.finished(a)) - Number(this.finished(b)) || cleanFolder(this.folder(b)).length - cleanFolder(this.folder(a)).length || b.startedAt - a.startedAt);
     if (matching[0]) return matching[0];
     const active = this.active();

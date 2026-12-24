@@ -7,7 +7,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - **Calendar, colours by state:** public (green), scheduled (blue), private (grey), ready (amber), in production (purple) and idea (light grey) are told apart at a glance; unlisted videos have a state of their own. The channel is shown by its round badge or logo.
 - **Calendar, channel buttons:** a chosen channel is filled with its colour and has a tick; one that is off is an empty dashed outline.
 - **Calendar, long and short videos:** Shorts, Instagram and TikTok videos each carry a tag of their own colour, and each kind can be shown or hidden.
-- **Video folders by platform:** Shorts are kept in `videos/shorts/`, videos for Instagram and TikTok in `videos/instagram/` and `videos/tiktok/`; long videos stay in `videos/`. `npm run videos -- tidy` moves Shorts made earlier, with their calendar entries, restore points and Obsidian notes (`--dry` only shows it). Folders that are not moved keep working.
+- **Video folders:** Shorts lie in the folder of the long video they were made from (`videos/<video>/shorts/`), with `instagram/` and `tiktok/` beside them; a Short of its own goes to `videos/shorts/`. `npm run videos -- tidy` moves Shorts made earlier, with their calendar entries, restore points and Obsidian notes (`--dry` only shows it). Folders that are not moved keep working. Going back in a long video leaves its Shorts as they are.
 - `npm run videos -- share` puts a finished Short with the platform's own text into the Instagram and TikTok folders; `posted` marks it as posted in the calendar.
 - A Short no longer takes a publish slot away from a long video.
 

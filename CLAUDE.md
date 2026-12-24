@@ -61,7 +61,7 @@ When the user says "set up office" / "update office", or `.claude/agents/scriptw
 3. Add the "office" server from `setup/claude/mcp.json` to `.mcp.json` at the project root (create it if missing).
 4. If `workspace/office.config.json` is missing, run the Settings flow. If it has no `platform`, write `"platform": "claude"` (the `setup:` commands of the other tools write their own). It is the AI tool this folder's office works with; the office screen only shows it. When the user wants this folder to work with another tool, run that tool's `setup:` command, or write `claude` there for Claude.
 5. The code-drawn Explainer Video styles are installed by `npm run setup` (`npm run explainer -- add --soft`); if `workspace/packs/explainer.md` is missing, run `npm run explainer -- add` now and tell the user in one sentence if it failed (the office works without it). Offer the optional template packs (`npm run packs -- add rendercomp`, `add rve`, `add remocn`; MIT licensed, downloaded into `apps/render/packs/`) and the optional remotion-superpowers plugin (see "Template packs and plugins"). Only do what the user says yes to.
-6. On update: run `npm run videos -- tidy --dry`. If it lists Shorts, tell the user in one sentence that Shorts now have their own folder, and after their yes run `npm run videos -- tidy`.
+6. On update: run `npm run videos -- tidy --dry`. If it lists Shorts, tell the user in one sentence that Shorts now lie in the folder of their long video, and after their yes run `npm run videos -- tidy`.
 7. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
 
 ## Settings
@@ -165,16 +165,17 @@ The `office` MCP server keeps the screen up to date:
 | `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
-| `videos/<video-slug>/` (long), `videos/shorts/<slug>/`, `videos/instagram/<slug>/`, `videos/tiktok/<slug>/` | One folder per video, sorted by where it goes (see "Video folders"): `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `youtube-status.json` (what YouTube said at the last refresh), `stats/`, `results.md` | |
+| `videos/<video-slug>/`, and in it `shorts/<slug>/`, `instagram/<slug>/`, `tiktok/<slug>/` | One folder per video; what was made from a long video lies inside it (see "Video folders"): `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `youtube-status.json` (what YouTube said at the last refresh), `stats/`, `results.md` | |
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
 
 ### Video folders
 
-- A long video is `videos/<slug>/`. A YouTube Short is `videos/shorts/<slug>/`; one cut from a long video is called `<long-video-slug>-short-<n>`. Never put a Short directly under `videos/`.
-- A video made for Instagram or TikTok alone is made in `videos/instagram/<slug>/` or `videos/tiktok/<slug>/`.
-- The same vertical video on several platforms is produced once, in `videos/shorts/`. After the final render and the texts, `npm run videos -- share "<video folder>" instagram,tiktok` puts the finished file, its cover and that platform's own text into the folder of each platform. Run it again after a new render or text.
-- `npm run videos -- list ["<channel folder>"]` shows every video and its kind. `npm run videos -- tidy ["<channel folder>"] [--dry]` moves Shorts that still lie directly under `videos/` into `videos/shorts/`, with their calendar entries, restore points and Obsidian notes. Always use it for this, never move the folders by hand.
+- A long video is `videos/<slug>/`. A Short made from it is `videos/<slug>/shorts/<slug>-short-<n>/`; its Instagram and TikTok versions are in `videos/<slug>/instagram/` and `videos/<slug>/tiktok/`.
+- A Short that belongs to no long video is `videos/shorts/<slug>/` (for Instagram or TikTok alone: `videos/instagram/<slug>/`, `videos/tiktok/<slug>/`). Never put a Short directly under `videos/`.
+- A Short is a video of its own: its own job, folder in the briefs and restore points. Going back in the long video leaves its Shorts as they are.
+- The same vertical video on several platforms is produced once, in `shorts/`. After the final render and the texts, `npm run videos -- share "<video folder>" instagram,tiktok` puts the finished file, its cover and that platform's own text into the folder of each platform beside it. Run it again after a new render or text.
+- `npm run videos -- list ["<channel folder>"]` shows every video and its kind. `npm run videos -- tidy ["<channel folder>"] [--dry]` moves Shorts that still lie directly under `videos/` into the folder of their long video (or into `videos/shorts/` without one), with their calendar entries, restore points and Obsidian notes. Always use it for this, never move the folders by hand.
 
 ## Memory and Obsidian
 
@@ -307,7 +308,7 @@ Turns a finished long video into 2-5 Shorts. Stages: `pick` Moments / Anlar · `
 
 1. `scriptwriter` reads the long video's `script.md` and `output/captions.srt` and, with the `yt-shorts` skill, proposes self-contained moments (each with a hook) in `shorts.md` in the long video's folder.
 2. Approval: kind `idea`, the moments as options (several can be chosen).
-3. For each chosen one, create `videos/shorts/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
+3. For each chosen one, create `videos/<long-video-slug>/shorts/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
 
 ### Palette
 

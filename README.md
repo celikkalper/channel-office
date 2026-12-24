@@ -132,7 +132,7 @@ The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing,
 
 ## Short videos, speed, memory
 
-- **Shorts, Reels, TikTok:** say "Yeni kısa video: <topic>" or "Videodan kısalar". Vertical videos get big word-by-word captions and separate texts for each platform. They have their own folders in the channel: `videos/shorts/`, `videos/instagram/` and `videos/tiktok/`. List the platforms in the channel's `profile.md`.
+- **Shorts, Reels, TikTok:** say "Yeni kısa video: <topic>" or "Videodan kısalar". Vertical videos get big word-by-word captions and separate texts for each platform. They lie in the folder of the long video they come from: `videos/<video>/shorts/`, `instagram/` and `tiktok/`; a Short of its own goes to `videos/shorts/`. List the platforms in the channel's `profile.md`.
 - **Render progress:** while a video renders, a bar on the office screen shows the percentage and the estimated time left (draft and final renders; a failed render is shown too). The estimate appears after a few seconds, once there is enough progress to measure. The same lines are printed in the terminal if you run `npm run render` yourself.
 - **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. By default a render uses half of the processor at low priority, so you can keep working; `"render": { "cores": 8, "priority": "normal", "gpu": true }` in `workspace/office.config.json` makes it faster. With `gpu` the graphics card draws and encodes; if it fails, the render falls back to the processor by itself.
 - **Timings:** at the end of every job the office says which stages and agents took longest (`timings.json`).
@@ -182,7 +182,7 @@ Every render measures itself and writes `output/check/` in the video folder: a r
 
 ```bash
 npm run check -- "<video folder>"   # measure a finished video again
-npm run videos -- list             # every video by kind (tidy: move Shorts into videos/shorts/)
+npm run videos -- list             # every video by kind (tidy: move Shorts into their long video's folder)
 npm run words -- "<video folder>"   # check the script before recording
 ```
 
