@@ -132,7 +132,7 @@ Senaryo yazarı her videoyu planlar (`treatment.md`: açılış tipi, yapı, tem
 
 ## Kısa videolar, hız, hafıza
 
-- **Shorts, Reels, TikTok:** `Yeni kısa video: <konu>` ya da `Videodan kısalar` de. Dikey videolar kelime kelime büyük altyazı alır, her platform için ayrı metin hazırlanır. Platformları kanalın `profile.md` dosyasına yaz.
+- **Shorts, Reels, TikTok:** `Yeni kısa video: <konu>` ya da `Videodan kısalar` de. Dikey videolar kelime kelime büyük altyazı alır, her platform için ayrı metin hazırlanır. Kanalda kendi klasörleri vardır: `videos/shorts/`, `videos/instagram/` ve `videos/tiktok/`. Platformları kanalın `profile.md` dosyasına yaz.
 - **Render ilerlemesi:** video render edilirken ofis ekranında yüzdeyi ve tahmini kalan süreyi gösteren bir çubuk görünür (taslak ve son render için; başarısız render de gösterilir). Tahmin, ölçmeye yetecek kadar ilerleme olunca, birkaç saniye sonra çıkar. `npm run render` komutunu kendin çalıştırırsan aynı satırlar terminalde de yazılır.
 - **Daha hızlı render:** `npm run render -- <video klasörü> --draft` (yarım boyut, kontrol için); kurgu şablonu bir kez derlenir ve yeniden kullanılır. Varsayılan olarak render işlemcinin yarısını düşük öncelikle kullanır, sen çalışmaya devam edersin; `workspace/office.config.json` içine `"render": { "cores": 8, "priority": "normal", "gpu": true }` yazarsan hızlanır. `gpu` açıkken ekran kartı çizer ve kodlar; olmazsa render kendiliğinden işlemciyle biter.
 - **Süreler:** her işin sonunda ofis hangi aşama ve ajanın en çok sürdüğünü söyler (`timings.json`).
@@ -182,6 +182,7 @@ Her render kendini ölçer ve video klasöründe `output/check/` içine yazar: b
 
 ```bash
 npm run check -- "<video klasörü>"   # bitmiş videoyu yeniden ölç
+npm run videos -- list             # bütün videolar, türüne göre (tidy: kısaları videos/shorts/ altına taşır)
 npm run words -- "<video klasörü>"   # seslendirmeden önce senaryoyu denetle
 ```
 

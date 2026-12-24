@@ -1,12 +1,14 @@
 // The calendar of all channels of this office: every video with its publish time and state, planned ideas, free days and what needs a look.
 // Read from the channel folders each time it is asked for; nothing here changes a file.
-//   <channel>/planned.json              ideas with a date: [{ "date": "2027-01-02", "title": "...", "time"?: "17:00", "video"?: "<folder>", "short"?: true }]
+//   <channel>/planned.json              ideas with a date: [{ "date": "2027-01-02", "title": "...", "time"?: "17:00", "video"?: "<folder under videos/>", "short"?: true, "platform"?: "instagram"|"tiktok" }]
 //   <channel>/schedule.json             the weekly rhythm (days, time, time zone)
 //   <video>/publish.json, upload.json   the planned publish time and the upload
 //   <video>/youtube-status.json         what YouTube said at the last refresh (youtubeStatus.js)
+//   <video>/posted.json                 an Instagram or TikTok video that was posted (npm run videos -- posted)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { channelName, channelsDir } from './channels.js';
+import { findVideo, platformFolders, videoFolders } from './videoFolders.js';
 import { nextSlots, normalizeSchedule, zonedInstant } from './schedule.js';
 
 const HOUR = 3_600_000;
@@ -31,14 +33,15 @@ export function readPlanned(dir) {
     const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(entry?.date ?? '');
     const real = day && new Date(`${entry.date}T00:00:00Z`).toISOString().slice(0, 10) === entry.date;
     if (!real || typeof entry.title !== 'string' || !entry.title.trim()) { broken.push(entry); continue; }
-    valid.push({ date: entry.date, title: entry.title.trim().slice(0, 160), time: /^([01]?\d|2[0-3]):[0-5]\d$/.test(entry.time ?? '') ? entry.time : null, video: typeof entry.video === 'string' ? entry.video : null, short: entry.short === true });
+    valid.push({ date: entry.date, title: entry.title.trim().slice(0, 160), time: /^([01]?\d|2[0-3]):[0-5]\d$/.test(entry.time ?? '') ? entry.time : null, video: typeof entry.video === 'string' ? entry.video : null, kind: platformFolders.includes(entry.platform) ? entry.platform : entry.short === true ? 'shorts' : 'long' });
   }
   return { valid, broken };
 }
 
 /** State and time of one video. YouTube's own answer counts more than what the office once wrote. */
-export function videoState({ publish, upload, youtube, rendered, scripted }, now) {
+export function videoState({ publish, upload, youtube, posted, rendered, scripted }, now) {
   const wanted = iso(publish?.publishAt);
+  if (posted) return { status: 'published', at: iso(posted.postedAt) ?? wanted };
   if (upload) {
     const seen = youtube && youtube.videoId === upload.videoId ? youtube : null;
     if (seen?.missing) return { status: 'missing', at: wanted };
@@ -52,18 +55,19 @@ export function videoState({ publish, upload, youtube, rendered, scripted }, now
   return { status: publish || rendered ? 'ready' : scripted ? 'production' : 'idea', at: wanted };
 }
 
-function readVideo(slug, dir, name, now) {
+function readVideo(slug, { dir, name, kind }, now) {
   const file = (...parts) => path.join(dir, ...parts);
   const publish = readJson(file('publish.json'));
   const upload = readJson(file('upload.json'));
   const youtube = readJson(file('youtube-status.json'));
-  const title = (typeof publish?.title === 'string' && publish.title.trim()) || words(name);
+  const posted = readJson(file('posted.json'));
+  const title = (typeof publish?.title === 'string' && publish.title.trim()) || words(path.basename(name));
   const cover = [publish?.thumbnail, 'covers/cover-1.png'].find((item) => typeof item === 'string' && !item.includes('..') && existsSync(file(item)));
   return {
     id: `${slug}/${name}`, channel: slug, video: name, title: title.slice(0, 160),
-    ...videoState({ publish, upload, youtube, rendered: existsSync(file('output', 'video.mp4')), scripted: existsSync(file('script.md')) }, now),
-    short: /#shorts?\b/i.test(title) || /-short-\d+$/.test(name) || readJson(file('scenes.json'))?.format === 'vertical',
-    url: upload?.url ?? null, studio: upload?.studio ?? null,
+    ...videoState({ publish, upload, youtube, posted, rendered: existsSync(file('output', 'video.mp4')), scripted: existsSync(file('script.md')) }, now),
+    kind, short: kind !== 'long',
+    url: upload?.url ?? posted?.url ?? null, studio: upload?.studio ?? null,
     cover: cover ? `${slug}/videos/${name}/${cover}` : null,
     views: Number.isFinite(youtube?.views) ? youtube.views : null, checkedAt: youtube?.checkedAt ?? null,
   };
@@ -73,15 +77,15 @@ function readChannel(root, slug, { now, days, zone }) {
   const dir = path.join(root, slug);
   const schedule = readSchedule(dir);
   const channel = { slug, name: channelName(dir), logo: existsSync(path.join(dir, 'brand', 'logo.png')) ? `${slug}/brand/logo.png` : null, connected: existsSync(path.join(dir, 'youtube.json')), schedule };
-  const items = folders(path.join(dir, 'videos')).map((name) => readVideo(slug, path.join(dir, 'videos', name), name, now));
+  const items = videoFolders(dir).map((video) => readVideo(slug, video, now));
   for (const plan of readPlanned(dir).valid) {
     const [year, month, day] = plan.date.split('-').map(Number);
     const [hour, minute] = (plan.time ?? schedule?.time ?? '12:00').split(':').map(Number);
     const at = zonedInstant(year, month, day, hour, minute, schedule?.timezone ?? zone).toISOString();
-    const made = items.find((item) => (plan.video ? item.video === plan.video : sameTitle(item.title, plan.title)));
+    const made = plan.video ? findVideo(items.filter((item) => item.video).map((item) => ({ name: item.video, item })), plan.video)?.item : items.find((item) => sameTitle(item.title, plan.title) && (plan.kind === 'long' || item.kind === plan.kind));
     // The video exists: its own time counts, the plan only fills the gap.
     if (made) { if (!made.at && !['uploaded', 'missing'].includes(made.status)) Object.assign(made, { at, tentative: true }); continue; }
-    items.push({ id: `${slug}/plan/${plan.date}/${plan.title}`, channel: slug, video: null, title: plan.title, status: 'idea', at, tentative: true, short: plan.short, url: null, studio: null, cover: null, views: null, checkedAt: null });
+    items.push({ id: `${slug}/plan/${plan.date}/${plan.title}`, channel: slug, video: null, title: plan.title, status: 'idea', at, tentative: true, kind: plan.kind, short: plan.kind !== 'long', url: null, studio: null, cover: null, views: null, checkedAt: null });
   }
   const long = items.filter((item) => item.at && !item.short);
   const slots = !schedule ? [] : nextSlots(schedule, { from: new Date(now), count: days, taken: long.map((item) => item.at) }).slots

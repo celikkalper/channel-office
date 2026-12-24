@@ -168,6 +168,7 @@ if (command === 'connect') {
   const folder = path.resolve(root, target ?? '');
   const channelFolder = needChannel(target);
   if (folder === channelFolder) fail(msg('Bir video klasörü ver: workspace/channels/<kanal>/videos/<video>', 'Give a video folder: workspace/channels/<channel>/videos/<video>'));
+  if (['instagram', 'tiktok'].includes(path.basename(path.dirname(folder)))) fail(msg('Bu klasör YouTube için değil. YouTube videoları videos/ ya da videos/shorts/ altındadır.', 'This folder is not for YouTube. YouTube videos are under videos/ or videos/shorts/.'));
   const metaFile = path.join(folder, 'publish.json');
   const video = path.join(folder, 'output', 'video.mp4');
   if (!existsSync(metaFile)) fail(msg('publish.json yok; önce SEO uzmanı yayın paketini hazırlamalı.', 'publish.json is missing; the SEO specialist prepares it first.'));

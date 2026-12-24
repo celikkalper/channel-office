@@ -133,3 +133,16 @@ test('the plan command writes, moves and removes a dated idea and refuses a wron
   assert.equal(run('unplan', 'Elephant').status, 0);
   assert.equal(planned().length, 1);
 });
+
+test('videos are sorted by where they go: long, shorts, instagram, tiktok', () => {
+  const root = office({
+    'a/profile.md': 'x', 'a/planned.json': [{ date: '2027-01-02', title: 'Reel idea', platform: 'instagram' }, { date: '2027-01-03', title: 'Old name', video: 'crow-short-1' }],
+    'a/videos/crow/script.md': 'x', 'a/videos/shorts/crow-short-1/script.md': 'x', 'a/videos/old-short-2/script.md': 'x',
+    'a/videos/instagram/crow/publish.json': { title: 'Crow' }, 'a/videos/instagram/crow/posted.json': { postedAt: '2026-12-20T10:00:00Z', url: 'https://instagram.com/reel/x' }, 'a/videos/tiktok/crow/publish.json': { title: 'Crow' },
+  });
+  const { items } = read(root);
+  assert.deepEqual(items.map((item) => [item.video, item.kind]).sort(), [['crow', 'long'], ['instagram/crow', 'instagram'], ['old-short-2', 'shorts'], ['shorts/crow-short-1', 'shorts'], ['tiktok/crow', 'tiktok'], [null, 'instagram']].sort());
+  const posted = items.find((item) => item.video === 'instagram/crow');
+  assert.deepEqual([posted.status, posted.at, posted.url], ['published', '2026-12-20T10:00:00.000Z', 'https://instagram.com/reel/x']);
+  assert.ok(items.find((item) => item.video === 'shorts/crow-short-1').at, 'a plan that names the folder as it was before the move still finds it');
+});

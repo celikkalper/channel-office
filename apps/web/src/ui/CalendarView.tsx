@@ -6,13 +6,13 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { locale } from '../i18n/lang';
 import { t } from '../i18n/strings';
-import { loadCalendar, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus } from '../live/liveConnection';
+import { loadCalendar, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus, type VideoKind } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
 import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
 import { channelColours } from './channelColours';
-import { dayKey, entriesByDay, groupNotices, monthDays, type DayEntry } from './calendarDays';
+import { dayKey, entriesByDay, groupNotices, kindOf, monthDays, type DayEntry } from './calendarDays';
 
-/** Every state has its colour and its sign; the channel is told by the round badge, a short video by its pink tag. */
+/** Every state has its colour and its sign; the channel is told by the round badge, a video that is not a long one by its tag. */
 const states: Record<CalendarStatus | 'free', { icon: LucideIcon; colour: string }> = {
   published: { icon: Check, colour: '#1c8a53' }, unlisted: { icon: Link, colour: '#0c858c' }, scheduled: { icon: Clock, colour: '#2468d0' }, uploaded: { icon: Lock, colour: '#46596a' },
   ready: { icon: Package, colour: '#a86a00' }, production: { icon: Wrench, colour: '#8248cc' }, idea: { icon: Lightbulb, colour: '#6d8086' },
@@ -32,9 +32,14 @@ function ChannelBadge({ channel, style }: { channel: CalendarChannel | undefined
     : <i aria-hidden="true" style={style} className="grid size-4 flex-none place-content-center rounded-full bg-channel text-[10px] leading-none font-bold text-white not-italic">{(channel?.name ?? '?').slice(0, 1).toLocaleUpperCase()}</i>;
 }
 
+/** What is not a long video: each place has its own colour. */
+const kinds: VideoKind[] = ['long', 'shorts', 'instagram', 'tiktok'];
+const kindColour: Record<VideoKind, string> = { long: 'bg-foreground text-background hover:bg-foreground hover:text-background', shorts: 'bg-shorts hover:bg-shorts', instagram: 'bg-instagram hover:bg-instagram', tiktok: 'bg-tiktok hover:bg-tiktok dark:border-white/40 dark:aria-pressed:border-white/40' };
+
 /** `tight` leaves out the word where a day of the month is too narrow for it. */
-function ShortTag({ tight = false }: { tight?: boolean }) {
-  return <span className="inline-flex h-4 flex-none items-center gap-0.5 rounded-[4px] bg-short px-1 text-[10px] leading-4 font-bold text-white"><Smartphone className={cn('size-2.5 flex-none', tight && 'xl:hidden')} aria-hidden="true" /><span className={cn(tight && 'sr-only xl:not-sr-only')}>{t().calendar.short}</span></span>;
+function KindTag({ kind, tight = false }: { kind: VideoKind; tight?: boolean }) {
+  if (kind === 'long') return null;
+  return <span className={cn('inline-flex h-4 flex-none items-center gap-0.5 rounded-[4px] border border-transparent px-1 text-[10px] leading-none font-bold text-white', kindColour[kind])}><Smartphone className={cn('size-2.5 flex-none', tight && 'xl:hidden')} aria-hidden="true" /><span className={cn(tight && 'sr-only xl:not-sr-only')}>{t().calendar.tag[kind]}</span></span>;
 }
 
 /** On: filled, with a tick. Off: an empty dashed outline. */
@@ -87,7 +92,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
   const [view, setView] = useState<'month' | 'list'>('month');
   const [narrow, setNarrow] = useState(() => matchMedia(narrowQuery).matches);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [show, setShow] = useState({ long: true, short: true });
+  const [off, setOff] = useState<ReadonlySet<VideoKind>>(new Set());
   const [open, setOpen] = useState<CalendarItem | null>(null);
 
   useEffect(() => {
@@ -105,7 +110,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
     return () => { gone = true; clearInterval(timer); };
   }, [version, source]);
 
-  const days = useMemo(() => (data ? entriesByDay(data, hidden, show) : new Map<string, DayEntry[]>()), [data, hidden, show]);
+  const days = useMemo(() => (data ? entriesByDay(data, hidden, off) : new Map<string, DayEntry[]>()), [data, hidden, off]);
   if (!data) return <main className={frame}>{error ? <Notice error role="alert">{s.loadFailed}</Notice> : <Empty>…</Empty>}</main>;
 
   const colour = channelColours(data.channels);
@@ -129,15 +134,17 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
   const quiet = (index: number) => { const week = cells.slice(index - (index % 7), index - (index % 7) + 7); return !week.some((day) => days.has(dayKey(day)) || dayKey(day) === today); };
   const inMonth = cells.filter((day) => day.getMonth() === shown.month);
   const busy = inMonth.filter((day) => days.has(dayKey(day)));
-  const undated = data.items.filter((item) => !item.at && !hidden.has(item.channel) && (item.short ? show.short : show.long));
+  const undated = data.items.filter((item) => !item.at && !hidden.has(item.channel) && !off.has(kindOf(item)));
   const { urgent, groups } = groupNotices(data.attention.filter((notice) => !hidden.has(notice.channel)));
   const itemOf = (notice: CalendarNotice) => data.items.find((item) => item.id === notice.id);
+  const present = kinds.filter((kind) => kind === 'long' || data.items.some((item) => kindOf(item) === kind));
+  const toggleKind = (kind: VideoKind) => setOff((before) => { const next = new Set(before); if (!next.delete(kind)) next.add(kind); return next; });
   const toggle = (slug: string) => setHidden((before) => { const next = new Set(before); if (!next.delete(slug)) next.add(slug); return next; });
 
   const entry = ({ at, channel, item }: DayEntry, full: boolean) => (item ? (
     <button key={item.id} type="button" style={stateColour(item.status)} className={cn(entryClass(full), item.tentative ? 'border-dashed hover:bg-accent' : filled)} title={`${nameOf(channel)} · ${s.status[item.status]} · ${item.title}`} onClick={() => setOpen(item)}>
       <span className="flex flex-wrap items-center gap-1 font-semibold">
-        <StateIcon name={item.status} />{clock(at)}{full && <span className="text-xs">{s.status[item.status]}</span>}{item.short && <ShortTag tight={!full} />}
+        <StateIcon name={item.status} />{clock(at)}{full && <span className="text-xs">{s.status[item.status]}</span>}<KindTag kind={kindOf(item)} tight={!full} />
         <span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">{badge(channel)}{full && nameOf(channel)}</span>
       </span>
       <span className={cn('wrap-anywhere', full ? 'mt-0.5 line-clamp-2' : item.short ? 'line-clamp-1' : 'line-clamp-2')}>{item.title}</span>
@@ -166,10 +173,9 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t().channels}>
             {data.channels.map((channel) => <FilterButton key={channel.slug} on={!hidden.has(channel.slug)} className="bg-channel hover:bg-channel" style={colour[channel.slug]} onClick={() => toggle(channel.slug)}>{channel.name}</FilterButton>)}
           </div>
-          {data.items.some((item) => item.short) && (
+          {present.length > 1 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={s.kinds}>
-              <FilterButton on={show.long} className="bg-foreground text-background hover:bg-foreground hover:text-background" onClick={() => setShow({ ...show, long: !show.long })}>{s.longs}</FilterButton>
-              <FilterButton on={show.short} className="bg-short hover:bg-short" onClick={() => setShow({ ...show, short: !show.short })}>{s.shorts}</FilterButton>
+              {present.map((kind) => <FilterButton key={kind} on={!off.has(kind)} className={kindColour[kind]} onClick={() => toggleKind(kind)}>{s.kind[kind]}</FilterButton>)}
             </div>
           )}
         </div>
@@ -203,7 +209,6 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
         <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5">
           {(Object.keys(s.status) as CalendarStatus[]).filter((id) => always.includes(id) || data.items.some((item) => item.status === id)).sort((a, b) => legend.indexOf(a) - legend.indexOf(b)).map((id) => <li key={id}><StateIcon name={id} />{s.status[id]}</li>)}
           <li><StateIcon name="free" />{s.freeDay}</li>
-          {data.items.some((item) => item.short) && <li><ShortTag />{s.shorts}</li>}
           <li>{s.zone(Intl.DateTimeFormat().resolvedOptions().timeZone)}</li>
         </ul>
       </Card>
@@ -253,7 +258,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
             <div className="mt-2.5 grid gap-1.5">
               {undated.map((item) => (
                 <button key={item.id} type="button" style={stateColour(item.status)} className={cn(entryClass(true), filled)} onClick={() => setOpen(item)}>
-                  <span className="flex flex-wrap items-center gap-1 font-semibold"><StateIcon name={item.status} />{s.status[item.status]}{item.short && <ShortTag />}<span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">{badge(item.channel)}{nameOf(item.channel)}</span></span>
+                  <span className="flex flex-wrap items-center gap-1 font-semibold"><StateIcon name={item.status} />{s.status[item.status]}<KindTag kind={kindOf(item)} /><span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">{badge(item.channel)}{nameOf(item.channel)}</span></span>
                   <span className="line-clamp-2 wrap-anywhere">{item.title}</span>
                 </button>
               ))}
@@ -275,11 +280,11 @@ function Detail({ item, name, job, onOpen, onClose }: { item: CalendarItem; name
         {item.cover && <img className="mb-1.5 aspect-video w-full rounded-lg object-cover" src={mediaUrl(item.cover)} alt="" />}
         <Hint className="mt-0">{name}</Hint>
         <DialogTitle className="leading-tight font-bold">{item.title}</DialogTitle>
-        <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <ShortTag /> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.long}</span>}</p>
+        <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <KindTag kind={kindOf(item)} /> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.tag.long}</span>}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
         {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
         <Actions>
-          {item.url && <a className={buttonVariants()} href={item.url} target="_blank" rel="noreferrer">{s.openYouTube}</a>}
+          {item.url && <a className={buttonVariants()} href={item.url} target="_blank" rel="noreferrer">{['instagram', 'tiktok'].includes(kindOf(item)) ? s.openPost : s.openYouTube}</a>}
           {item.studio && <a className={buttonVariants()} href={item.studio} target="_blank" rel="noreferrer">{s.openStudio}</a>}
           <Button onClick={() => onOpen(item.channel, job)}>{job ? s.openJob : s.openChannel}</Button>
           <Button onClick={onClose}>{s.close}</Button>

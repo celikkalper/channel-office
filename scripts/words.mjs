@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { platformFolders, videoFolders } from '../apps/server/src/videoFolders.js';
 import { msg } from './lang.mjs';
 
 const wornOut = [
@@ -87,13 +88,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
   const script = read(path.join(videoDir, 'script.md'));
   if (!folder || script === null) { console.error(`${msg('script.md bulunamadı', 'script.md not found')}: ${videoDir}\nUsage: npm run words -- "<video folder>"`); process.exit(1); }
-  const videosDir = path.dirname(videoDir);
-  const others = readdirSync(videosDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== path.basename(videoDir))
-    .map((entry) => ({ name: entry.name, script: read(path.join(videosDir, entry.name, 'script.md')) }))
+  const channelDir = platformFolders.includes(path.basename(path.dirname(videoDir))) ? path.resolve(videoDir, '..', '..', '..') : path.resolve(videoDir, '..', '..');
+  const others = videoFolders(channelDir)
+    .filter(({ dir }) => dir !== videoDir)
+    .map(({ name, dir }) => ({ name, script: read(path.join(dir, 'script.md')) }))
     .filter((other) => other.script !== null);
   // Reference videos that were studied: none of their sentences may turn up in ours.
-  const referencesDir = path.join(videosDir, '..', 'research', 'references');
+  const referencesDir = path.join(channelDir, 'research', 'references');
   for (const name of existsSync(referencesDir) ? readdirSync(referencesDir) : []) {
     const transcript = read(path.join(referencesDir, name, 'transcript.txt'));
     if (transcript !== null) others.push({ name: `research/references/${name}`, script: transcript });

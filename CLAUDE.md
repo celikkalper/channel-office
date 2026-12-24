@@ -61,7 +61,8 @@ When the user says "set up office" / "update office", or `.claude/agents/scriptw
 3. Add the "office" server from `setup/claude/mcp.json` to `.mcp.json` at the project root (create it if missing).
 4. If `workspace/office.config.json` is missing, run the Settings flow. If it has no `platform`, write `"platform": "claude"` (the `setup:` commands of the other tools write their own). It is the AI tool this folder's office works with; the office screen only shows it. When the user wants this folder to work with another tool, run that tool's `setup:` command, or write `claude` there for Claude.
 5. The code-drawn Explainer Video styles are installed by `npm run setup` (`npm run explainer -- add --soft`); if `workspace/packs/explainer.md` is missing, run `npm run explainer -- add` now and tell the user in one sentence if it failed (the office works without it). Offer the optional template packs (`npm run packs -- add rendercomp`, `add rve`, `add remocn`; MIT licensed, downloaded into `apps/render/packs/`) and the optional remotion-superpowers plugin (see "Template packs and plugins"). Only do what the user says yes to.
-6. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
+6. On update: run `npm run videos -- tidy --dry`. If it lists Shorts, tell the user in one sentence that Shorts now have their own folder, and after their yes run `npm run videos -- tidy`.
+7. Tell the user to close this chat and open a new one in the same folder, and to allow the "office" MCP server if asked.
 
 ## Settings
 
@@ -164,9 +165,16 @@ The `office` MCP server keeps the screen up to date:
 | `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
-| `videos/<video-slug>/` | `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `youtube-status.json` (what YouTube said at the last refresh), `stats/`, `results.md` | |
+| `videos/<video-slug>/` (long), `videos/shorts/<slug>/`, `videos/instagram/<slug>/`, `videos/tiktok/<slug>/` | One folder per video, sorted by where it goes (see "Video folders"): `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `youtube-status.json` (what YouTube said at the last refresh), `stats/`, `results.md` | |
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
+
+### Video folders
+
+- A long video is `videos/<slug>/`. A YouTube Short is `videos/shorts/<slug>/`; one cut from a long video is called `<long-video-slug>-short-<n>`. Never put a Short directly under `videos/`.
+- A video made for Instagram or TikTok alone is made in `videos/instagram/<slug>/` or `videos/tiktok/<slug>/`.
+- The same vertical video on several platforms is produced once, in `videos/shorts/`. After the final render and the texts, `npm run videos -- share "<video folder>" instagram,tiktok` puts the finished file, its cover and that platform's own text into the folder of each platform. Run it again after a new render or text.
+- `npm run videos -- list ["<channel folder>"]` shows every video and its kind. `npm run videos -- tidy ["<channel folder>"] [--dry]` moves Shorts that still lie directly under `videos/` into `videos/shorts/`, with their calendar entries, restore points and Obsidian notes. Always use it for this, never move the folders by hand.
 
 ## Memory and Obsidian
 
@@ -281,17 +289,17 @@ Stages: `calendar` Calendar / Takvim · `planApproval` Plan approval / Plan onay
 Brings the dates that already stand in `plan.md` into the calendar tab. For all channels, or the one the user names. No job on the screen is needed and nothing on YouTube changes.
 
 1. For each channel read `plan.md` and run `npm run schedule -- calendar "<channel folder>"`. A channel without `schedule.json`: suggest the rhythm you see in its plan and publish times, ask the user, then save it with `npm run schedule -- config`.
-2. Every idea with a real date that is not published yet: `npm run schedule -- plan "<channel folder>" <YYYY-MM-DD> "<title>"` (add `--time`, `--short`, and `--video <folder name>` when its video folder exists). Ideas that only say "week 3" have no date: offer the next free slots (`npm run schedule -- next "<channel folder>" 8`) in that order and plan them only when the user agrees. Never guess a date.
+2. Every idea with a real date that is not published yet: `npm run schedule -- plan "<channel folder>" <YYYY-MM-DD> "<title>"` (add `--time`, `--short` or `--platform instagram|tiktok`, and `--video <folder under videos/>` when its video folder exists). Ideas that only say "week 3" have no date: offer the next free slots (`npm run schedule -- next "<channel folder>" 8`) in that order and plan them only when the user agrees. Never guess a date.
 3. Run `npm run youtube -- refresh`, then tell the user in a few lines what was added per channel and what has no date.
 
 ### New short
 
 A vertical video (YouTube Shorts, Instagram Reels, TikTok) made on its own. Stages as in "New video", without the idea stages if the user gave the topic.
 
-1. Brief every agent with "short": `scriptwriter` writes a 20-60 second script (its "Short scripts" section), `visual-director` writes `scenes.json` with `"format": "vertical"` and pictures made in 9:16, `voice-artist` as usual.
+1. Create the folder: `videos/shorts/<slug>/`, or `videos/instagram/<slug>/` / `videos/tiktok/<slug>/` when it is only for that platform. Brief every agent with "short": `scriptwriter` writes a 20-60 second script (its "Short scripts" section), `visual-director` writes `scenes.json` with `"format": "vertical"` and pictures made in 9:16, `voice-artist` as usual.
 2. Edit, quality, approval as in "New video" (draft, then final render).
-3. **Upload package:** `seo-specialist` writes the text for each platform listed in `profile.md` (its "Other platforms" section).
-4. **Upload:** kind `upload`, one option per platform: YouTube Shorts with `npm run youtube -- upload` (the same YouTube connection; a vertical video under 3 minutes becomes a Short), and for Instagram and TikTok either `manual` (the user posts `output/video.mp4` with the text from `publish.md`) or, if the vidIQ connector is connected and has social posting tools, posting through it (it spends vidIQ credits: rule 1, show the estimate first). Never post anywhere without the user's choice on that card.
+3. **Upload package:** `seo-specialist` writes the text for each platform listed in `profile.md` (its "Other platforms" section). Then, for each other platform the video also goes to, `npm run videos -- share "<video folder>" instagram,tiktok`.
+4. **Upload:** kind `upload`, one option per platform: YouTube Shorts with `npm run youtube -- upload` (the same YouTube connection; a vertical video under 3 minutes becomes a Short), and for Instagram and TikTok either `manual` (the user posts `output/video.mp4` with the text from `publish.md` in that platform's folder) or, if the vidIQ connector is connected and has social posting tools, posting through it (it spends vidIQ credits: rule 1, show the estimate first). Never post anywhere without the user's choice on that card. Once the user says it is posted, run `npm run videos -- posted "<platform video folder>" [--url <link>]`, so the calendar shows it.
 
 ### Shorts from video
 
@@ -299,7 +307,7 @@ Turns a finished long video into 2-5 Shorts. Stages: `pick` Moments / Anlar · `
 
 1. `scriptwriter` reads the long video's `script.md` and `output/captions.srt` and, with the `yt-shorts` skill, proposes self-contained moments (each with a hook) in `shorts.md` in the long video's folder.
 2. Approval: kind `idea`, the moments as options (several can be chosen).
-3. For each chosen one, create `videos/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
+3. For each chosen one, create `videos/shorts/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
 
 ### Palette
 
@@ -335,4 +343,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen (React, Tailwind CSS, shadcn/ui components in `src/components/ui`; colours in `src/styles.css`), `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|config "<channel folder>"`, `npm run videos -- list|tidy|share|posted`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.

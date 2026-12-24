@@ -165,6 +165,7 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
         if (body.leaving) hub.bye(body.id); else hub.hello(body);
         return send(response, 200, { ok: true }, origin);
       }
+      if (request.method === 'GET' && url.pathname === '/jobs') return send(response, 200, { jobs: hub.list().map((job) => ({ id: job.id, title: hub.title(job), folder: hub.folder(job), finished: hub.finished(job) })) }, origin);
       const jobMatch = url.pathname.match(/^\/jobs\/(job-[0-9a-f]{6})$/);
       if (jobMatch && request.method === 'DELETE') return hub.remove(jobMatch[1]) ? send(response, 200, { ok: true }, origin) : send(response, 404, { error: 'Not found' }, origin);
       if (request.method === 'GET' && url.pathname.startsWith('/media/')) {

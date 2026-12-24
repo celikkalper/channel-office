@@ -39,7 +39,7 @@ You cannot hear: say so, and name two spots the user should listen to.
 
 ## Originality check
 
-Read this video's `treatment.md`, `output/treatment.json` and the channel's `variety.md` with the last 3 videos' `treatment.md` and `script.md`. Say FIX when: the hook type and the structure are both the same as one of the last 3 videos; the script shares an opening or closing phrase, or more than a few sentences, with an earlier script; or the caption style, grade and transition set are all the same as the previous video. Name the video and the shared parts in the report. If there is no earlier video, say "no earlier video to compare" and pass this check.
+Read this video's `treatment.md`, `output/treatment.json` and the channel's `variety.md` with the `treatment.md` and `script.md` of the last 3 videos of the same kind (long videos are in `videos/<video>/`, the others in `videos/shorts/`, `videos/instagram/`, `videos/tiktok/`). Say FIX when: the hook type and the structure are both the same as one of the last 3 videos; the script shares an opening or closing phrase, or more than a few sentences, with an earlier script; or the caption style, grade and transition set are all the same as the previous video. Name the video and the shared parts in the report. If there is no earlier video, say "no earlier video to compare" and pass this check.
 
 ## Channel memory
 

@@ -1,4 +1,4 @@
-import type { CalendarData, CalendarItem, CalendarNotice } from '../live/liveConnection';
+import type { CalendarData, CalendarItem, CalendarNotice, VideoKind } from '../live/liveConnection';
 
 export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -11,11 +11,13 @@ export function monthDays(year: number, month: number): Date[] {
 
 export interface DayEntry { at: string; channel: string; item: CalendarItem | null }
 
+export const kindOf = (item: Pick<CalendarItem, 'kind' | 'short'>): VideoKind => item.kind ?? (item.short ? 'shorts' : 'long');
+
 /** What happens on each day (in the viewer's own time zone); a null item is a free publish day. */
-export function entriesByDay(data: CalendarData, hidden: ReadonlySet<string>, show: { long: boolean; short: boolean }): Map<string, DayEntry[]> {
+export function entriesByDay(data: CalendarData, hidden: ReadonlySet<string>, off: ReadonlySet<VideoKind> = new Set()): Map<string, DayEntry[]> {
   const entries: DayEntry[] = [
-    ...data.items.filter((item) => item.at && (item.short ? show.short : show.long)).map((item) => ({ at: item.at!, channel: item.channel, item })),
-    ...(show.long ? data.slots : []).map((slot) => ({ ...slot, item: null })), // the free days are for long videos
+    ...data.items.filter((item) => item.at && !off.has(kindOf(item))).map((item) => ({ at: item.at!, channel: item.channel, item })),
+    ...(off.has('long') ? [] : data.slots).map((slot) => ({ ...slot, item: null })), // the free days are for long videos
   ].filter((entry) => !hidden.has(entry.channel)).sort((a, b) => a.at.localeCompare(b.at));
   const days = new Map<string, DayEntry[]>();
   for (const entry of entries) {

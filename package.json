@@ -16,6 +16,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "npm --prefix apps/web run build",
     "office": "node scripts/ensure-office.mjs --open",
+    "videos": "node scripts/videos.mjs",
     "update": "node scripts/update.mjs",
     "office:stop": "node scripts/stop-office.mjs",
     "render": "node apps/render/render.mjs",

@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { videoFolders } from '../apps/server/src/videoFolders.js';
 import { msg } from './lang.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,19 +37,17 @@ function markdownFiles(base) {
 function writeIndex(channelsDir, target) {
   for (const channel of existsSync(channelsDir) ? readdirSync(channelsDir, { withFileTypes: true }) : []) {
     if (!channel.isDirectory()) continue;
-    const videosDir = path.join(channelsDir, channel.name, 'videos');
-    const rows = (existsSync(videosDir) ? readdirSync(videosDir, { withFileTypes: true }) : []).filter((entry) => entry.isDirectory()).map((entry) => {
-      const dir = path.join(videosDir, entry.name);
+    const rows = videoFolders(path.join(channelsDir, channel.name)).map(({ name, dir, kind }) => {
       const publish = readJson(path.join(dir, 'publish.json'), {});
-      const status = existsSync(path.join(dir, 'upload.json')) ? 'uploaded' : existsSync(path.join(dir, 'output', 'video.mp4')) ? 'rendered' : existsSync(path.join(dir, 'script.md')) ? 'script' : 'idea';
-      const link = existsSync(path.join(dir, 'script.md')) ? `[[videos/${entry.name}/script\\|${publish.title ?? entry.name}]]` : (publish.title ?? entry.name);
-      return `| ${link} | ${status} | ${publish.publishAt ?? ''} |`;
+      const status = existsSync(path.join(dir, 'upload.json')) || existsSync(path.join(dir, 'posted.json')) ? 'uploaded' : existsSync(path.join(dir, 'output', 'video.mp4')) ? 'rendered' : existsSync(path.join(dir, 'script.md')) ? 'script' : 'idea';
+      const link = existsSync(path.join(dir, 'script.md')) ? `[[videos/${name}/script\\|${publish.title ?? name}]]` : (publish.title ?? name);
+      return `| ${link} | ${kind} | ${status} | ${publish.publishAt ?? ''} |`;
     });
     const note = [
       '---', 'tags: [channel-office]', `channel: ${channel.name}`, '---', '',
       `# ${channel.name}`, '',
       '[[profile]] · [[plan]] · [[memory|Hatırlanacaklar / To remember]] · [[lessons]] · [[variety]]', '',
-      '| Video | Status | Publish |', '| --- | --- | --- |', ...rows, '',
+      '| Video | Kind | Status | Publish |', '| --- | --- | --- | --- |', ...rows, '',
       '_Written by Framecrew on every sync. Edit the other notes, not this one._', '',
     ].join('\n');
     const file = path.join(target, channel.name, 'Videos.md');
@@ -115,6 +114,12 @@ function vaultCopies(base, dir = base) {
 }
 
 const targetOf = ({ vault, folder }) => path.join(vault, folder || (existsSync(path.join(vault, 'Channel Office')) ? 'Channel Office' : 'Framecrew'));
+
+/** The office's folder in the user's vault; null without a vault. */
+export function notesFolder(officeRoot) {
+  const { obsidian } = readJson(path.join(officeRoot, 'workspace', 'office.config.json'), {});
+  return obsidian?.vault && existsSync(obsidian.vault) ? targetOf(obsidian) : null;
+}
 
 /** One sync of an office folder with its vault. Returns the result of syncNotes, the vault folder and the copies left to compare. */
 export function syncOffice(officeRoot, obsidian, options = {}) {

@@ -21,7 +21,7 @@ describe('calendar', () => {
       channels: [], attention: [], slots: [{ channel: 'b', at: new Date(2026, 11, 26, 19, 30).toISOString() }],
       items: [item('a', new Date(2026, 11, 26, 23, 45)), item('a', new Date(2026, 11, 26, 17, 0)), item('a', new Date(2026, 11, 26, 20, 0), true), item('a', null)],
     };
-    const day = (hidden: string[], shorts: boolean) => (entriesByDay(data, new Set(hidden), { long: true, short: shorts }).get(dayKey(new Date(2026, 11, 26))) ?? []).map((entry) => new Date(entry.at).getHours());
+    const day = (hidden: string[], shorts: boolean) => (entriesByDay(data, new Set(hidden), new Set(shorts ? [] : ['shorts'])).get(dayKey(new Date(2026, 11, 26))) ?? []).map((entry) => new Date(entry.at).getHours());
     expect(day([], true)).toEqual([17, 19, 20, 23]);
     expect(day([], false)).toEqual([17, 19, 23]);
     expect(day(['a'], true)).toEqual([19]);

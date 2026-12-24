@@ -24,6 +24,8 @@ export function sampleCalendar(now = new Date()): CalendarData {
     video('night-trains', 'gauge', L('Sınırda tekerlek değiştiren tren', 'The train that changes wheels at the border'), 'idea', at(9, 18), { tentative: true, video: null }),
     video('old-maps', 'sea', L('Deniz canavarları neden çizildi?', 'Why were sea monsters drawn?'), 'idea', at(8, 17), { tentative: true, video: null }),
     video('old-maps', 'globe', L('Küreler neden eğik durur? #Shorts', 'Why are globes tilted? #Shorts'), 'published', at(-3, 12), { short: true, views: 3400 }),
+    video('bread-lab', 'instagram/fridge', L('Ekmeği buzdolabına koyma', 'Keep bread out of the fridge'), 'ready', at(3, 13), { short: true, kind: 'instagram' }),
+    video('bread-lab', 'tiktok/fridge', L('Ekmeği buzdolabına koyma', 'Keep bread out of the fridge'), 'ready', at(3, 14), { short: true, kind: 'tiktok' }),
     video('night-trains', 'supper', L('Restoran vagonunda bir akşam', 'An evening in the dining car'), 'uploaded', null),
     video('old-maps', 'ink', L('Eski haritalar neden solmadı?', 'Why did old maps not fade?'), 'ready', null),
   ];

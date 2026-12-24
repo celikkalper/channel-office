@@ -3,17 +3,13 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { channelsDir } from './channels.js';
+import { videoFolders } from './videoFolders.js';
 import { accessToken, listConnections, whoAmI } from './youtube.js';
 
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
 function uploadedVideos(channelDir) {
-  const base = path.join(channelDir, 'videos');
-  if (!existsSync(base)) return [];
-  return readdirSync(base, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => {
-    const dir = path.join(base, entry.name);
-    return { dir, videoId: readJson(path.join(dir, 'upload.json'))?.videoId };
-  }).filter(({ videoId }) => /^[\w-]{5,20}$/.test(videoId ?? ''));
+  return videoFolders(channelDir).map(({ dir }) => ({ dir, videoId: readJson(path.join(dir, 'upload.json'))?.videoId })).filter(({ videoId }) => /^[\w-]{5,20}$/.test(videoId ?? ''));
 }
 
 /** Returns { channel, checked } or { channel, error: 'notConnected' | 'otherChannel' | <message> }. */
