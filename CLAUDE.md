@@ -48,6 +48,7 @@ The user may type these in either language.
 | Study video: <link or file> | Videoyu incele: <link ya da dosya> | Study a reference video |
 | Video results | Video sonucu | Video results |
 | Channel plan | Kanal planı | Channel plan |
+| Fill the calendar | Takvimi doldur | Fill the calendar |
 | New short: <topic> | Yeni kısa video: <konu> | New short |
 | Shorts from video | Videodan kısalar | Shorts from video |
 
@@ -140,6 +141,7 @@ The `office` MCP server keeps the screen up to date:
 - Approvals are requested with `office_request_approval`. If it returns `WAITING`, ask again with `office_wait_approval` without doing other work, as often as needed. If you must end your turn first, tell the user: decide on the screen, then write "continue" here. When the user writes "continue" / "devam" / "onayladım", call `office_wait_approval` (with the `jobId`, no `approvalId` needed) before anything else: a decision made while you were away is kept there, and is also added to the reply of your next office tool (`DECIDED ON THE OFFICE SCREEN MEANWHILE`: follow it). If the user decides in the chat instead (answers your question, or says yes/no/send back with a note), use that decision **and close the card with `office_resolve_approval`** so it does not keep waiting in the browser. Never ask the same question twice: once the user has decided in either place, that is the answer.
 - To show video, images or audio, pass their paths in `media` (only files under `workspace/channels` are shown).
 - Agents starting, using tools and finishing show up on screen by themselves through hooks.
+- The **Calendar** tab shows the publish dates of all channels, free publish days and what needs a look. It reads the channel folders by itself: `publish.json`, `upload.json`, `schedule.json` and `planned.json`. When asked how things stand on YouTube, run `npm run youtube -- refresh` (it only reads).
 - If the office is closed the tools say so: suggest opening it; if the user doesn't, take approvals in the chat and carry on.
 
 ## Channel folder
@@ -153,6 +155,7 @@ The `office` MCP server keeps the screen up to date:
 | `palette.json` | The chosen colours and what each is for (`npm run palette`). A video folder may have its own, which wins for that video | Production, design |
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
+| `planned.json` | The ideas of `plan.md` that have a date, for the calendar on the screen. Only through `npm run schedule -- plan` / `unplan` | Planner, office |
 | `schedule.json` | The channel's weekly publish rhythm: days, time, time zone | Publish planner, `npm run schedule` |
 | `memory.md` | "To remember": the owner's decisions and standing wishes for this channel, one dated line each (e.g. "2026-12-19: no Shorts on this channel"). Read at the start of every job | Everyone |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
@@ -161,7 +164,7 @@ The `office` MCP server keeps the screen up to date:
 | `brand/` | `logo.png`, `banner-art.png`, `banner.png`, `previews/`, `watermark.png`, `brand.json`, `brand.md`, `applied.json` (written once the identity is on YouTube) | Cover designer, upload |
 | `research/` | Competitors, keywords, trends, analysis reports | Strategy, SEO |
 | `prompts/` | The user's master prompt files | The agents concerned |
-| `videos/<video-slug>/` | `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `stats/`, `results.md` | |
+| `videos/<video-slug>/` | `research.md`, `treatment.md`, `script.md`, `scenes.json`, `output/treatment.json`, `assets/`, `audio/`, `covers/`, `output/`, `publish.md`, `youtube-status.json` (what YouTube said at the last refresh), `stats/`, `results.md` | |
 
 If it's unclear which channel is meant, ask. If there is only one, use it.
 
@@ -199,7 +202,7 @@ Stages: `intake` Intake / Tanışma · `niche` Niche / Niş · `nicheApproval` N
 4. **Brand and plan:** you write `profile.md` (offer three channel names). `cover-designer` writes `style.md`, `planner` writes `plan.md` (first 10 ideas). For the voice, list voices with the configured voice provider's tools, offer two or three, and write the choice to `style.md`.
 5. **Channel identity:** `cover-designer` makes `brand/` (logo, banner, watermark, `brand.json`) as in its brief "channel identity". **Banner rule:** the file is always 2560 x 1440 (TV), but desktop, tablet and mobile show only a strip across the middle (2560 x 423, 1855 x 423, 1546 x 423), so the name, logo and tagline must sit inside the central 1546 x 423. This is done by `npm run banner -- "<channel folder>"`, never by hand: the image provider makes only the text-free background (`brand/banner-art.png`) and the script places everything else and writes `brand/previews/`. Don't ask the user to resize or fix a banner; give it "credits approved" only after the user approved the estimate. Never skip this stage: a channel must not get its first video without a logo and a banner.
 6. **Identity approval:** kind `report`, `media`: `brand/logo.png`, `brand/banner.png`, `brand/previews/mobile.png` (what phones show); body: the description and keywords that will go on the channel. When approved and YouTube is connected, run `npm run youtube -- brand "<channel folder>"` (banner, description, keywords, watermark). The API cannot set the profile picture, so tell the user to upload `brand/logo.png` in Studio → Customization → Branding → Profile picture and wait until they say it is done. Without a YouTube connection give them the same Studio steps for all of it.
-7. **Rhythm:** ask which days and time the channel publishes and in which time zone; save with `npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul` (their values).
+7. **Rhythm:** ask which days and time the channel publishes and in which time zone; save with `npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul` (their values). Then put the first ideas of `plan.md` on the next free slots with `npm run schedule -- plan`.
 8. **Setup approval:** kind `report`, body: summary of profile, style, plan, identity and publish rhythm. The user creates the channel on YouTube first if it doesn't exist yet; tell them the steps.
 
 ### Existing channel
@@ -270,8 +273,16 @@ Stages: `research` Research / Araştırma · `script` Script / Senaryo · `factC
 Stages: `calendar` Calendar / Takvim · `planApproval` Plan approval / Plan onayı (approval).
 
 1. Run `npm run schedule -- calendar "<channel folder>"` (every video with its status and publish time) and read `plan.md`, `lessons.md` and `variety.md`. If `schedule.json` is missing, ask for the rhythm first (days, time, time zone) and save it with `npm run schedule -- config`.
-2. `npm run schedule -- next "<channel folder>" 8` lists the next free slots. `planner` fills them: which idea goes to which slot (ideas that differ in angle and format from their neighbours, rule 6), what is ready, what is missing, and updates `plan.md`.
-3. Approval: kind `report`, body: a table with slot, idea, status. Applying it only changes `plan.md`; nothing is produced or published.
+2. `npm run schedule -- next "<channel folder>" 8` lists the next free slots. `planner` fills them: which idea goes to which slot (ideas that differ in angle and format from their neighbours, rule 6), what is ready, what is missing, and updates `plan.md` and, with `npm run schedule -- plan`, the calendar.
+3. Approval: kind `report`, body: a table with slot, idea, status. Applying it only changes `plan.md` and `planned.json`; nothing is produced or published.
+
+### Fill the calendar
+
+Brings the dates that already stand in `plan.md` into the calendar tab. For all channels, or the one the user names. No job on the screen is needed and nothing on YouTube changes.
+
+1. For each channel read `plan.md` and run `npm run schedule -- calendar "<channel folder>"`. A channel without `schedule.json`: suggest the rhythm you see in its plan and publish times, ask the user, then save it with `npm run schedule -- config`.
+2. Every idea with a real date that is not published yet: `npm run schedule -- plan "<channel folder>" <YYYY-MM-DD> "<title>"` (add `--time`, `--short`, and `--video <folder name>` when its video folder exists). Ideas that only say "week 3" have no date: offer the next free slots (`npm run schedule -- next "<channel folder>" 8`) in that order and plan them only when the user agrees. Never guess a date.
+3. Run `npm run youtube -- refresh`, then tell the user in a few lines what was added per channel and what has no date.
 
 ### New short
 
@@ -324,4 +335,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen, `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|config "<channel folder>"`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.

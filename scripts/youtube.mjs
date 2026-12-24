@@ -4,11 +4,13 @@
 //   npm run youtube -- brand "<channel folder>"  puts brand/banner.png, description and keywords from brand/brand.json on the channel
 //   npm run youtube -- upload "<video folder>"  uploads output/video.mp4 with publish.json, thumbnail and captions
 //   npm run youtube -- videos "<channel folder>" saves the connected channel's videos and stats to research/my-videos.json and .md
+//   npm run youtube -- refresh ["<channel folder>"]  asks YouTube which videos are scheduled or public (dates can be changed in Studio); for the calendar, changes nothing on YouTube
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { accessToken, addCaptions, adoptLegacyConnection, applyChannelBranding, authorize, hasLegacyConnection, listConnections, myVideos, readClient, rememberChannel, secretsDir, setThumbnail, uploadVideo, videoResource, whoAmI } from '../apps/server/src/youtube.js';
+import { refreshAll, refreshChannel } from '../apps/server/src/youtubeStatus.js';
 import { msg } from './lang.mjs';
 import { activity as reportActivity } from './office-activity.mjs';
 
@@ -118,6 +120,11 @@ if (command === 'connect') {
     for (const item of all) console.log(`${item.slug} → ${item.title ?? '?'} (${item.channelId ?? '?'})`);
     if (hasLegacyConnection()) console.log(msg('Eski tek bağlantı var. Bir kanala aktarmak için: npm run youtube -- connect "workspace/channels/<kanal>" --use-current', 'There is an older single connection. To move it to a channel: npm run youtube -- connect "workspace/channels/<channel>" --use-current'));
   }
+} else if (command === 'refresh') {
+  const results = target ? [await refreshChannel(path.basename(needChannel(target)))] : await refreshAll();
+  const reasons = { notConnected: msg('YouTube bağlı değil', 'YouTube is not connected'), otherChannel: msg('bağlantı başka bir kanala ait', 'the connection belongs to another channel') };
+  for (const { channel, checked, error } of results) console.log(`${channel}: ${error ? reasons[error] ?? error : msg(`${checked} video kontrol edildi`, `${checked} videos checked`)}`);
+  if (results.some((item) => item.error)) process.exitCode = 1;
 } else if (command === 'videos') {
   const folder = needChannel(target);
   const { token } = await connectionFor(folder);
@@ -211,5 +218,5 @@ if (command === 'connect') {
       'Note: the video stayed private. If your Google project is not verified, YouTube keeps API uploads private; you can make it public in Studio.'));
   }
 } else {
-  fail(msg('Komutlar: connect "<kanal klasörü>", status ["<kanal klasörü>"], videos "<kanal klasörü>", brand "<kanal klasörü>", upload "<video klasörü>"', 'Commands: connect "<channel folder>", status ["<channel folder>"], videos "<channel folder>", brand "<channel folder>", upload "<video folder>"'));
+  fail(msg('Komutlar: connect "<kanal klasörü>", status ["<kanal klasörü>"], refresh ["<kanal klasörü>"], videos "<kanal klasörü>", brand "<kanal klasörü>", upload "<video klasörü>"', 'Commands: connect "<channel folder>", status ["<channel folder>"], refresh ["<channel folder>"], videos "<channel folder>", brand "<channel folder>", upload "<video folder>"'));
 }

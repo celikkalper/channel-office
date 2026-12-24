@@ -5,6 +5,8 @@ import type { Platform } from './liveConnection';
 export const lobbyId = 'lobby';
 /** The tab for work that belongs to no channel yet, e.g. finding a niche for a new one. */
 export const generalTab = '-';
+/** The calendar of all channels; a channel folder cannot have this name. */
+export const calendarTab = '~calendar';
 
 export interface JobInfo { id: string; platform: Platform | null; clientName: string | null; folder: string | null; channel: string | null; startedAt: number; connected: boolean;
   /** Nobody in the chat waits for the open card. */ silent?: boolean;

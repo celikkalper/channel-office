@@ -3,9 +3,13 @@
 //   npm run schedule -- next "<channel folder>" [count]        the next free slots
 //   npm run schedule -- set "<channel folder>" "<video folder>"   writes the next free slot into the video's publish.json (publishAt)
 //   npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul
+//   npm run schedule -- plan "<channel folder>" 2027-01-02 "<title>" [--time 17:00] [--video <folder name>] [--short]   an idea with a date, for the calendar on the screen
+//   npm run schedule -- unplan "<channel folder>" "<title>"      takes it off again
+// Planned ideas are kept in <channel folder>/planned.json. Planning the same title (or video) again moves it.
 // The rhythm lives in <channel folder>/schedule.json: { "days": ["tue","fri"], "time": "18:00", "timezone": "Europe/Istanbul" }.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { readPlanned } from '../apps/server/src/calendar.js';
 import { nextSlots, normalizeSchedule } from '../apps/server/src/schedule.js';
 import { msg } from './lang.mjs';
 
@@ -13,9 +17,9 @@ const fail = (text) => { console.error(text); process.exit(1); };
 const readJson = (file, fallback) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; } };
 const [command, channelArg, ...rest] = process.argv.slice(2);
 const flag = (name) => { const at = rest.indexOf(`--${name}`); return at >= 0 ? rest[at + 1] : undefined; };
-const positional = rest.filter((item, index) => !item.startsWith('--') && !String(rest[index - 1] ?? '').startsWith('--'));
+const positional = rest.filter((item, index) => !item.startsWith('--') && (rest[index - 1] === '--short' || !String(rest[index - 1] ?? '').startsWith('--')));
 
-if (!command || !channelArg) fail(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 7).map((line) => line.replace(/^\/\/ ?/, '')).join('\n'));
+if (!command || !channelArg) fail(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 9).map((line) => line.replace(/^\/\/ ?/, '')).join('\n'));
 const channel = path.resolve(channelArg);
 if (!existsSync(path.join(channel, 'profile.md'))) fail(msg(`Kanal klasörü değil (profile.md yok): ${channel}`, `Not a channel folder (no profile.md): ${channel}`));
 const scheduleFile = path.join(channel, 'schedule.json');
@@ -61,12 +65,43 @@ if (command === 'config') {
     writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
     console.log(msg(`Yayın zamanı yazıldı: ${show(slots[0], used.timezone)}`, `Publish time written: ${show(slots[0], used.timezone)}`));
   }
+} else if (command === 'plan' || command === 'unplan') {
+  const file = path.join(channel, 'planned.json');
+  const planned = readJson(file, []);
+  if (!Array.isArray(planned)) fail(msg('planned.json bir liste olmalı.', 'planned.json must be a list.'));
+  const [date, title] = command === 'plan' ? positional : [null, positional[0]];
+  if (!title) fail(msg('Başlık eksik.', 'The title is missing.'));
+  const video = flag('video');
+  const same = (entry) => entry?.title?.trim().toLowerCase() === title.trim().toLowerCase() || (video && entry?.video === video);
+  const kept = planned.filter((entry) => !same(entry));
+  if (command === 'unplan') {
+    if (kept.length === planned.length) fail(msg(`Planda yok: ${title}`, `Not planned: ${title}`));
+    writeFileSync(file, `${JSON.stringify(kept, null, 2)}\n`);
+    console.log(msg(`Plandan çıkarıldı: ${title}`, `Taken off the plan: ${title}`));
+  } else {
+    const time = flag('time');
+    if (time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) fail(msg('Saat 17:00 biçiminde olmalı.', 'The time must look like 17:00.'));
+    if (video && !existsSync(path.join(channel, 'videos', video))) fail(msg(`Video klasörü yok: videos/${video}`, `No such video folder: videos/${video}`));
+    const entry = { date, title: title.trim(), ...(time ? { time } : {}), ...(video ? { video } : {}), ...(rest.includes('--short') ? { short: true } : {}) };
+    const next = [...kept, entry].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const before = existsSync(file) ? readFileSync(file) : null;
+    writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+    if (readPlanned(channel).broken.some((item) => item.title === entry.title)) {
+      writeFileSync(file, before ?? '[]\n');
+      fail(msg('Tarih 2027-01-02 biçiminde ve gerçek bir gün olmalı.', 'The date must look like 2027-01-02 and be a real day.'));
+    }
+    console.log(msg(`Planlandı: ${date} ${title}`, `Planned: ${date} ${title}`));
+  }
 } else if (command === 'calendar') {
   const schedule = existsSync(scheduleFile) ? normalizeSchedule(readJson(scheduleFile, {})) : null;
   const list = videos().sort((a, b) => String(a.publishAt ?? 'z').localeCompare(String(b.publishAt ?? 'z')));
   if (!list.length) console.log(msg('Henüz video klasörü yok.', 'No video folders yet.'));
   for (const video of list) console.log(`${(video.publishAt ? show(new Date(video.publishAt), schedule?.timezone ?? 'UTC') : msg('zaman yok', 'no time set')).padEnd(60)} ${video.status.padEnd(14)} ${video.title}${video.url ? `  ${video.url}` : ''}`);
+  const { valid, broken } = readPlanned(channel);
+  if (valid.length) console.log(`\n${msg('Planlanan fikirler', 'Planned ideas')}:`);
+  for (const plan of valid.sort((a, b) => a.date.localeCompare(b.date))) console.log(`${plan.date} ${plan.time ?? schedule?.time ?? ''}  ${plan.title}${plan.video ? ` (${plan.video})` : ''}`);
+  for (const entry of broken) console.log(`${msg('planned.json içinde kullanılamayan satır', 'Unusable entry in planned.json')}: ${JSON.stringify(entry)}`);
   if (schedule) console.log(`\n${msg('Ritim', 'Rhythm')}: ${schedule.days.join(', ')} ${schedule.time} ${schedule.timezone}`);
 } else {
-  fail(msg('Komutlar: calendar, next, set, config', 'Commands: calendar, next, set, config'));
+  fail(msg('Komutlar: calendar, next, set, plan, unplan, config', 'Commands: calendar, next, set, plan, unplan, config'));
 }

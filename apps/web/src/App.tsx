@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { applyEvent, createOfficeState } from './domain/officeState';
-import { applyLive, createLiveOffice, lobbyId, onScreen, type Choice } from './live/liveJobs';
+import { applyLive, calendarTab, createLiveOffice, lobbyId, onScreen, type Choice } from './live/liveJobs';
+import { CalendarView } from './ui/CalendarView';
 import { ChannelSummary, ChannelTabs, CloseJob, JobPicker, platformNames, ToolPicker } from './ui/ChannelTabs';
 import { canUseLive, closeJob, connectLive, loadConfig, saveLanguage, savePlatform, sendDecision, type LiveStatus } from './live/liveConnection';
 import type { OfficeState } from './domain/officeState';
@@ -67,6 +68,7 @@ export function App() {
   const [liveAll, dispatchLive] = useReducer(applyLive, undefined, createLiveOffice);
   const [choice, setChoice] = useState<Choice>(fromAddress);
   const screen = onScreen(liveAll, choice);
+  const calendarOpen = choice.channel === calendarTab;
   const { tabs, tab: channelTab, job: liveJob, office: liveOffice } = screen;
   const runner = useMemo(() => new SampleRunner(dispatchSample), []);
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('off');
@@ -177,7 +179,7 @@ export function App() {
   );
 
   return (
-    <div className="app" data-waiting={office.approval !== null}>
+    <div className="app" data-waiting={office.approval !== null && !(live && calendarOpen)}>
       <div className="top">
         <header>
           <h1>{s.appName}</h1>
@@ -201,9 +203,13 @@ export function App() {
             {live && liveAll.news.newVersion && <button type="button" className="new-version" onClick={() => { setShowUpdate(true); setSelected(null); setView('office'); setMenuOpen(false); showPanel(); }}>{s.newVersion(liveAll.news.newVersion)}</button>}
           </div>
         </header>
-        {live && <ChannelTabs tabs={tabs} selected={channelTab.key} onSelect={(key) => choose({ channel: key, job: null })} />}
+        {live && <ChannelTabs tabs={tabs} selected={live && calendarOpen ? calendarTab : channelTab.key} onSelect={(key) => choose({ channel: key, job: null })} />}
       </div>
 
+      {live && calendarOpen ? (
+        <CalendarView version={liveAll.channels} jobs={liveAll.jobs} onOpen={(channel, job) => choose({ channel, job })} />
+      ) : (
+      <>
       <section className="job-strip" aria-label={s.jobs}>
         {live && <JobPicker jobs={channelTab.jobs} selected={liveJob?.info.id ?? null} onSelect={(id) => choose({ channel: channelTab.key, job: id })} />}
         <div className="job">
@@ -282,6 +288,8 @@ export function App() {
         </>
         )}
       </aside>
+      </>
+      )}
     </div>
   );
 }

@@ -69,6 +69,26 @@ export async function loadConfig(): Promise<OfficeConfig> {
   return response.json();
 }
 
+export type CalendarStatus = 'idea' | 'production' | 'ready' | 'uploaded' | 'scheduled' | 'unconfirmed' | 'published' | 'notPublic' | 'missing';
+export interface CalendarItem { id: string; channel: string; video: string | null; title: string; status: CalendarStatus; at: string | null; tentative?: boolean; short: boolean; url: string | null; studio: string | null; cover: string | null; views: number | null; checkedAt: string | null }
+export interface CalendarChannel { slug: string; name: string; logo: string | null; connected: boolean; schedule: { days: string[]; time: string; timezone: string } | null }
+export interface CalendarNotice { kind: 'missing' | 'notPublic' | 'overdue' | 'soon' | 'clash' | 'noDate' | 'unconfirmed' | 'emptySlot' | 'noRhythm'; channel: string; id?: string; title?: string; at?: string; other?: string; count?: number; connected?: boolean; status?: CalendarStatus }
+export interface CalendarData { channels: CalendarChannel[]; items: CalendarItem[]; slots: { channel: string; at: string }[]; attention: CalendarNotice[] }
+export interface RefreshResult { channel: string; checked?: number; error?: string }
+
+export async function loadCalendar(): Promise<CalendarData> {
+  const response = await fetch(`${serverUrl}/calendar`);
+  if (!response.ok) throw new Error(`calendar ${response.status}`);
+  return response.json();
+}
+
+/** Asks YouTube how the uploaded videos stand; only reads. */
+export async function refreshCalendar(): Promise<{ results: RefreshResult[]; calendar: CalendarData }> {
+  const response = await fetch(`${serverUrl}/calendar/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  if (!response.ok) throw new Error(`calendar ${response.status}`);
+  return response.json();
+}
+
 export async function savePlatform(platform: Platform) {
   await fetch(`${serverUrl}/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform }) });
 }

@@ -1,0 +1,26 @@
+import type { CalendarData, CalendarItem } from '../live/liveConnection';
+
+export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/** The days of a month in whole weeks from Monday, with the neighbouring months' days that fill the first and last week. */
+export function monthDays(year: number, month: number): Date[] {
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
+  const count = Math.ceil((lead + new Date(year, month + 1, 0).getDate()) / 7) * 7;
+  return Array.from({ length: count }, (_, index) => new Date(year, month, 1 - lead + index));
+}
+
+export interface DayEntry { at: string; channel: string; item: CalendarItem | null }
+
+/** What happens on each day (in the viewer's own time zone); a null item is a free publish day. */
+export function entriesByDay(data: CalendarData, hidden: ReadonlySet<string>, shorts: boolean): Map<string, DayEntry[]> {
+  const entries: DayEntry[] = [
+    ...data.items.filter((item) => item.at && (shorts || !item.short)).map((item) => ({ at: item.at!, channel: item.channel, item })),
+    ...data.slots.map((slot) => ({ ...slot, item: null })),
+  ].filter((entry) => !hidden.has(entry.channel)).sort((a, b) => a.at.localeCompare(b.at));
+  const days = new Map<string, DayEntry[]>();
+  for (const entry of entries) {
+    const key = dayKey(new Date(entry.at));
+    days.set(key, [...(days.get(key) ?? []), entry]);
+  }
+  return days;
+}

@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.14.0
+
+- **Calendar of all channels:** a new tab before the channels. Month or list (a list on phones), a colour per channel, Shorts smaller and easy to hide. Every video shows its state: idea, in production, ready, scheduled, published. Click one for its thumbnail, date and links.
+- **Free publish days** of each channel's weekly rhythm, and ideas that have a date but no video yet.
+- **Needs a look:** videos without a date, publish days that are near while the video is not uploaded, two videos of one channel close together, videos that should be public but are not.
+- **Refresh from YouTube:** reads the real date and state of uploaded videos, so changes made in Studio show too (`npm run youtube -- refresh`). It changes nothing on YouTube.
+- "Fill the calendar" / "Takvimi doldur" in the chat brings the dates of the existing `plan.md` files into the calendar. New commands `npm run schedule -- plan` and `unplan`.
+
 ## 1.13.0
 
 - **`npm run update`** (or double-click `update-office.cmd` on Windows): closes the office, applies the newest version, installs what is needed, refreshes the files of Gemini CLI, Antigravity or Codex, and opens the office again. Changes made in the folder are kept. If the new version changes the same lines, the folder stays as it was and the files are named. It does not start while a video renders.

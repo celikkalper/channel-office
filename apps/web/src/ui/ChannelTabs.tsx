@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { generalTab, type Channel, type ChannelTab, type LiveJob } from '../live/liveJobs';
+import { calendarTab, generalTab, type Channel, type ChannelTab, type LiveJob } from '../live/liveJobs';
 import { mediaUrl, type Platform } from '../live/liveConnection';
 import { t } from '../i18n/strings';
 
@@ -32,6 +32,10 @@ export function ChannelTabs({ tabs, selected, onSelect }: { tabs: ChannelTab[]; 
   useEffect(() => { current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [selected]);
   return (
     <nav className="channel-tabs" aria-label={s.channels}>
+      <button ref={selected === calendarTab ? current : undefined} type="button" className="channel-tab" data-state="idle" aria-current={selected === calendarTab ? 'page' : undefined} onClick={() => onSelect(calendarTab)}>
+        <span className="initial" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></svg></span>
+        <span><strong>{s.calendar.title}</strong><small>{s.calendar.allChannels}</small></span>
+      </button>
       {tabs.map((tab) => {
         const name = tab.channel?.name ?? s.generalTab;
         const state = tab.waiting ? s.waitingForYou : tab.running ? s.jobStateRunning : tab.key === generalTab ? '' : s.videoCount(tab.channel?.videoCount ?? 0);

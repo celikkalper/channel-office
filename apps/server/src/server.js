@@ -9,6 +9,8 @@ import { detectPlatform, normalizeHook, translateHook } from './hookTranslator.j
 import { normalizeRenderProgress, noteAlive, quietRenders } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
+import { readCalendar } from './calendar.js';
+import { refreshAll } from './youtubeStatus.js';
 import { channelsDir, listChannels } from './channels.js';
 import { applyModelToAgentFile, platformIds as platforms, toPlatform } from './platforms.js';
 import { releaseMedia, serveMedia, toMediaPath } from './media.js';
@@ -50,7 +52,7 @@ const version = (() => { try { return JSON.parse(readFileSync(path.join(projectR
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore(), news = () => ({}) } = {}) {
+export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore(), news = () => ({}), refresh = refreshAll } = {}) {
   // A single store (tests) becomes the lobby of a hub that is not written to disk.
   const hub = source instanceof OfficeHub ? source : new OfficeHub({ lobby: source });
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
@@ -65,6 +67,7 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
   };
   const settingsPlatform = (asked) => toPlatform(platforms.includes(asked) ? asked : readConfig(configFile).platform);
   let screens = 0;
+  let refreshing = null;
   // The channels of this folder and the AI tool it is set up for, for the screen. Looked up again regularly and sent when changed.
   const place = () => ({ type: 'office', platform: toPlatform(readConfig(configFile).platform), channels: listChannels(channelsRoot), ...news() });
   let sentPlace = '';
@@ -111,6 +114,13 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
         // Google tools read the model from the agent's file, so the choice is written there too (the file is made by the setup).
         if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model, config.codexModels);
         return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
+      }
+      if (request.method === 'GET' && url.pathname === '/calendar') return send(response, 200, readCalendar(channelsRoot), origin);
+      if (request.method === 'POST' && url.pathname === '/calendar/refresh') {
+        // Two screens asking at once share one question to YouTube.
+        refreshing ??= refresh({ root: channelsRoot }).finally(() => { refreshing = null; });
+        const results = await refreshing;
+        return send(response, 200, { results, calendar: readCalendar(channelsRoot) }, origin);
       }
       if (request.method === 'GET' && url.pathname === '/versions') {
         const folder = url.searchParams.get('folder') || hub.folder(hub.forCaller(caller(request, url.searchParams.get('jobId'))));
