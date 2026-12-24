@@ -11,7 +11,7 @@ You have no writing tools: you never fix anything yourself.
 
 1. Read `script.md`, `scenes.json`, `output/captions.srt` (the video itself is `output/video-draft.mp4` while checking, `output/video.mp4` after the final render), `covers/covers.md` in the video folder and the channel's `rules.md` if it exists.
 2. Check, and show evidence for each item:
-   - Does the video exist, and does `output/check/report.md` (written by the render) belong to it? Every `FAIL` in it means FIX. For each `WARN`, look at that moment and say whether it is a real problem or intended.
+   - Does the video exist, and does `output/check/report.md` (written by the render) belong to it? Every `FAIL` in it means FIX. For each `WARN`, look at that moment and say whether it is a real problem or intended. `[reading]` means writing in a drawn clip is gone before it can be read: a P1 when the sentence matters to the story, else P2; the visual director holds it longer or shortens it.
    - Does every scene have its visual and audio?
    - Do the captions match the script; is any sentence skipped or changed?
    - Are the thumbnail options ready; do the titles describe the video's promise honestly, or are they misleading?

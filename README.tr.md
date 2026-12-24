@@ -208,7 +208,9 @@ npm run explainer -- info <stil>          # nasıl göründüğü
 npm run explainer -- sample <stil> out.mp4
 ```
 
-**Kendi 3D sahneleri:** görsel yönetmen, cümle derinliği olan bir şeyi anlatıyorsa (makine, bina, kesit) hazır stil olmadan da Three.js sahnesi çizebilir. `npm run explainer -- start three <proje klasörü>` ilk sayfayı yazar, `npm run explainer -- still <proje klasörü> out.png --at 2` tek kare gösterir. "Explainer klipleri kullan" seçeneğinin parçasıdır, ayrıca kurulum istemez. Bilgisayarında Blender 4.2 ya da yenisi varsa ve bir sahnede istersen söylemen yeter ("3. sahneyi Blender ile yap"); istemezsen hiç kullanılmaz.
+**Okuma süresi:** `npm run explainer -- check`, klipteki bir yazı okunmadan kayboluyorsa söyler; render raporu bunu sahnenin gerçek uzunluğuyla bir daha karşılaştırır. Hareket, grafik ve sayı kuralları `setup/guides/motion.md` dosyasında.
+
+**Kendi 3D sahneleri:** görsel yönetmen, cümle derinliği olan bir şeyi anlatıyorsa (makine, bina, kesit) hazır stil olmadan da Three.js sahnesi çizebilir. `npm run explainer -- start three <proje klasörü>` ilk sayfayı yazar, `npm run explainer -- still <proje klasörü> out.png --at 2` tek kare gösterir. İnsan, araba, uçak, robot ve kedi hazırdır, videonun kendi renklerini alır (`npm run explainer -- model`). "Explainer klipleri kullan" seçeneğinin parçasıdır, ayrıca kurulum istemez. Bilgisayarında Blender 4.2 ya da yenisi varsa ve bir sahnede istersen söylemen yeter ("3. sahneyi Blender ile yap"); istemezsen hiç kullanılmaz.
 
 **Rehber stiller** (listede `[rehber]` yazanlar), örneğin neon tüp, ukiyo-e, termal kamera, vitray ya da piksel RPG, hazır örnek filmle gelmez. Görünümü tarif ederler (renkler, yazı tipleri, imza öğesi, kurallar); klibi görsel yönetmen sıfırdan çizer, bu yüzden hazır şablondan uzun sürer. `npm run explainer -- start neon-tubes <proje klasörü>` ilk sayfayı yazar. Vidbucks ve Lemo-Opuscar projelerinden (MIT) uyarlandı.
 

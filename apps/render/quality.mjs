@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { msg } from '../../scripts/lang.mjs';
+import { tooShort } from '../../scripts/readingTime.mjs';
 
 export const SAMPLE_FPS = 12;
 const WIDTH = 64;
@@ -191,6 +192,30 @@ export function writeSheet(cells, { width, height, columns }, target) {
   writeFileSync(target, encodePng(sheet, columns * width, rows * height));
 }
 
+/** What `npm run explainer -- build` measured about the writing in the drawn clips, by the clip's full path. */
+function readingNotes(videoDir) {
+  const base = path.join(videoDir, 'explainer');
+  const notes = new Map();
+  for (const name of existsSync(base) ? readdirSync(base) : []) {
+    const file = path.join(base, name, 'reading.json');
+    if (!existsSync(file)) continue;
+    try { const { clip, pieces } = JSON.parse(readFileSync(file, 'utf8')); notes.set(path.resolve(base, name, clip), pieces); } catch { /* an unreadable note is no reason to stop the check */ }
+  }
+  return notes;
+}
+
+/** Writing in drawn clips that the viewer cannot finish reading: [{ index, at, text, shown, needed }]. */
+export function shortWriting(videoDir, scenes, times) {
+  const notes = readingNotes(videoDir);
+  return scenes.flatMap((scene, index) => {
+    const pieces = scene.visual ? notes.get(path.resolve(videoDir, scene.visual)) : null;
+    if (!Array.isArray(pieces)) return [];
+    const start = times[index]?.start ?? null;
+    const sceneSeconds = times[index] ? (times[index + 1]?.start ?? times[index].end) - start : undefined;
+    return tooShort(pieces, { sceneSeconds }).map(({ text, from, shown, needed }) => ({ index, at: start === null ? null : start + from, text, shown, needed }));
+  });
+}
+
 const clock = (value) => `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, '0')}`;
 
 export async function checkVideo(videoDir, { draft = false, targetLoudness = DEFAULT_LOUDNESS } = {}) {
@@ -235,6 +260,13 @@ export async function checkVideo(videoDir, { draft = false, targetLoudness = DEF
     const hash = createHash('sha256').update(readFileSync(visual)).digest('hex');
     if (seen.has(hash)) add('WARN', 'repeat', times[index]?.start ?? null, msg(`Sahne ${id}, sahne ${seen.get(hash)} ile aynı görseli kullanıyor.`, `Scene ${id} uses the same picture as scene ${seen.get(hash)}.`));
     else seen.set(hash, id);
+  }
+
+  // Writing in drawn clips
+  for (const { index, at, text, shown, needed } of shortWriting(videoDir, plan.scenes ?? [], times)) {
+    const id = String(plan.scenes[index].id ?? index + 1);
+    if (shown === 0) add('WARN', 'reading', null, msg(`Sahne ${id}: "${text.slice(0, 60)}" yazısı hiç görünmüyor, çünkü sahne o gelmeden bitiyor.`, `Scene ${id}: "${text.slice(0, 60)}" is never seen, the scene ends before it comes.`));
+    else add('WARN', 'reading', at, msg(`Sahne ${id}: "${text.slice(0, 60)}" yazısı ${shown.toFixed(1)} saniye görünüyor, okumak için ${needed.toFixed(1)} saniye gerekir.`, `Scene ${id}: "${text.slice(0, 60)}" is shown for ${shown.toFixed(1)} seconds and needs ${needed.toFixed(1)} to be read.`));
   }
 
   // Sound

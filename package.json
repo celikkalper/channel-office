@@ -1,6 +1,6 @@
 {
   "name": "framecrew",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,

@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.12.0
+
+- **Reading time:** `npm run explainer -- check` also measures whether writing in a drawn clip stays long enough to be read, and the render's check compares it with the real length of the scene (`[reading]` in the report).
+- **Motion guide** (`setup/guides/motion.md`): energy, easing, which chart fits which numbers, and how to avoid the look of machine-made clips. The visual director reads it before drawing.
+- **Ready Three.js models:** person, car, plane, robot and cat, in the video's own colours (`npm run explainer -- model`).
+
 ## 1.11.1
 
 - The "Show sample" button is gone from the office screen: a sample video can be tried in the [live demo](https://framecrew.flagraph.com/demo/) on the website.

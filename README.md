@@ -208,7 +208,9 @@ npm run explainer -- info <style>         # what it looks like
 npm run explainer -- sample <style> out.mp4
 ```
 
-**Own 3D scenes:** the visual director can also draw a Three.js scene without a style, when a sentence is about a thing with depth (a machine, a building, a cutaway). `npm run explainer -- start three <project folder>` writes the first page, `npm run explainer -- still <project folder> out.png --at 2` shows one frame. It is part of "use Explainer clips"; there is nothing to install. If you have Blender 4.2 or newer and want it for a scene, say so ("make scene 3 in Blender"); it is never used otherwise.
+**Reading time:** `npm run explainer -- check` says when writing in a clip is gone before it can be read; the render's report checks it again against the real length of the scene. The rules for motion, charts and numbers are in `setup/guides/motion.md`.
+
+**Own 3D scenes:** the visual director can also draw a Three.js scene without a style, when a sentence is about a thing with depth (a machine, a building, a cutaway). `npm run explainer -- start three <project folder>` writes the first page, `npm run explainer -- still <project folder> out.png --at 2` shows one frame. A person, a car, a plane, a robot and a cat are ready made and take the video's own colours (`npm run explainer -- model`). It is part of "use Explainer clips"; there is nothing to install. If you have Blender 4.2 or newer and want it for a scene, say so ("make scene 3 in Blender"); it is never used otherwise.
 
 **Guide styles** (marked `[guide]` in the list) such as neon tubes, ukiyo-e, thermal camera, stained glass or pixel RPG have no demo film. They describe the look (colours, fonts, signature, rules) and the visual director draws the clip from scratch, so they take longer than a ready template. `npm run explainer -- start neon-tubes <project folder>` writes the first page. Adapted from Vidbucks and Lemo-Opuscar (MIT).
 

@@ -7,18 +7,20 @@
 //   npm run explainer -- list [words]             categories and styles (words filter the list)
 //   npm run explainer -- info <style>             the style's own description file
 //   npm run explainer -- sample <style> <out.mp4> [--aspect 16:9|9:16]   render the style's demo film (placeholder text, for looking)
-//   npm run explainer -- check <project> [--aspect 16:9|9:16|both]       layout check of a project the agent wrote
+//   npm run explainer -- check <project> [--aspect 16:9|9:16|both]       layout and reading time check of a project the agent wrote
 //   npm run explainer -- build <project> <out.mp4> [--aspect 16:9|9:16] [--fps 30]   render a project silently
 //   npm run explainer -- start <style> <project>  an index.html to begin a guide style with (its colours, fonts and rules)
 //   npm run explainer -- start three <project>    an index.html for a Three.js scene of your own (guide: setup/guides/threejs.md)
+//   npm run explainer -- model [<name> <project>]  ready Three.js models (person, car, plane, robot, cat): list them, or copy one into a project
 //   npm run explainer -- still <project> <out.png> [--at 2] [--aspect 16:9|9:16]   one frame of a project, to look at
 //   npm run explainer -- skill                    where the engine's own instructions (SKILL.md) are
 // A "project" is a folder with an index.html written for one video (see SKILL.md, step 3). Voice and music stay with the office's own agents.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { msg } from './lang.mjs';
+import { readPieces, STEP, tooShort } from './readingTime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const engineDir = process.env.EXPLAINER_DIR ?? path.join(root, 'apps', 'render', 'packs', 'explainer-video');
@@ -26,6 +28,7 @@ const indexDir = process.env.PACKS_INDEX_DIR ?? path.join(root, 'workspace', 'pa
 const indexFile = path.join(indexDir, 'explainer.md');
 const extraFile = path.join(root, 'setup', 'explainer', 'extra-styles.json');
 const threeStarter = path.join(root, 'setup', 'three', 'starter.html');
+const modelsDir = path.join(root, 'setup', 'three', 'models');
 export const SOURCE = 'https://github.com/doorlessai/explainer-video.git';
 
 const fail = (text) => { console.error(text); process.exit(1); };
@@ -128,8 +131,8 @@ const aspectOf = (args) => { const aspect = option(args, '--aspect', '16:9'); if
 const run = (file, args) => { const result = spawnSync(process.execPath, [path.join(engineDir, file), ...args], { cwd: engineDir, stdio: 'inherit' }); if (result.status !== 0) process.exit(result.status ?? 1); };
 const absolute = (file) => path.resolve(process.cwd(), file);
 
-/** One frame of a project as a PNG, drawn the same way as the film. */
-async function writeStill(project, output, aspect, at) {
+/** Opens a project the same way as the film is drawn and hands the page to `work`. */
+async function withPage(project, aspect, work) {
   const load = (file) => import(pathToFileURL(path.join(engineDir, 'core', 'render', file)).href);
   const [{ launchHeadlessBrowser, resolveTargetUrl }, { startStaticServer }] = await Promise.all([load('browser.mjs'), load('server.mjs')]);
   const target = resolveTargetUrl(project, '', engineDir);
@@ -142,15 +145,62 @@ async function writeStill(project, output, aspect, at) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${server.baseUrl}${target.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1`, { waitUntil: 'networkidle', timeout: 30_000 });
     try { await page.waitForFunction(() => window.READY === true, null, { timeout: 20_000 }); } catch { throw new Error(errors.join('\n') || 'The page never became ready (st.start missing?)'); }
-    await page.evaluate((second) => window.seekTo(second), at);
-    await page.screenshot({ path: output });
+    const result = await work(page);
     if (errors.length) throw new Error(errors.join('\n'));
+    return result;
   } finally {
     await browser.close();
     server.close?.();
     server.server?.close?.();
   }
 }
+
+/** One frame of a project as a PNG. */
+const writeStill = (project, output, aspect, at) => withPage(project, aspect, async (page) => {
+  await page.evaluate((second) => window.seekTo(second), at);
+  await page.screenshot({ path: output });
+});
+
+/** Every piece of writing of a project with the time it is on screen. */
+const readProject = (project, aspect) => withPage(project, aspect, async (page) => readPieces(await page.evaluate((step) => {
+  const looks = [];
+  for (let index = 0; index * step < window.DUR; index += 1) {
+    const { width, height, texts } = window.__EXPLAINER_READCHECK__(index * step);
+    looks.push({ width, height, texts });
+  }
+  return looks;
+}, STEP)));
+
+const printShort = (found, aspect) => {
+  for (const { text, from, shown, needed } of found) console.log(msg(
+    `[${aspect}] Yazı okunacak kadar kalmıyor: "${text.slice(0, 60)}" ${from}. saniyede ${shown} sn görünüyor, en az ${needed} sn gerekir. Daha uzun tut ya da kısalt.`,
+    `[${aspect}] Writing is gone too soon: "${text.slice(0, 60)}" at ${from}s is shown for ${shown}s and needs ${needed}s. Hold it longer or shorten it.`));
+};
+
+async function checkReading(project, aspects) {
+  let found = 0;
+  for (const aspect of aspects) {
+    const pieces = await readProject(project, aspect);
+    const short = tooShort(pieces);
+    found += short.length;
+    printShort(short, aspect);
+    if (!short.length) console.log(pieces.length
+      ? msg(`[${aspect}] Okuma süresi: ${pieces.length} yazının hepsi yeterince kalıyor.`, `[${aspect}] Reading time: all ${pieces.length} pieces of writing stay long enough.`)
+      : msg(`[${aspect}] Okuma süresi: st.drawText ile çizilmiş yazı yok, ölçülmedi.`, `[${aspect}] Reading time: no writing drawn with st.drawText, not measured.`));
+  }
+  return found === 0;
+}
+
+/** Leaves the reading times next to the project for the render's check. A clip is not refused for them. */
+async function noteReading(project, aspect, clip) {
+  const pieces = await readProject(project, aspect);
+  writeFileSync(path.join(project, 'reading.json'), `${JSON.stringify({ clip: path.relative(project, clip).split(path.sep).join('/'), aspect, pieces }, null, 2)}\n`);
+  printShort(tooShort(pieces), aspect);
+}
+
+/** The ready models with the first line of their file. */
+export const models = () => readdirSync(modelsDir).filter((name) => name.endsWith('.js')).sort()
+  .map((name) => ({ id: name.slice(0, -3), about: readFileSync(path.join(modelsDir, name), 'utf8').split('\n')[0].replace(/^\/\/ /, '') }));
 
 function addEngine() {
   if (!existsSync(path.join(engineDir, '.git'))) {
@@ -212,6 +262,18 @@ function main(argv) {
       console.log(page);
       return;
     }
+    case 'model': {
+      const [id, project] = args;
+      if (!id) { for (const model of models()) console.log(`${model.id} - ${model.about}`); return; }
+      if (!models().some((model) => model.id === id) || !project) fail(msg(`Biçim: model <${models().map((model) => model.id).join('|')}> <proje klasörü>`, `Use: model <${models().map((model) => model.id).join('|')}> <project folder>`));
+      const file = path.join(absolute(project), `${id}.js`);
+      if (existsSync(file)) fail(msg(`Zaten var: ${file}`, `Already there: ${file}`));
+      mkdirSync(path.dirname(file), { recursive: true });
+      copyFileSync(path.join(modelsDir, `${id}.js`), file);
+      const name = `create${id[0].toUpperCase()}${id.slice(1)}`;
+      console.log(`${file}\nimport { ${name} } from "./${id}.js";\n${readFileSync(file, 'utf8').split('\n').filter((line) => line.startsWith('//')).map((line) => line.replace(/^\/\/ ?/, '')).join('\n')}`);
+      return;
+    }
     case 'still': {
       need();
       const [project, out] = args;
@@ -235,7 +297,9 @@ function main(argv) {
     case 'check': {
       need();
       if (!args[0] || !existsSync(absolute(args[0]))) fail(msg('Proje klasörü bulunamadı.', 'Project folder not found.'));
-      run(path.join('core', 'render', 'readcheck.mjs'), [absolute(args[0]), '--aspect', aspectOf(rest)]);
+      const aspect = aspectOf(rest);
+      run(path.join('core', 'render', 'readcheck.mjs'), [absolute(args[0]), '--aspect', aspect]);
+      checkReading(absolute(args[0]), aspect === 'both' ? ['16:9', '9:16'] : [aspect]).then((ok) => process.exit(ok ? 0 : 1), (error) => fail(error.message));
       return;
     }
     case 'build': {
@@ -245,6 +309,7 @@ function main(argv) {
       mkdirSync(path.dirname(absolute(out)), { recursive: true });
       // No --with-voice: the narration is made by the voice artist, the clip stays silent b-roll.
       run(path.join('core', 'build-film.mjs'), [absolute(project), '--aspect', aspectOf(rest), '--fps', option(rest, '--fps', '30'), '--out', absolute(out)]);
+      if (aspectOf(rest) !== 'both') noteReading(absolute(project), aspectOf(rest), absolute(out)).then(() => process.exit(0), (error) => { console.log(msg(`Okuma süresi ölçülemedi: ${error.message}`, `Reading time could not be measured: ${error.message}`)); process.exit(0); });
       return;
     }
     case 'skill':
