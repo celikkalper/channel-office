@@ -14,24 +14,27 @@ export interface LiveJob { info: JobInfo; office: OfficeState }
 export interface ChannelVideo { slug: string; title: string; status: 'idea' | 'production' | 'ready' | 'uploaded' }
 export interface Channel { slug: string; name: string; logo: string | null; connected: boolean; videoCount: number; videos: ChannelVideo[] }
 /** Everything the office server knows: this folder's channels and tool, and each job with its own desks, feed and approvals. */
-export interface LiveOffice { platform: Platform; channels: Channel[]; jobs: LiveJob[]; lobby: OfficeState; clients: LiveClient[] }
+export interface LiveOffice { platform: Platform; channels: Channel[]; jobs: LiveJob[]; lobby: OfficeState; clients: LiveClient[]; news: News }
+/** A newer version on GitHub, and Obsidian notes that were changed on both sides. */
+export interface News { newVersion: string | null; notesToCompare: string[] }
+const newsOf = (message: Partial<News>): News => ({ newVersion: message.newVersion ?? null, notesToCompare: message.notesToCompare ?? [] });
 
 export type LiveMessage =
-  | { type: 'snapshot'; platform: Platform; channels: Channel[]; jobs: (JobInfo & { events: TimedEvent[] })[]; lobby: TimedEvent[]; clients: LiveClient[] }
-  | { type: 'office'; platform: Platform; channels: Channel[] }
+  | { type: 'snapshot'; platform: Platform; channels: Channel[]; jobs: (JobInfo & { events: TimedEvent[] })[]; lobby: TimedEvent[]; clients: LiveClient[] } & Partial<News>
+  | { type: 'office'; platform: Platform; channels: Channel[] } & Partial<News>
   | { type: 'event'; jobId: string; event: TimedEvent }
   | { type: 'job'; job: JobInfo }
   | { type: 'closed'; jobId: string }
   | { type: 'clients'; clients: LiveClient[] };
 
-export const createLiveOffice = (): LiveOffice => ({ platform: 'claude', channels: [], jobs: [], lobby: createOfficeState(), clients: [] });
+export const createLiveOffice = (): LiveOffice => ({ platform: 'claude', channels: [], jobs: [], lobby: createOfficeState(), clients: [], news: newsOf({}) });
 const replay = (events: TimedEvent[]) => events.reduce(applyEvent, createOfficeState());
 
 export function applyLive(state: LiveOffice, message: LiveMessage): LiveOffice {
   switch (message.type) {
     case 'snapshot':
-      return { platform: message.platform, channels: message.channels, jobs: message.jobs.map(({ events, ...info }) => ({ info, office: replay(events) })), lobby: replay(message.lobby), clients: message.clients };
-    case 'office': return { ...state, platform: message.platform, channels: message.channels };
+      return { platform: message.platform, channels: message.channels, jobs: message.jobs.map(({ events, ...info }) => ({ info, office: replay(events) })), lobby: replay(message.lobby), clients: message.clients, news: newsOf(message) };
+    case 'office': return { ...state, platform: message.platform, channels: message.channels, news: newsOf(message) };
     case 'event':
       if (message.jobId === lobbyId) return { ...state, lobby: applyEvent(state.lobby, message.event) };
       return { ...state, jobs: state.jobs.map((job) => (job.info.id === message.jobId ? { ...job, office: applyEvent(job.office, message.event) } : job)) };

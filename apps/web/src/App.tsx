@@ -126,6 +126,7 @@ export function App() {
   const prompts = live ? livePrompts : samplePrompts;
   const setPrompts = live ? setLivePrompts : setSamplePrompts;
   const narrow = useNarrow();
+  const [showUpdate, setShowUpdate] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   /** Brings the panel into view: it scrolls on its own beside the scene, with the page on small screens. */
   const showPanel = () => {
@@ -197,6 +198,7 @@ export function App() {
               ))}
             </div>
             <a className="version" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
+            {live && liveAll.news.newVersion && <button type="button" className="new-version" onClick={() => { setShowUpdate(true); setSelected(null); setView('office'); setMenuOpen(false); showPanel(); }}>{s.newVersion(liveAll.news.newVersion)}</button>}
           </div>
         </header>
         {live && <ChannelTabs tabs={tabs} selected={channelTab.key} onSelect={(key) => choose({ channel: key, job: null })} />}
@@ -237,6 +239,25 @@ export function App() {
         ) : (
         <>
         {!selected && approvalCard}
+        {!selected && live && showUpdate && liveAll.news.newVersion && (
+          <section className="update-help">
+            <h2>{s.newVersion(liveAll.news.newVersion)}</h2>
+            <p>{s.updateHelp}</p>
+            <pre><code>npm run update</code></pre>
+            <p>{s.updateKeeps}</p>
+            <div className="actions">
+              <a href={`https://github.com/celikkalper/framecrew/releases/tag/v${liveAll.news.newVersion}`} target="_blank" rel="noreferrer">{s.whatsNew}</a>
+              <button type="button" onClick={() => setShowUpdate(false)}>{s.closeNotice}</button>
+            </div>
+          </section>
+        )}
+        {!selected && live && liveAll.news.notesToCompare.length > 0 && (
+          <section className="notes-help">
+            <h2>{s.notesCompare}</h2>
+            <p>{s.notesCompareHelp}</p>
+            <ul>{liveAll.news.notesToCompare.slice(0, 5).map((note) => <li key={note}>{note}</li>)}</ul>
+          </section>
+        )}
         {!selected && !office.approval && live && liveJob?.info.unheard && <section className="unheard" role="status"><h2>{s.decisionKept}</h2><p>{s.decisionKeptHelp}</p></section>}
         {live && !office.jobTitle && !selected && channelTab.channel && <ChannelSummary channel={channelTab.channel} />}
         {(!office.jobTitle || office.jobFinished) && !selected && (live

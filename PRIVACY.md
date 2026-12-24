@@ -20,6 +20,8 @@ It only uses these permissions for actions the user approves.
 
 Nothing. Framecrew does not send YouTube or Google data to the developer or to any third party. Data goes only between the user's computer and Google's YouTube API.
 
+While the office is open it asks GitHub a few times a day which version is the newest. Nothing about the user is sent with that question (GitHub sees the IP address, as with any visit). `"updateCheck": false` in `workspace/office.config.json` turns it off.
+
 ## Revoking access
 
 The user can remove access at any time at https://myaccount.google.com/permissions or by deleting the files in `~/.channel-office/`.
@@ -32,4 +34,4 @@ Open an issue at https://github.com/celikkalper/framecrew/issues
 
 # Gizlilik Politikası (Türkçe özet)
 
-Framecrew yalnızca kullanıcının kendi bilgisayarında çalışır; sunucusu yoktur ve geliştiriciye hiçbir veri gitmez. Google izin anahtarları kullanıcının bilgisayarında (`~/.channel-office/`) saklanır, hiçbir yere gönderilmez. Veriler yalnızca kullanıcının bilgisayarı ile Google'ın YouTube API'si arasında dolaşır. Erişim, https://myaccount.google.com/permissions adresinden istenildiği zaman kaldırılabilir.
+Framecrew yalnızca kullanıcının kendi bilgisayarında çalışır; sunucusu yoktur ve geliştiriciye hiçbir veri gitmez. Google izin anahtarları kullanıcının bilgisayarında (`~/.channel-office/`) saklanır, hiçbir yere gönderilmez. Veriler yalnızca kullanıcının bilgisayarı ile Google'ın YouTube API'si arasında dolaşır. Ofis açıkken günde birkaç kez GitHub'a en yeni sürümü sorar; bu sırada kullanıcıya ait bilgi gönderilmez ve `workspace/office.config.json` içinde `"updateCheck": false` ile kapatılabilir. Erişim, https://myaccount.google.com/permissions adresinden istenildiği zaman kaldırılabilir.

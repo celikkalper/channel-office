@@ -76,12 +76,15 @@ Sonra Claude Desktop'ta:
 
 ## Güncelleme
 
+Yeni sürüm çıkınca ofis ekranı haber verir. Windows'ta `update-office.cmd` dosyasına çift tıkla ya da şunu çalıştır:
+
 ```bash
-git pull --no-edit
-npm run setup          # Explainer Video motorunu da kurar
+npm run update
 ```
 
-Sonra Claude Code'da `Ofisi güncelle` de ve yeni bir sohbet aç. Gemini CLI / Antigravity kullananlar `npm run setup:gemini` / `npm run setup:antigravity` / `npm run setup:codex` komutunu da yeniden çalıştırır.
+Ofisi kapatır, yeni sürümü uygular, gerekenleri kurar ve ofisi yeniden açar. Senin (ya da bir ajanın) klasörde yaptığı değişiklikler korunur; yeni sürüm aynı satırları değiştiriyorsa hiçbir şey uygulanmaz ve dosyaların adı söylenir. Sonra Claude Code'da `Ofisi güncelle` de ve yeni bir sohbet aç; Gemini CLI, Antigravity ve Codex'in dosyalarını güncelleme kendisi yeniler, yalnızca yeni sohbet aç.
+
+1.13.0'dan eski bir sürümden mi geliyorsun (onda `npm run update` yok)? Bir kez: `npm run office:stop`, `git stash`, `git pull --no-edit`, `git stash pop`, `npm run setup`, diğer araçlar için de `npm run setup:gemini` / `setup:antigravity` / `setup:codex`. (`git stash` ve `git stash pop` yalnızca dosya değiştirdiysen gerekir.)
 
 ## Sağlayıcılar
 
@@ -134,7 +137,7 @@ Senaryo yazarı her videoyu planlar (`treatment.md`: açılış tipi, yapı, tem
 - **Daha hızlı render:** `npm run render -- <video klasörü> --draft` (yarım boyut, kontrol için); kurgu şablonu bir kez derlenir ve yeniden kullanılır. Varsayılan olarak render işlemcinin yarısını düşük öncelikle kullanır, sen çalışmaya devam edersin; `workspace/office.config.json` içine `"render": { "cores": 8, "priority": "normal", "gpu": true }` yazarsan hızlanır. `gpu` açıkken ekran kartı çizer ve kodlar; olmazsa render kendiliğinden işlemciyle biter.
 - **Süreler:** her işin sonunda ofis hangi aşama ve ajanın en çok sürdüğünü söyler (`timings.json`).
 - **Hafıza:** her kanalın `memory.md` dosyası kalıcı kararlarını tutar ve her işin başında okunur.
-- **Obsidian (isteğe bağlı):** `workspace/office.config.json` içine `"obsidian": { "vault": "<kasan>" }` yaz (ya da `Ofis ayarları` de), sonra `npm run notes -- sync` notları kasanla iki yönlü eşitler.
+- **Obsidian (isteğe bağlı):** `workspace/office.config.json` içine `"obsidian": { "vault": "<kasan>" }` yaz (ya da `Ofis ayarları` de), açık ofis notları iki dakikada bir kasanla iki yönlü eşitler. `npm run notes -- sync` hemen eşitler; `vault` yanına `"autoSync": false` yazarsan otomatik eşitleme kapanır. Bir tarafta silinen not diğer tarafta kalır. İki ofis varsa klasör adları farklı olmalı: `"folder": "Framecrew-Claude"`.
 
 ## Gemini CLI ve Antigravity
 

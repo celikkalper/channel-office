@@ -50,7 +50,7 @@ const version = (() => { try { return JSON.parse(readFileSync(path.join(projectR
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore() } = {}) {
+export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore(), news = () => ({}) } = {}) {
   // A single store (tests) becomes the lobby of a hub that is not written to disk.
   const hub = source instanceof OfficeHub ? source : new OfficeHub({ lobby: source });
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
@@ -66,7 +66,7 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
   const settingsPlatform = (asked) => toPlatform(platforms.includes(asked) ? asked : readConfig(configFile).platform);
   let screens = 0;
   // The channels of this folder and the AI tool it is set up for, for the screen. Looked up again regularly and sent when changed.
-  const place = () => ({ type: 'office', platform: toPlatform(readConfig(configFile).platform), channels: listChannels(channelsRoot) });
+  const place = () => ({ type: 'office', platform: toPlatform(readConfig(configFile).platform), channels: listChannels(channelsRoot), ...news() });
   let sentPlace = '';
   const sendPlace = () => {
     const current = place();

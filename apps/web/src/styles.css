@@ -31,6 +31,13 @@ h1 { font-size: clamp(16px, 5.1vw, 20px); line-height: 1.1; font-weight: 800; le
 .menu { display: none; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .menu[data-open='true'] { display: flex; }
 .version { font-size: 14px; font-weight: 600; color: inherit; opacity: .8; text-decoration: none; padding: 10px 4px; }
+.new-version { background: var(--call) !important; color: #fff !important; font-weight: 650; }
+.update-help p, .notes-help p { margin-top: 8px; color: var(--soft); }
+.update-help .actions { align-items: center; gap: 16px; }
+.update-help a { color: inherit; font-weight: 600; }
+.update-help .actions button { flex: none; }
+.update-help pre { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--hover); overflow-x: auto; }
+.notes-help ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; overflow-wrap: anywhere; }
 .version:hover, .version:focus-visible { opacity: 1; text-decoration: underline; }
 .sample { font-size: 13px; padding: 3px 9px; border-radius: 7px; background: var(--work-bg); color: var(--work); font-weight: 600; }
 .tool-picker { --tool: #a34c2c; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--tool); color: #fff; font-weight: 650; }

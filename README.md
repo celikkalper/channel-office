@@ -76,12 +76,15 @@ The first video edit downloads a browser for Remotion once, so it takes longer.
 
 ## Updating
 
+The office screen says so when there is a new version. On Windows double-click `update-office.cmd`, or run:
+
 ```bash
-git pull --no-edit
-npm run setup          # also installs the Explainer Video engine
+npm run update
 ```
 
-Then say `Update office` in Claude Code and open a new chat. Gemini CLI / Antigravity users also run `npm run setup:gemini` / `npm run setup:antigravity` / `npm run setup:codex` again.
+It closes the office, applies the new version, installs what is needed and opens the office again. Changes you (or an agent) made in the folder are kept; if the new version changes the same lines, nothing is applied and the files are named. Then say `Update office` in Claude Code and open a new chat; for Gemini CLI, Antigravity and Codex the files are refreshed by the update itself, only open a new chat.
+
+Coming from a version before 1.13.0 (it has no `npm run update` yet)? Once: `npm run office:stop`, `git stash`, `git pull --no-edit`, `git stash pop`, `npm run setup`, and for the other tools `npm run setup:gemini` / `setup:antigravity` / `setup:codex`. (`git stash` and `git stash pop` only matter if you changed files.)
 
 ## Providers
 
@@ -134,7 +137,7 @@ The scriptwriter plans each video (`treatment.md`: hook type, structure, pacing,
 - **Faster renders:** `npm run render -- <video folder> --draft` (half size, for checking); the edit template is built once and reused. By default a render uses half of the processor at low priority, so you can keep working; `"render": { "cores": 8, "priority": "normal", "gpu": true }` in `workspace/office.config.json` makes it faster. With `gpu` the graphics card draws and encodes; if it fails, the render falls back to the processor by itself.
 - **Timings:** at the end of every job the office says which stages and agents took longest (`timings.json`).
 - **Memory:** each channel's `memory.md` holds your standing decisions and is read at the start of every job.
-- **Obsidian (optional):** set `"obsidian": { "vault": "<your vault>" }` in `workspace/office.config.json` (or say "Ofis ayarları"), then `npm run notes -- sync` keeps the notes in your vault both ways.
+- **Obsidian (optional):** set `"obsidian": { "vault": "<your vault>" }` in `workspace/office.config.json` (or say "Ofis ayarları"), and the open office keeps the notes in your vault both ways, every two minutes. `npm run notes -- sync` does it at once; `"autoSync": false` next to `vault` turns the automatic sync off. A note deleted on one side stays on the other. Two offices need two names: `"folder": "Framecrew-Claude"`.
 
 ## Gemini CLI and Antigravity
 

@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.13.0
+
+- **`npm run update`** (or double-click `update-office.cmd` on Windows): closes the office, applies the newest version, installs what is needed, refreshes the files of Gemini CLI, Antigravity or Codex, and opens the office again. Changes made in the folder are kept. If the new version changes the same lines, the folder stays as it was and the files are named. It does not start while a video renders.
+- **"New version" on the office screen** when there is one, with how to update (`"updateCheck": false` turns the question to GitHub off).
+- **Obsidian notes sync by themselves:** the open office does it every two minutes instead of only at the start and end of a job. A note somebody is still writing waits for the next round.
+- A note deleted (or renamed) on one side no longer comes back from the other. A second conflict on the same note no longer overwrites the first saved copy, and the screen lists the copies left to compare.
+- Coming from an older version: see "Updating" in the README; from now on one command is enough.
+
 ## 1.12.1
 
 - **Time left counts down:** the render bar runs every second instead of standing still until the next percent. Setting the sound and measuring after 100% has its own line, and a render that was closed partway says so instead of waiting for ever.
