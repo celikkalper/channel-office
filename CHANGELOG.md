@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.16.2
+
+- The AI tool at the top of the office screen is a label now, not a menu: the setup command of the tool decides it, so it can no longer be changed by accident.
+
 ## 1.16.1
 
 - The website moved to a repository of its own, so it is no longer part of a download or clone of the office.

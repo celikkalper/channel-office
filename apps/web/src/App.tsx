@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 import { applyEvent, createOfficeState } from './domain/officeState';
 import { applyLive, calendarTab, createLiveOffice, lobbyId, onScreen, type ChannelTab, type Choice, type LiveJob } from './live/liveJobs';
 import { CalendarView } from './ui/CalendarView';
-import { ChannelSummary, ChannelTabs, CloseJob, JobPicker, platformNames, ToolPicker } from './ui/ChannelTabs';
-import { canUseLive, closeJob, connectLive, loadConfig, saveLanguage, savePlatform, sendDecision, type LiveStatus } from './live/liveConnection';
+import { ChannelSummary, ChannelTabs, CloseJob, JobPicker, platformNames, ToolBadge } from './ui/ChannelTabs';
+import { canUseLive, closeJob, connectLive, loadConfig, saveLanguage, sendDecision, type LiveStatus } from './live/liveConnection';
 import type { OfficeState } from './domain/officeState';
 import { SampleRunner } from './domain/sampleRunner';
 import { sampleChannels, sampleJobChannel, sampleSource } from './domain/sampleChannels';
@@ -202,7 +202,7 @@ export function App() {
         <header className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-extrabold tracking-tight lg:text-xl">{s.appName}</h1>
           {live
-            ? <ToolPicker platform={liveAll.platform} connected={liveAll.clients.length > 0} onChange={(platform) => void savePlatform(platform).catch(() => {})} />
+            ? <ToolBadge platform={liveAll.platform} connected={liveAll.clients.length > 0} />
             : <span className="rounded-md bg-work-bg px-2 py-0.5 text-xs font-semibold text-work">{s.sampleData}</span>}
           <Button className="ml-auto lg:hidden" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>{s.menu}</Button>
           <div id="menu" className={cn('w-full flex-wrap items-center gap-2 lg:ml-auto lg:flex lg:w-auto', menuOpen ? 'flex' : 'hidden')}>

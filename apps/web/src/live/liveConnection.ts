@@ -89,10 +89,6 @@ export async function refreshCalendar(): Promise<{ results: RefreshResult[]; cal
   return response.json();
 }
 
-export async function savePlatform(platform: Platform) {
-  await fetch(`${serverUrl}/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform }) });
-}
-
 export async function saveLanguage(language: 'tr' | 'en') {
   const response = await fetch(`${serverUrl}/config`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language }),

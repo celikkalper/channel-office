@@ -13,17 +13,15 @@ export const platformNames: Record<Platform, string> = { claude: 'Claude', gemin
 
 const platformColours: Record<Platform, string> = { claude: 'bg-[#a34c2c]', gemini: 'bg-[#6a45c4]', antigravity: 'bg-[#2559b8]', codex: 'bg-[#0f6b57]' };
 
-/** The AI tool this office folder is set up for. Changing it changes the model names in the agent settings. */
-export function ToolPicker({ platform, connected, onChange }: { platform: Platform; connected: boolean; onChange: (platform: Platform) => void }) {
+/** The AI tool this office folder is set up for. Only shown: the tool's setup command decides it. */
+export function ToolBadge({ platform, connected }: { platform: Platform; connected: boolean }) {
   const s = t();
+  const state = connected ? s.toolConnected : s.toolNotConnected;
   return (
-    <label className={cn('flex min-h-9 items-center gap-1.5 rounded-md pr-1 pl-2.5 font-semibold text-white lg:min-h-8', platformColours[platform])} title={connected ? s.toolConnected : s.toolNotConnected}>
+    <span className={cn('flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap text-white', platformColours[platform])} title={`${s.toolLabel}: ${platformNames[platform]} (${state})`}>
       <i aria-hidden="true" className={cn('size-2 flex-none rounded-full border-2', connected ? 'border-[#7dffb8] bg-[#7dffb8]' : 'border-white')} />
-      <span className="sr-only">{s.toolLabel} ({connected ? s.toolConnected : s.toolNotConnected})</span>
-      <select className="field-sizing-content min-h-8 max-w-[min(150px,34vw)] text-[13px] text-ellipsis" value={platform} onChange={(event) => onChange(event.target.value as Platform)}>
-        {(Object.keys(platformNames) as Platform[]).map((id) => <option key={id} value={id}>{platformNames[id]}</option>)}
-      </select>
-    </label>
+      <span className="sr-only">{s.toolLabel}: </span>{platformNames[platform]}<span className="sr-only"> ({state})</span>
+    </span>
   );
 }
 
