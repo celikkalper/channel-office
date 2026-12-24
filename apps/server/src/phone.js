@@ -97,8 +97,9 @@ export function createPhone({ configFile, stateFile, calendar = () => ({ channel
     const topic = code();
     const time = now();
     const wanted = chosen && topic ? remindersFor(calendar(), { reminders: chosen.reminders, language: language(), now: time }) : [];
-    // A new code: what the old one still holds is taken back first.
-    const from = state.code ?? topic;
+    // A new code: what the old one still holds is taken back first. Only a fingerprint of the code is kept here, never the code.
+    if (state.code) { state.codeMark = hash(state.code, 16); delete state.code; } // written by 1.18.0
+    const from = [topic, ...(readJson(codeFile())?.previous ?? [])].find((item) => item && hash(item, 16) === state.codeMark) ?? topic;
     const moved = from !== topic;
     const stays = new Set(moved ? [] : wanted.map((item) => item.key));
     const done = { sent: 0, removed: 0 };
@@ -108,7 +109,7 @@ export function createPhone({ configFile, stateFile, calendar = () => ({ channel
         if (sendAt > time) { await call('DELETE', `${server}/${from}/${hash(`${state.office}|${key}`)}`); done.removed += 1; }
         delete state.sent[key];
       }
-      state.code = topic;
+      state.codeMark = topic ? hash(topic, 16) : null;
       for (const { key, sendAt, message } of wanted) {
         const mark = hash(JSON.stringify(message), 16);
         if (state.sent[key]?.mark === mark) continue;
@@ -153,7 +154,7 @@ export function createPhone({ configFile, stateFile, calendar = () => ({ channel
     const saved = config();
     if (on === false) delete saved.phone;
     else if (on || saved.phone) {
-      if (!code() || renew) writeJson(codeFile(), { code: newCode() }, { mode: 0o600 });
+      if (!code() || renew) writeJson(codeFile(), { code: newCode(), previous: [code(), ...(readJson(codeFile())?.previous ?? [])].filter(Boolean).slice(0, 3) }, { mode: 0o600 });
       saved.phone = { reminders: list ?? settings()?.reminders ?? defaultReminders, approvals: typeof approvals === 'boolean' ? approvals : settings()?.approvals ?? true };
     }
     writeJson(configFile, saved);

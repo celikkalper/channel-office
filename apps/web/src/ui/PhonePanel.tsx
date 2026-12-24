@@ -49,6 +49,7 @@ export function PhonePanel({ status, source = phoneSource, onChange }: { status:
               <li>
                 {s.try}
                 <div className="mt-2"><Button disabled={busy} onClick={() => run(source.test().then(({ problem }) => setNote(problem ? { text: s.problem[problem], error: true } : { text: s.sent })))}>{s.test}</Button></div>
+                <Hint>{s.nothing} <a className="font-semibold text-foreground underline" href={`https://ntfy.sh/${details.code}`} target="_blank" rel="noreferrer">{s.look}</a> {s.compare}</Hint>
               </li>
             </ol>
             <p className="min-h-5 text-[13px]" role="status">{note && <span className={note.error ? 'text-primary' : 'text-pass'}>{note.text}</span>}</p>

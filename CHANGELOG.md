@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.18.1
+
+- **Phone notifications:** the code is no longer kept in the office's working file (`workspace/.office/phone.json`, never part of the repository), only in `~/.channel-office/`. The file cleans itself when the office opens.
+- The setup window has a link that shows the sent messages on the computer, and says what to check when nothing arrives.
+
 ## 1.18.0
 
 - **Notifications on your phone:** press "Turn on notifications" in the Calendar tab, install the free ntfy app and type the code (or scan it on Android). No account and no Google settings are needed. The phone reminds you 1 day and 1 hour before every publish time and says how the video stands ("ready, not uploaded"); Instagram and TikTok videos also ring at their time. The times can be changed.

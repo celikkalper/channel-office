@@ -87,9 +87,12 @@ test('two offices use one code without touching each other; a new code moves wha
   two.box.items = [];
   await two.phone.sync();
   assert.equal(one.service.waiting.size, 1);
+  // 1.18.0 kept the code itself in this file.
+  writeFileSync(one.stateFile, JSON.stringify({ ...JSON.parse(readFileSync(one.stateFile, 'utf8')), code: first.code, codeMark: undefined }));
   const next = await one.phone.change({ on: true, renew: true });
   assert.notEqual(next.code, first.code);
   assert.deepEqual([...one.service.waiting.values()].map((item) => item.topic), [next.code]);
+  for (const code of [first.code, next.code]) assert.equal(readFileSync(one.stateFile, 'utf8').includes(code), false, 'the code stays out of the project');
 });
 
 test('a problem is named and the next run finishes the work', async () => {
