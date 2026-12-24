@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Lightbulb, Package, Plus, TriangleAlert, Upload, Wrench, X, type LucideIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -9,7 +9,8 @@ import { t } from '../i18n/strings';
 import { loadCalendar, mediaUrl, refreshCalendar, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
 import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
-import { dayKey, entriesByDay, monthDays, type DayEntry } from './calendarDays';
+import { channelColours } from './channelColours';
+import { dayKey, entriesByDay, groupNotices, monthDays, type DayEntry } from './calendarDays';
 
 const icons: Record<CalendarStatus | 'free', LucideIcon> = {
   idea: Lightbulb, production: Wrench, ready: Package, uploaded: Upload, scheduled: Clock, unconfirmed: CircleHelp, published: Check, notPublic: TriangleAlert, missing: X, free: Plus,
@@ -19,8 +20,6 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <Shape className="inline size-3.5 flex-none" aria-hidden="true" />;
 }
 
-/** Tells channels apart; the icon and its text tell the state. */
-const colours = ['#7a4fd0', '#0d8a7a', '#c8541d', '#2465c7', '#b8337f', '#5c7f12', '#a07207', '#546a75'];
 const box = 'block gap-0 p-3.5 shadow-none';
 const frame = 'mx-3 mb-3 grid content-start gap-3 lg:mx-0 lg:mb-0 lg:grid-cols-[minmax(0,1fr)_clamp(290px,25vw,380px)] lg:overflow-y-auto lg:px-4 lg:pb-4 lg:[grid-area:2/1/4/3] lg:[scrollbar-width:thin]';
 const swatch = 'size-2.5 flex-none rounded-[3px]';
@@ -41,10 +40,7 @@ function noticeText(notice: CalendarNotice): string {
     case 'overdue': return s.notice.overdue(title, when);
     case 'soon': return s.notice.soon(title, when, s.status[notice.status ?? 'idea']);
     case 'clash': return s.notice.clash(title, when, notice.other ?? '');
-    case 'noDate': return s.notice.noDate(title);
-    case 'unconfirmed': return s.notice.unconfirmed(notice.count ?? 1, notice.connected ?? true);
-    case 'emptySlot': return s.notice.emptySlot(when);
-    case 'noRhythm': return s.notice.noRhythm;
+    default: return '';
   }
 }
 
@@ -81,7 +77,7 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   const days = useMemo(() => (data ? entriesByDay(data, hidden, shorts) : new Map<string, DayEntry[]>()), [data, hidden, shorts]);
   if (!data) return <main className={frame}>{error ? <Notice error role="alert">{s.loadFailed}</Notice> : <Empty>…</Empty>}</main>;
 
-  const colour = Object.fromEntries(data.channels.map((channel, index) => [channel.slug, { '--channel': colours[index % colours.length] } as CSSProperties]));
+  const colour = channelColours(data.channels);
   const nameOf = (slug: string) => data.channels.find((channel) => channel.slug === slug)?.name ?? slug;
   const lastCheck = data.items.map((item) => item.checkedAt).filter((value): value is string => Boolean(value)).sort().at(-1);
   const refresh = () => {
@@ -96,10 +92,14 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   const move = (step: number) => { const next = new Date(shown.year, shown.month + step, 1); setShown({ year: next.getFullYear(), month: next.getMonth() }); };
   const asList = narrow || view === 'list';
   const cells = monthDays(shown.year, shown.month);
+  const today = dayKey(now);
+  /** Weeks with nothing in them are drawn thin, so the full ones are in sight. */
+  const quiet = (index: number) => { const week = cells.slice(index - (index % 7), index - (index % 7) + 7); return !week.some((day) => days.has(dayKey(day)) || dayKey(day) === today); };
   const inMonth = cells.filter((day) => day.getMonth() === shown.month);
   const busy = inMonth.filter((day) => days.has(dayKey(day)));
   const undated = data.items.filter((item) => !item.at && !hidden.has(item.channel) && (shorts || !item.short));
-  const notices = data.attention.filter((notice) => !hidden.has(notice.channel));
+  const { urgent, groups } = groupNotices(data.attention.filter((notice) => !hidden.has(notice.channel)));
+  const itemOf = (notice: CalendarNotice) => data.items.find((item) => item.id === notice.id);
   const toggle = (slug: string) => setHidden((before) => { const next = new Set(before); if (!next.delete(slug)) next.add(slug); return next; });
 
   const entry = ({ at, channel, item }: DayEntry, full: boolean) => (item ? (
@@ -139,7 +139,7 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
             {!busy.length && <li><Empty>{s.nothing}</Empty></li>}
             {busy.map((day) => (
               <li key={dayKey(day)} className="grid gap-1.5">
-                <h3 className={cn('text-sm font-semibold', dayKey(day) === dayKey(now) && 'text-primary')}>{format(day, { day: 'numeric', month: 'long', weekday: 'long' })}</h3>
+                <h3 className={cn('text-sm font-semibold', dayKey(day) === today && 'text-primary')}>{format(day, { day: 'numeric', month: 'long', weekday: 'long' })}</h3>
                 {days.get(dayKey(day))!.map((item) => entry(item, true))}
               </li>
             ))}
@@ -147,12 +147,12 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
         ) : (
           <div className="grid grid-cols-7 border-t border-l">
             {cells.slice(0, 7).map((day) => <b key={day.getDay()} className="border-r border-b px-2 py-1 text-xs font-semibold text-muted-foreground">{format(day, { weekday: 'short' })}</b>)}
-            {cells.map((day) => {
+            {cells.map((day, index) => {
               const all = days.get(dayKey(day)) ?? [];
               const fits = all.length > 4 ? all.slice(0, 3) : all;
               return (
-                <div key={dayKey(day)} className={cn('flex min-h-24 flex-col gap-1 border-r border-b p-1', day.getMonth() !== shown.month && 'bg-muted')}>
-                  <time className={cn('self-start rounded px-1 text-xs', dayKey(day) === dayKey(now) ? 'bg-foreground px-1.5 font-semibold text-background' : 'text-muted-foreground')} dateTime={dayKey(day)}>{day.getDate()}</time>
+                <div key={dayKey(day)} className={cn('flex flex-col gap-1 border-r border-b p-1', !quiet(index) && 'min-h-24', day.getMonth() !== shown.month && 'bg-muted', dayKey(day) === today && 'ring-2 ring-foreground ring-inset')}>
+                  <time className={cn('self-start rounded px-1 text-xs', dayKey(day) === today ? 'bg-foreground px-1.5 font-semibold text-background' : 'text-muted-foreground')} dateTime={dayKey(day)}>{dayKey(day) === today ? `${day.getDate()} ${s.today}` : day.getDate()}</time>
                   {fits.map((item) => entry(item, false))}
                   {fits.length < all.length && <button type="button" className="px-1.5 text-left text-xs underline" onClick={() => setView('list')}>{s.more(all.length - fits.length)}</button>}
                 </div>
@@ -175,17 +175,35 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
         </Card>
         <Card className={box}>
           <Title>{s.attention}</Title>
-          {!notices.length && <Hint>{s.allGood}</Hint>}
-          <ul className="mt-1.5 text-[13px] leading-snug">
-            {notices.map((notice) => {
-              const item = data.items.find((candidate) => candidate.id === notice.id);
-              const inside = <><i aria-hidden="true" className={cn(swatch, 'mt-1 bg-channel')} /><span><strong className="block font-semibold">{nameOf(notice.channel)}</strong>{noticeText(notice)}</span></>;
-              return (
-                <li key={`${notice.kind}-${notice.channel}-${notice.id ?? ''}`} style={colour[notice.channel]} className="border-t first:border-0">
-                  {item ? <button type="button" className="flex w-full gap-2.5 py-2 text-left hover:underline" onClick={() => setOpen(item)}>{inside}</button> : <div className="flex gap-2.5 py-2">{inside}</div>}
+          {!urgent.length && !groups.length && <Hint>{s.allGood}</Hint>}
+          {urgent.length > 0 && (
+            <ul className="mt-2.5 grid gap-1.5 text-[13px] leading-snug">
+              {urgent.map((notice) => (
+                <li key={`${notice.kind}-${notice.id}`}>
+                  <button type="button" className="w-full rounded-md border border-primary px-2.5 py-2 text-left hover:bg-accent" onClick={() => setOpen(itemOf(notice) ?? null)}>
+                    <strong className="flex items-center gap-1.5 font-semibold text-primary"><TriangleAlert className="size-3.5 flex-none" aria-hidden="true" />{s.urgent[notice.kind as keyof typeof s.urgent]}<em className="ml-auto font-medium text-muted-foreground not-italic">{nameOf(notice.channel)}</em></strong>
+                    {noticeText(notice)}
+                  </button>
                 </li>
-              );
-            })}
+              ))}
+            </ul>
+          )}
+          <ul className="mt-1 text-[13px] leading-snug">
+            {groups.map(({ kind, notices }) => (
+              <li key={kind} className="border-t py-2.5 first:border-0 last:pb-0">
+                <strong className="block font-semibold">{s.group[kind as keyof typeof s.group]}</strong>
+                <ul className="mt-1 grid gap-1">
+                  {notices.map((notice) => {
+                    const item = itemOf(notice);
+                    const text = kind === 'clash' ? noticeText(notice) : `${nameOf(notice.channel)}${kind === 'unconfirmed' ? `: ${s.videos(notice.count ?? 1)}${notice.connected === false ? ` (${s.notConnected})` : ''}` : kind === 'emptySlot' ? `: ${moment(notice.at!)}` : ''}`;
+                    const inside = <><i aria-hidden="true" className={cn(swatch, 'mt-1 bg-channel')} /><span className="wrap-anywhere">{text}</span></>;
+                    return <li key={`${notice.channel}-${notice.id ?? notice.at ?? ''}`} style={colour[notice.channel]}>{item ? <button type="button" className="flex gap-2 text-left hover:underline" title={nameOf(notice.channel)} onClick={() => setOpen(item)}>{inside}</button> : <span className="flex gap-2">{inside}</span>}</li>;
+                  })}
+                </ul>
+                {kind === 'noRhythm' && <Hint className="mt-1">{s.rhythmHelp}</Hint>}
+                {kind === 'unconfirmed' && notices.some((notice) => notice.connected) && <Hint className="mt-1">{s.confirmHelp}</Hint>}
+              </li>
+            ))}
           </ul>
         </Card>
         {undated.length > 0 && (

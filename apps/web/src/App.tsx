@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Box, LayoutGrid, Moon, Sun } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -196,8 +197,8 @@ export function App() {
               {s.masterPrompt}
               {prompts.activeId && <span className="size-2 rounded-full bg-[#2fa583]" aria-label={s.promptChosen} />}
             </Button>
-            <Button onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</Button>
-            {has3d && <Button onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</Button>}
+            <Button size="icon-sm" title={time === 'day' ? s.toNight : s.toDay} aria-label={time === 'day' ? s.toNight : s.toDay} onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? <Moon /> : <Sun />}</Button>
+            {has3d && <Button size="icon-sm" title={simple ? s.view3d : s.viewSimple} aria-label={simple ? s.view3d : s.viewSimple} onClick={() => setSimple(!simple)}>{simple ? <Box /> : <LayoutGrid />}</Button>}
             <Segmented label={s.languageLabel} value={lang} onChange={changeLang} options={[['tr', 'TR'], ['en', 'EN']] as const} />
             <a className="px-1 py-2 text-xs font-semibold opacity-80 hover:underline hover:opacity-100" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
             {live && liveAll.news.newVersion && <Button variant="default" onClick={() => { setShowUpdate(true); setSelected(null); setView('office'); setMenuOpen(false); showPanel(); }}>{s.newVersion(liveAll.news.newVersion)}</Button>}
@@ -224,7 +225,7 @@ export function App() {
           )}
         </div>
         <RenderBar render={office.render} />
-        <StageStrip office={office} />
+        {!simple && <StageStrip office={office} />}
       </section>
 
       <main className={cn('relative order-2 overflow-hidden lg:order-none lg:h-auto lg:[grid-area:2/1] [&_canvas]:touch-pan-y! lg:[&_canvas]:touch-none!', !simple && 'h-[clamp(270px,82vw,480px)] sm:h-[clamp(380px,60vw,560px)]')}>

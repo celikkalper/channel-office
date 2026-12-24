@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { calendarTab, generalTab, type Channel, type ChannelTab, type LiveJob } from '../live/liveJobs';
 import { mediaUrl, type Platform } from '../live/liveConnection';
 import { t } from '../i18n/strings';
+import { channelColours } from './channelColours';
 import { Hint, Panel, Title } from './kit';
 
 export const platformNames: Record<Platform, string> = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity', codex: 'Codex (ChatGPT)' };
@@ -31,14 +32,15 @@ const tabClass = 'group flex min-h-10 max-w-52 flex-none items-center gap-2 roun
 
 function Logo({ channel, name }: { channel: Channel | null; name: string }) {
   const [broken, setBroken] = useState(false);
-  if (channel?.logo && !broken) return <img className="size-7 flex-none rounded object-cover" src={mediaUrl(channel.logo)} alt="" onError={() => setBroken(true)} />;
-  return <span className={initial} aria-hidden="true">{channel ? name.slice(0, 1).toLocaleUpperCase() : '+'}</span>;
+  if (channel?.logo && !broken) return <img className="size-7 flex-none rounded border-2 border-channel object-cover" src={mediaUrl(channel.logo)} alt="" onError={() => setBroken(true)} />;
+  return <span className={cn(initial, channel && 'bg-channel text-white group-aria-[current]:bg-channel')} aria-hidden="true">{channel ? name.slice(0, 1).toLocaleUpperCase() : '+'}</span>;
 }
 
 /** One tab per channel folder, with what is going on in it. */
 export function ChannelTabs({ tabs, selected, onSelect }: { tabs: ChannelTab[]; selected: string; onSelect: (key: string) => void }) {
   const s = t();
   const current = useRef<HTMLButtonElement>(null);
+  const colour = channelColours(tabs.flatMap((tab) => tab.channel ?? []));
   useEffect(() => { current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [selected]);
   return (
     <nav className="-mx-3 flex gap-1.5 overflow-x-auto p-0.5 px-3 [scrollbar-width:none] lg:mx-0 lg:px-0.5 lg:[scrollbar-width:thin]" aria-label={s.channels}>
@@ -51,7 +53,7 @@ export function ChannelTabs({ tabs, selected, onSelect }: { tabs: ChannelTab[]; 
         const state = tab.waiting ? s.waitingForYou : tab.running ? s.jobStateRunning : tab.key === generalTab ? '' : s.videoCount(tab.channel?.videoCount ?? 0);
         const active = tab.key === selected;
         return (
-          <button key={tab.key} ref={active ? current : undefined} type="button" className={tabClass} aria-current={active ? 'page' : undefined}
+          <button key={tab.key} ref={active ? current : undefined} type="button" className={tabClass} style={colour[tab.key]} aria-current={active ? 'page' : undefined}
             onClick={() => onSelect(tab.key)}>
             <Logo channel={tab.channel} name={name} />
             <span>

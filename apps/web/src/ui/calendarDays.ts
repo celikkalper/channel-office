@@ -1,4 +1,4 @@
-import type { CalendarData, CalendarItem } from '../live/liveConnection';
+import type { CalendarData, CalendarItem, CalendarNotice } from '../live/liveConnection';
 
 export const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -23,4 +23,16 @@ export function entriesByDay(data: CalendarData, hidden: ReadonlySet<string>, sh
     days.set(key, [...(days.get(key) ?? []), entry]);
   }
   return days;
+}
+
+const urgency: CalendarNotice['kind'][] = ['soon', 'overdue', 'notPublic', 'missing'];
+const order: CalendarNotice['kind'][] = ['clash', 'unconfirmed', 'emptySlot', 'noRhythm'];
+
+/** Videos that need an action now, one by one and the nearest first; the rest gathered so that a sentence
+ * is not repeated for every channel. Videos without a date are not here: they have a list of their own. */
+export function groupNotices(notices: CalendarNotice[]): { urgent: CalendarNotice[]; groups: { kind: CalendarNotice['kind']; notices: CalendarNotice[] }[] } {
+  return {
+    urgent: notices.filter((notice) => urgency.includes(notice.kind)).sort((a, b) => urgency.indexOf(a.kind) - urgency.indexOf(b.kind) || (a.at ?? '').localeCompare(b.at ?? '')),
+    groups: order.map((kind) => ({ kind, notices: notices.filter((notice) => notice.kind === kind) })).filter((group) => group.notices.length > 0),
+  };
 }

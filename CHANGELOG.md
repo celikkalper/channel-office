@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.16.0
+
+- **Calendar, "Needs a look":** a video that goes out soon but is not uploaded comes first, in red. The rest is gathered per subject instead of repeating the same sentence for every channel.
+- **Calendar months:** weeks without anything are drawn thin, so the full weeks are in sight; today has a frame and a label.
+- **Channel colours:** a channel has the same colour in its tab and in the calendar. A channel with a logo keeps its logo, framed in that colour.
+- **Top bar:** day/night and 3D/simple view are small icon buttons.
+- **Agents:** only agents that work, wait or need attention show a state; "Idle" is no longer written next to everyone.
+- **Simple view** now also shows all stages of the job, who works on what, and the latest results.
+
 ## 1.15.0
 
 - **Smaller, calmer buttons** on the whole office screen: one small size everywhere, a little taller on phones so they stay easy to tap. Tabs, choices, menus and text boxes follow the same size.
