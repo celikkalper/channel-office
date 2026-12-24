@@ -1,5 +1,5 @@
 import { pick as L } from '../i18n/lang';
-import type { CalendarData, CalendarItem, CalendarStatus } from '../live/liveConnection';
+import type { CalendarData, CalendarItem, CalendarStatus, PhoneChange, PhoneDetails, PhoneStatus } from '../live/liveConnection';
 import type { Channel, ChannelVideo } from '../live/liveJobs';
 
 /** The channel the sample job runs in. */
@@ -36,7 +36,7 @@ export function sampleCalendar(now = new Date()): CalendarData {
       { slug: 'night-trains', name: 'Night Trains', logo: null, connected: true, schedule: rhythm(['sat'], '18:00') },
       { slug: 'old-maps', name: 'Old Maps', logo: null, connected: true, schedule: null },
     ],
-    items, slots: [free],
+    items, slots: [free], phone: samplePhone,
     attention: [
       { kind: 'soon', channel: soon.channel, id: soon.id, title: soon.title, at: soon.at!, status: soon.status },
       { kind: 'emptySlot', ...free }, { kind: 'noRhythm', channel: 'old-maps' },
@@ -54,5 +54,13 @@ export function sampleChannels(): Channel[] {
   });
 }
 
+let samplePhone: PhoneStatus = { on: false };
+const phoneDetails = (): PhoneDetails => ({ ...samplePhone, code: 'framecrew-demo-only' });
 // Kept in the page: the demo must not ask a server.
-export const sampleSource = { load: () => Promise.resolve(sampleCalendar()), refresh: () => { const calendar = sampleCalendar(); return Promise.resolve({ results: calendar.channels.map(({ slug }) => ({ channel: slug, checked: calendar.items.filter((item) => item.channel === slug && ['published', 'scheduled'].includes(item.status)).length })), calendar }); } };
+export const sampleSource = {
+  phone: {
+    load: () => Promise.resolve(phoneDetails()),
+    change: ({ on, reminders, approvals }: PhoneChange) => { samplePhone = on === false ? { on: false } : { on: true, reminders: reminders ?? (samplePhone.on ? samplePhone.reminders : [1440, 60]), approvals: approvals ?? (samplePhone.on ? samplePhone.approvals : true), problem: null }; return Promise.resolve(phoneDetails()); },
+    test: () => Promise.resolve({ problem: null }),
+  },
+  load: () => Promise.resolve(sampleCalendar()), refresh: () => { const calendar = sampleCalendar(); return Promise.resolve({ results: calendar.channels.map(({ slug }) => ({ channel: slug, checked: calendar.items.filter((item) => item.channel === slug && ['published', 'scheduled'].includes(item.status)).length })), calendar }); } };

@@ -138,6 +138,7 @@ Senaryo yazarı her videoyu planlar (`treatment.md`: açılış tipi, yapı, tem
 - **Süreler:** her işin sonunda ofis hangi aşama ve ajanın en çok sürdüğünü söyler (`timings.json`).
 - **Hafıza:** her kanalın `memory.md` dosyası kalıcı kararlarını tutar ve her işin başında okunur.
 - **Takvim:** ofis ekranının ilk sekmesi bütün kanalların yayın tarihlerini, boş yayın günlerini ve ilgilenmen gerekenleri gösterir. Planlarındaki tarihleri almak için bir kez `Takvimi doldur` yaz; `YouTube'dan yenile` yüklenen videoların gerçek durumunu okur, orada hiçbir şeyi değiştirmez.
+- **Telefon bildirimleri:** takvimdeki "Bildirimleri aç" düğmesi; telefonun her yayından önce hatırlatır, onayın beklenince haber verir. Yalnızca ücretsiz ntfy uygulaması ve bir kod gerekir, hesap gerekmez.
 - **Obsidian (isteğe bağlı):** `workspace/office.config.json` içine `"obsidian": { "vault": "<kasan>" }` yaz (ya da `Ofis ayarları` de), açık ofis notları iki dakikada bir kasanla iki yönlü eşitler. `npm run notes -- sync` hemen eşitler; `vault` yanına `"autoSync": false` yazarsan otomatik eşitleme kapanır. Bir tarafta silinen not diğer tarafta kalır. İki ofis varsa klasör adları farklı olmalı: `"folder": "Framecrew-Claude"`.
 
 ## Gemini CLI ve Antigravity

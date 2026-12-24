@@ -49,6 +49,7 @@ The user may type these in either language.
 | Video results | Video sonucu | Video results |
 | Channel plan | Kanal planı | Channel plan |
 | Fill the calendar | Takvimi doldur | Fill the calendar |
+| Turn on phone notifications / Turn off phone notifications | Telefon bildirimlerini aç / Telefon bildirimlerini kapat | Phone notifications |
 | New short: <topic> | Yeni kısa video: <konu> | New short |
 | Shorts from video | Videodan kısalar | Shorts from video |
 
@@ -293,6 +294,17 @@ Brings the dates that already stand in `plan.md` into the calendar tab. For all 
 2. Every idea with a real date that is not published yet: `npm run schedule -- plan "<channel folder>" <YYYY-MM-DD> "<title>"` (add `--time`, `--short` or `--platform instagram|tiktok`, and `--video <folder under videos/>` when its video folder exists). Ideas that only say "week 3" have no date: offer the next free slots (`npm run schedule -- next "<channel folder>" 8`) in that order and plan them only when the user agrees. Never guess a date.
 3. Run `npm run youtube -- refresh`, then tell the user in a few lines what was added per channel and what has no date.
 
+### Phone notifications
+
+Reminders before every publish time and a word when an approval card has waited three minutes, through the free ntfy app. The user can do all of it with "Turn on notifications" in the Calendar tab; in the chat:
+
+1. Say in two sentences what it does: no account, only an app and a code; the messages (channel, video title, time) go through the open-source service ntfy.sh, and whoever knows the code can read them. Turn it on only after their yes.
+2. `npm run phone -- on` prints the code and the steps for the phone; pass them on. In a second office folder on the same computer the code is the same, so nothing has to be done on the phone again.
+3. When they have subscribed, `npm run phone -- test`. Nothing arrives? Notifications allowed for the app, the code typed exactly; on Android "Instant delivery" for the topic helps against delays.
+4. `npm run phone -- reminders 1d,1h` changes how early it reminds, `approvals off` leaves the cards out, `new-code` makes a new code if somebody learned the old one, `off` takes back what is planned.
+
+ntfy keeps a message for up to three days, so reminders come with the computer off as long as the office was open in the three days before. Changes reach the phone while the office is open.
+
 ### New short
 
 A vertical video (YouTube Shorts, Instagram Reels, TikTok) made on its own. Stages as in "New video", without the idea stages if the user gave the topic.
@@ -344,4 +356,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen (React, Tailwind CSS, shadcn/ui components in `src/components/ui`; colours in `src/styles.css`), `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|config "<channel folder>"`, `npm run videos -- list|tidy|share|posted`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|config "<channel folder>"`, `npm run videos -- list|tidy|share|posted`, `npm run phone -- on|off|status|test|reminders|approvals|new-code`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.

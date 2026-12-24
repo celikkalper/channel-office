@@ -24,6 +24,15 @@ const tr = {
   videoCount: (count: number) => (count ? `${count} video` : 'Henüz video yok'),
   youtubeOn: 'YouTube bağlı.',
   youtubeOff: 'YouTube bağlı değil.',
+  phone: {
+    title: 'Telefon bildirimleri', off: 'Yayın saati yaklaşınca ve onayın beklenince telefonuna haber gelsin. Hesap gerekmez.', on: (when: string) => `Açık. Yayından önce: ${when}.`, turnOn: 'Bildirimleri aç', settings: 'Ayarlar', turnOff: 'Bildirimleri kapat', close: 'Tamam',
+    early: (n: number) => (n % 1440 === 0 ? `${n / 1440} gün` : n % 60 === 0 ? `${n / 60} saat` : `${n} dakika`),
+    install: 'Telefonuna Play Store ya da App Store\'dan ücretsiz “ntfy” uygulamasını kur ve bildirimlerine izin ver.', subscribe: 'Uygulamada + düğmesine bas, bu kodu yaz ve “Subscribe” de.', copy: 'Kopyala', copied: 'Kod kopyalandı.',
+    qr: 'Android: uygulamayı kurduktan sonra kamerayla okut, kodu yazman gerekmez. Kameran açmazsa kodu yaz.', try: 'Çalıştığını gör.', test: 'Deneme bildirimi gönder', sent: 'Gönderildi. Telefonuna bak.',
+    when: 'Yayından ne kadar önce?', approvals: 'Onay kartı üç dakika cevapsız kalırsa da haber ver',
+    privacy: 'Mesajlar açık kaynaklı ntfy.sh servisi üzerinden gider. Kodu paylaşma: kodu bilen bildirimlerini okuyabilir. Hatırlatmalar 3 gün öncesinden servise verilir, bu yüzden bilgisayar kapalıyken de gelir.',
+    failed: 'Olmadı. Ofis penceresi açık mı?', problem: { off: 'Bildirimler kapalı.', offline: 'ntfy.sh adresine ulaşılamadı, birazdan yeniden denenecek.', busy: 'ntfy şu an kabul etmedi, birazdan yeniden denenecek.', failed: 'ntfy mesajı kabul etmedi.' },
+  },
   calendar: {
     title: 'Takvim', allChannels: 'Bütün kanallar', month: 'Ay', list: 'Liste', today: 'Bugün', previous: 'Önceki ay', next: 'Sonraki ay',
     kinds: 'Video türü', kind: { long: 'Uzun videolar', shorts: 'Kısa videolar', instagram: 'Instagram', tiktok: 'TikTok' }, refresh: 'YouTube\'dan yenile', refreshing: 'YouTube\'a soruluyor…', refreshHint: 'Yüklenen videoların tarihini ve durumunu YouTube\'dan okur; hiçbir şeyi değiştirmez.',
@@ -246,6 +255,15 @@ const en: Strings = {
   videoCount: (count: number) => (count === 1 ? '1 video' : count ? `${count} videos` : 'No videos yet'),
   youtubeOn: 'YouTube connected.',
   youtubeOff: 'YouTube not connected.',
+  phone: {
+    title: 'Phone notifications', off: 'Hear on your phone when a publish time is near and when a card waits for you. No account needed.', on: (when: string) => `On. Before a publish time: ${when}.`, turnOn: 'Turn on notifications', settings: 'Settings', turnOff: 'Turn off notifications', close: 'Done',
+    early: (n: number) => (n % 1440 === 0 ? `${n / 1440} ${n === 1440 ? 'day' : 'days'}` : n % 60 === 0 ? `${n / 60} ${n === 60 ? 'hour' : 'hours'}` : `${n} minutes`),
+    install: 'Install the free “ntfy” app from the Play Store or App Store on your phone and allow its notifications.', subscribe: 'Press + in the app, type this code and press “Subscribe”.', copy: 'Copy', copied: 'Code copied.',
+    qr: 'Android: once the app is installed, scan this with the camera instead of typing the code. If the camera does not open it, type the code.', try: 'See that it works.', test: 'Send a test notification', sent: 'Sent. Look at your phone.',
+    when: 'How long before a publish time?', approvals: 'Also tell me when an approval card has waited three minutes',
+    privacy: 'Messages go through the open-source service ntfy.sh. Don\'t share the code: whoever knows it can read your notifications. Reminders are handed over 3 days ahead, so they come even when the computer is off.',
+    failed: 'That did not work. Is the office window still running?', problem: { off: 'Notifications are off.', offline: 'ntfy.sh could not be reached; it will be tried again shortly.', busy: 'ntfy did not accept it right now; it will be tried again shortly.', failed: 'ntfy refused the message.' },
+  },
   calendar: {
     title: 'Calendar', allChannels: 'All channels', month: 'Month', list: 'List', today: 'Today', previous: 'Previous month', next: 'Next month',
     kinds: 'Kind of video', kind: { long: 'Long videos', shorts: 'Shorts', instagram: 'Instagram', tiktok: 'TikTok' }, refresh: 'Refresh from YouTube', refreshing: 'Asking YouTube…', refreshHint: 'Reads the dates and state of uploaded videos from YouTube; it changes nothing.',

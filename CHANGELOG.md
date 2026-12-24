@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.18.0
+
+- **Notifications on your phone:** press "Turn on notifications" in the Calendar tab, install the free ntfy app and type the code (or scan it on Android). No account and no Google settings are needed. The phone reminds you 1 day and 1 hour before every publish time and says how the video stands ("ready, not uploaded"); Instagram and TikTok videos also ring at their time. The times can be changed.
+- The phone also tells you when an approval card has waited three minutes. This can be turned off.
+- Reminders are handed over up to three days ahead, so they come with the computer off too. Moving or removing a video moves or removes its reminders.
+- With notifications on, the office asks YouTube for the current dates when it opens and every six hours, so dates changed in Studio reach the phone.
+
 ## 1.17.1
 
 - **Title and thumbnail as one pair:** a new guide (`setup/guides/packaging.md`) for the cover designer. Both lead to one question, each does its own job, and each of the three options pairs them in another way. Every option passes a cover test before a picture is made. The SEO specialist keeps the approved pair together, and the quality checker tests it.

@@ -9,6 +9,7 @@ import { t } from '../i18n/strings';
 import { loadCalendar, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus, type VideoKind } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
 import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
+import { PhonePanel, phoneSource } from './PhonePanel';
 import { channelColours } from './channelColours';
 import { dayKey, entriesByDay, groupNotices, kindOf, monthDays, type DayEntry } from './calendarDays';
 
@@ -78,7 +79,7 @@ function noticeText(notice: CalendarNotice): string {
   }
 }
 
-const officeSource = { load: loadCalendar, refresh: refreshCalendar };
+const officeSource = { load: loadCalendar, refresh: refreshCalendar, phone: phoneSource };
 
 /** Every channel's publish dates in one place. It only shows: dates are set by the agents, YouTube is only read. */
 export function CalendarView({ version, jobs, source = officeSource, onOpen }: { version: Channel[]; jobs: LiveJob[]; source?: typeof officeSource; onOpen: (channel: string, job: string | null) => void }) {
@@ -218,6 +219,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
           <Button disabled={asking} title={s.refreshHint} onClick={refresh}>{asking ? s.refreshing : s.refresh}</Button>
           <Hint className="[&>span]:block [&>span]:wrap-anywhere" role="status">{message.length ? message.map((line) => <span key={line}>{line}</span>) : lastCheck ? s.lastCheck(format(lastCheck, { dateStyle: 'medium', timeStyle: 'short' })) : s.neverChecked}</Hint>
           {error && <Notice error role="alert">{s.loadFailed}</Notice>}
+          {data.phone && <PhonePanel status={data.phone} source={source.phone} onChange={() => { source.load().then(setData).catch(() => setError(true)); }} />}
         </Card>
         <Card className={box}>
           <Title>{s.attention}</Title>

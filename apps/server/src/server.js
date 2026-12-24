@@ -52,10 +52,11 @@ const version = (() => { try { return JSON.parse(readFileSync(path.join(projectR
 const text = (value, limit) => (typeof value === 'string' ? value.slice(0, limit) : '');
 
 /** Office server reachable only from this computer. Requests from other sites through the browser are refused. */
-export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore(), news = () => ({}), refresh = refreshAll } = {}) {
+export function createOfficeServer(source, { configFile = defaultConfigFile, agentSettingsFile = defaultAgentSettingsFile, agentsRoot = projectRoot, channelsRoot = channelsDir, promptsDir, versions = createVersionStore(), news = () => ({}), refresh = refreshAll, phone = null } = {}) {
   // A single store (tests) becomes the lobby of a hub that is not written to disk.
   const hub = source instanceof OfficeHub ? source : new OfficeHub({ lobby: source });
   const prompts = createPromptLibrary({ dir: promptsDir, configFile });
+  const withPhone = (calendar) => (phone ? { ...calendar, phone: phone.status() } : calendar);
   /** Who is calling: the office tools send these with every request. */
   const caller = (request, jobId) => {
     const platform = request.headers['x-office-platform'];
@@ -115,13 +116,20 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
         if (saved) applyModelToAgentFile(agentsRoot, platform, agentMatch[1], saved.model === 'inherit' ? saved.defaultModel : saved.model, config.codexModels);
         return saved ? send(response, 200, saved, origin) : send(response, 404, { error: 'Unknown agent' }, origin);
       }
-      if (request.method === 'GET' && url.pathname === '/calendar') return send(response, 200, readCalendar(channelsRoot), origin);
+      if (request.method === 'GET' && url.pathname === '/calendar') return send(response, 200, withPhone(readCalendar(channelsRoot)), origin);
       if (request.method === 'POST' && url.pathname === '/calendar/refresh') {
         // Two screens asking at once share one question to YouTube.
         refreshing ??= refresh({ root: channelsRoot }).finally(() => { refreshing = null; });
         const results = await refreshing;
-        return send(response, 200, { results, calendar: readCalendar(channelsRoot) }, origin);
+        return send(response, 200, { results, calendar: withPhone(readCalendar(channelsRoot)) }, origin);
       }
+      if (phone && url.pathname === '/phone' && request.method === 'GET') return send(response, 200, phone.details(), origin);
+      if (phone && url.pathname === '/phone' && request.method === 'POST') {
+        const { on, reminders, approvals, renew } = await readJson(request);
+        const saved = await phone.change({ on, reminders, approvals, renew: renew === true });
+        return saved ? send(response, 200, saved, origin) : send(response, 400, { error: 'These reminder times cannot be used' }, origin);
+      }
+      if (phone && url.pathname === '/phone/test' && request.method === 'POST') return send(response, 200, await phone.test(), origin);
       if (request.method === 'GET' && url.pathname === '/versions') {
         const folder = url.searchParams.get('folder') || hub.folder(hub.forCaller(caller(request, url.searchParams.get('jobId'))));
         const items = folder ? versions.list(folder).map(({ files, ...point }) => ({ ...point, fileCount: Object.keys(files).length })) : [];
