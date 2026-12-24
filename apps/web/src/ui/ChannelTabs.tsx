@@ -1,28 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { cn } from '@/lib/utils';
 import { calendarTab, generalTab, type Channel, type ChannelTab, type LiveJob } from '../live/liveJobs';
 import { mediaUrl, type Platform } from '../live/liveConnection';
 import { t } from '../i18n/strings';
+import { Hint, Panel, Title } from './kit';
 
 export const platformNames: Record<Platform, string> = { claude: 'Claude', gemini: 'Gemini CLI', antigravity: 'Antigravity', codex: 'Codex (ChatGPT)' };
+
+const platformColours: Record<Platform, string> = { claude: 'bg-[#a34c2c]', gemini: 'bg-[#6a45c4]', antigravity: 'bg-[#2559b8]', codex: 'bg-[#0f6b57]' };
 
 /** The AI tool this office folder is set up for. Changing it changes the model names in the agent settings. */
 export function ToolPicker({ platform, connected, onChange }: { platform: Platform; connected: boolean; onChange: (platform: Platform) => void }) {
   const s = t();
   return (
-    <label className="tool-picker" data-platform={platform} title={connected ? s.toolConnected : s.toolNotConnected}>
-      <i data-on={connected} aria-hidden="true" />
-      <span className="visually-hidden">{s.toolLabel} ({connected ? s.toolConnected : s.toolNotConnected})</span>
-      <select value={platform} onChange={(event) => onChange(event.target.value as Platform)}>
+    <label className={cn('flex min-h-9 items-center gap-1.5 rounded-md pr-1 pl-2.5 font-semibold text-white lg:min-h-8', platformColours[platform])} title={connected ? s.toolConnected : s.toolNotConnected}>
+      <i aria-hidden="true" className={cn('size-2 flex-none rounded-full border-2', connected ? 'border-[#7dffb8] bg-[#7dffb8]' : 'border-white')} />
+      <span className="sr-only">{s.toolLabel} ({connected ? s.toolConnected : s.toolNotConnected})</span>
+      <select className="field-sizing-content min-h-8 max-w-[min(150px,34vw)] text-[13px] text-ellipsis" value={platform} onChange={(event) => onChange(event.target.value as Platform)}>
         {(Object.keys(platformNames) as Platform[]).map((id) => <option key={id} value={id}>{platformNames[id]}</option>)}
       </select>
     </label>
   );
 }
 
+const initial = 'grid size-7 flex-none place-content-center rounded bg-muted text-[13px] font-bold group-aria-[current]:bg-[rgba(127,150,155,.35)]';
+const tabClass = 'group flex min-h-10 max-w-52 flex-none items-center gap-2 rounded-lg border bg-card py-1 pr-3 pl-1.5 text-left text-[13px] leading-tight hover:bg-accent aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background';
+
 function Logo({ channel, name }: { channel: Channel | null; name: string }) {
   const [broken, setBroken] = useState(false);
-  if (channel?.logo && !broken) return <img src={mediaUrl(channel.logo)} alt="" onError={() => setBroken(true)} />;
-  return <span className="initial" aria-hidden="true">{channel ? name.slice(0, 1).toLocaleUpperCase() : '+'}</span>;
+  if (channel?.logo && !broken) return <img className="size-7 flex-none rounded object-cover" src={mediaUrl(channel.logo)} alt="" onError={() => setBroken(true)} />;
+  return <span className={initial} aria-hidden="true">{channel ? name.slice(0, 1).toLocaleUpperCase() : '+'}</span>;
 }
 
 /** One tab per channel folder, with what is going on in it. */
@@ -31,20 +41,23 @@ export function ChannelTabs({ tabs, selected, onSelect }: { tabs: ChannelTab[]; 
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => { current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [selected]);
   return (
-    <nav className="channel-tabs" aria-label={s.channels}>
-      <button ref={selected === calendarTab ? current : undefined} type="button" className="channel-tab" data-state="idle" aria-current={selected === calendarTab ? 'page' : undefined} onClick={() => onSelect(calendarTab)}>
-        <span className="initial" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></svg></span>
-        <span><strong>{s.calendar.title}</strong><small>{s.calendar.allChannels}</small></span>
+    <nav className="-mx-3 flex gap-1.5 overflow-x-auto p-0.5 px-3 [scrollbar-width:none] lg:mx-0 lg:px-0.5 lg:[scrollbar-width:thin]" aria-label={s.channels}>
+      <button ref={selected === calendarTab ? current : undefined} type="button" className={tabClass} aria-current={selected === calendarTab ? 'page' : undefined} onClick={() => onSelect(calendarTab)}>
+        <span className={initial} aria-hidden="true"><CalendarDays className="size-4" /></span>
+        <span><strong className="block truncate font-semibold">{s.calendar.title}</strong><small className="block text-xs whitespace-nowrap">{s.calendar.allChannels}</small></span>
       </button>
       {tabs.map((tab) => {
         const name = tab.channel?.name ?? s.generalTab;
         const state = tab.waiting ? s.waitingForYou : tab.running ? s.jobStateRunning : tab.key === generalTab ? '' : s.videoCount(tab.channel?.videoCount ?? 0);
         const active = tab.key === selected;
         return (
-          <button key={tab.key} ref={active ? current : undefined} type="button" className="channel-tab" aria-current={active ? 'page' : undefined}
-            data-state={tab.waiting ? 'waiting' : tab.running ? 'running' : 'idle'} onClick={() => onSelect(tab.key)}>
+          <button key={tab.key} ref={active ? current : undefined} type="button" className={tabClass} aria-current={active ? 'page' : undefined}
+            onClick={() => onSelect(tab.key)}>
             <Logo channel={tab.channel} name={name} />
-            <span><strong>{name}</strong>{state && <small>{state}</small>}</span>
+            <span>
+              <strong className="block truncate font-semibold">{name}</strong>
+              {state && <small className={cn('block w-fit text-xs whitespace-nowrap', tab.waiting > 0 && 'rounded bg-primary px-1.5 font-semibold text-primary-foreground')}>{!tab.waiting && tab.running && <i aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-running" />}{state}</small>}
+            </span>
           </button>
         );
       })}
@@ -57,14 +70,14 @@ export function JobPicker({ jobs, selected, onSelect }: { jobs: LiveJob[]; selec
   if (jobs.length < 2) return null;
   const s = t();
   return (
-    <label className="job-picker">{s.jobs}
-      <select value={selected ?? ''} onChange={(event) => onSelect(event.target.value)}>
+    <label className="mb-2 flex items-center gap-2 text-[13px] text-muted-foreground *:data-[slot=native-select-wrapper]:flex-1">{s.jobs}
+      <NativeSelect size="sm" className="text-foreground" value={selected ?? ''} onChange={(event) => onSelect(event.target.value)}>
         {[...jobs].reverse().map((job) => (
-          <option key={job.info.id} value={job.info.id}>
+          <NativeSelectOption key={job.info.id} value={job.info.id}>
             {job.office.jobTitle ?? s.noJob} ({job.office.approval ? s.waitingForYou : job.office.jobFinished ? s.jobStateDone : job.info.connected ? s.jobStateRunning : s.jobStateOff})
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -73,12 +86,12 @@ export function JobPicker({ jobs, selected, onSelect }: { jobs: LiveJob[]; selec
 export function CloseJob({ job, onClose }: { job: LiveJob; onClose: () => void }) {
   const s = t();
   const [asking, setAsking] = useState(false);
-  if (!asking) return <button type="button" onClick={() => (job.office.jobFinished || !job.info.connected ? onClose() : setAsking(true))}>{s.closeJob}</button>;
+  if (!asking) return <Button onClick={() => (job.office.jobFinished || !job.info.connected ? onClose() : setAsking(true))}>{s.closeJob}</Button>;
   return (
-    <span className="ask" role="alertdialog" aria-label={s.closeJobAsk}>
+    <span className="flex flex-wrap items-center gap-2 text-[13px]" role="alertdialog" aria-label={s.closeJobAsk}>
       <span>{s.closeJobAsk}</span>
-      <button type="button" autoFocus onClick={onClose}>{s.closeJobYes}</button>
-      <button type="button" onClick={() => setAsking(false)}>{s.cancel}</button>
+      <Button autoFocus onClick={onClose}>{s.closeJobYes}</Button>
+      <Button onClick={() => setAsking(false)}>{s.cancel}</Button>
     </span>
   );
 }
@@ -87,14 +100,14 @@ export function CloseJob({ job, onClose }: { job: LiveJob; onClose: () => void }
 export function ChannelSummary({ channel }: { channel: Channel }) {
   const s = t();
   return (
-    <section className="channel-summary">
-      <h2>{channel.name}</h2>
-      <p>{s.videoCount(channel.videoCount)}. {channel.connected ? s.youtubeOn : s.youtubeOff}</p>
+    <Panel>
+      <Title>{channel.name}</Title>
+      <Hint>{s.videoCount(channel.videoCount)}. {channel.connected ? s.youtubeOn : s.youtubeOff}</Hint>
       {channel.videos.length > 0 && (
-        <ul>
-          {channel.videos.map((video) => <li key={video.slug}><span>{video.title}</span><em data-status={video.status}>{s.videoStatus[video.status]}</em></li>)}
+        <ul className="mt-2.5 text-sm">
+          {channel.videos.map((video) => <li key={video.slug} className="flex items-baseline justify-between gap-3 border-t py-2"><span className="wrap-anywhere">{video.title}</span><em className={cn('flex-none text-xs not-italic', video.status === 'uploaded' ? 'font-semibold text-pass' : video.status === 'production' ? 'font-semibold text-work' : 'text-muted-foreground')}>{s.videoStatus[video.status]}</em></li>)}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

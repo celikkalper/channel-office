@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.15.0
+
+- **Smaller, calmer buttons** on the whole office screen: one small size everywhere, a little taller on phones so they stay easy to tap. Tabs, choices, menus and text boxes follow the same size.
+- The office screen is now built with Tailwind CSS and shadcn/ui components. The colours, the 3D office and the way it works stay the same.
+- The screen needs new packages: update with `npm run update` (after a plain `git pull`, run `npm run setup`).
+
 ## 1.14.0
 
 - **Calendar of all channels:** a new tab before the channels. Month or list (a list on phones), a colour per channel, Shorts smaller and easy to hide. Every video shows its state: idea, in production, ready, scheduled, published. Click one for its thumbnail, date and links.

@@ -1,23 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Lightbulb, Package, Plus, TriangleAlert, Upload, Wrench, X, type LucideIcon } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import { locale } from '../i18n/lang';
 import { t } from '../i18n/strings';
 import { loadCalendar, mediaUrl, refreshCalendar, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
+import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
 import { dayKey, entriesByDay, monthDays, type DayEntry } from './calendarDays';
 
-const icons: Record<CalendarStatus | 'free', string> = {
-  idea: 'M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.9 1.1-.9 1.8H9.4c0-.7-.3-1.3-.9-1.8z',
-  production: 'M14.5 6.5a4 4 0 0 0-5.3 5L4 16.7 7.3 20l5.2-5.2a4 4 0 0 0 5-5.3l-2.5 2.5-2.5-.5-.5-2.5z',
-  ready: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
-  uploaded: 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19.5h14',
-  scheduled: 'M12 7.5V12l3 2M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z',
-  unconfirmed: 'M9.2 9a2.9 2.9 0 1 1 4.3 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.1M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z',
-  published: 'M5 12.5l4.5 4.5L19 7.5',
-  notPublic: 'M12 8v5M12 16.5v.1M12 3.5 2.8 19.5h18.4z',
-  missing: 'M6 6l12 12M18 6 6 18',
-  free: 'M12 5v14M5 12h14',
+const icons: Record<CalendarStatus | 'free', LucideIcon> = {
+  idea: Lightbulb, production: Wrench, ready: Package, uploaded: Upload, scheduled: Clock, unconfirmed: CircleHelp, published: Check, notPublic: TriangleAlert, missing: X, free: Plus,
 };
-const Icon = ({ name }: { name: keyof typeof icons }) => <svg className="status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]} /></svg>;
+function Icon({ name }: { name: keyof typeof icons }) {
+  const Shape = icons[name];
+  return <Shape className="inline size-3.5 flex-none" aria-hidden="true" />;
+}
+
+/** Tells channels apart; the icon and its text tell the state. */
+const colours = ['#7a4fd0', '#0d8a7a', '#c8541d', '#2465c7', '#b8337f', '#5c7f12', '#a07207', '#546a75'];
+const box = 'block gap-0 p-3.5 shadow-none';
+const frame = 'mx-3 mb-3 grid content-start gap-3 lg:mx-0 lg:mb-0 lg:grid-cols-[minmax(0,1fr)_clamp(290px,25vw,380px)] lg:overflow-y-auto lg:px-4 lg:pb-4 lg:[grid-area:2/1/4/3] lg:[scrollbar-width:thin]';
+const swatch = 'size-2.5 flex-none rounded-[3px]';
+const entryClass = (full: boolean) => cn('block w-full rounded-md border text-left leading-snug font-medium', full ? 'px-2.5 py-2 text-[13px]' : 'px-1.5 py-1 text-xs');
+const filled = 'border-transparent bg-[color-mix(in_srgb,var(--channel)_22%,var(--cell))] hover:bg-[color-mix(in_srgb,var(--channel)_34%,var(--cell))]';
 
 const format = (value: string | Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(new Date(value));
 const clock = (at: string) => format(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -71,9 +79,9 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   }, [version]);
 
   const days = useMemo(() => (data ? entriesByDay(data, hidden, shorts) : new Map<string, DayEntry[]>()), [data, hidden, shorts]);
-  if (!data) return <main className="calendar">{error ? <p className="notice is-error" role="alert">{s.loadFailed}</p> : <p className="empty">…</p>}</main>;
+  if (!data) return <main className={frame}>{error ? <Notice error role="alert">{s.loadFailed}</Notice> : <Empty>…</Empty>}</main>;
 
-  const colour = Object.fromEntries(data.channels.map((channel, index) => [channel.slug, index % 8]));
+  const colour = Object.fromEntries(data.channels.map((channel, index) => [channel.slug, { '--channel': colours[index % colours.length] } as CSSProperties]));
   const nameOf = (slug: string) => data.channels.find((channel) => channel.slug === slug)?.name ?? slug;
   const lastCheck = data.items.map((item) => item.checkedAt).filter((value): value is string => Boolean(value)).sort().at(-1);
   const refresh = () => {
@@ -95,109 +103,105 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   const toggle = (slug: string) => setHidden((before) => { const next = new Set(before); if (!next.delete(slug)) next.add(slug); return next; });
 
   const entry = ({ at, channel, item }: DayEntry, full: boolean) => (item ? (
-    <button key={item.id} type="button" className="entry" data-colour={colour[channel]} data-status={item.status} data-tentative={item.tentative ?? false} data-short={item.short} title={`${nameOf(channel)} · ${item.title}`} onClick={() => setOpen(item)}>
-      <span className="when"><Icon name={item.status} />{clock(at)}{full && <em>{nameOf(channel)}</em>}</span>
-      <span className="what">{item.title}</span>
-      <span className="visually-hidden">{nameOf(channel)}, {s.status[item.status]}</span>
+    <button key={item.id} type="button" style={colour[channel]} className={cn(entryClass(full), item.tentative ? 'border-dashed border-channel hover:bg-accent' : filled, ['notPublic', 'missing'].includes(item.status) && 'border-primary')} title={`${nameOf(channel)} · ${item.title}`} onClick={() => setOpen(item)}>
+      <span className="flex items-center gap-1 font-semibold"><Icon name={item.status} />{clock(at)}{full && <em className="ml-auto font-medium text-muted-foreground not-italic">{nameOf(channel)}</em>}</span>
+      <span className={cn('wrap-anywhere', !full && item.short ? 'line-clamp-1' : 'line-clamp-2')}>{item.title}</span>
+      <span className="sr-only">{nameOf(channel)}, {s.status[item.status]}</span>
     </button>
   ) : (
-    <div key={`${channel}-${at}`} className="entry is-free" data-colour={colour[channel]} title={`${nameOf(channel)} · ${s.freeDay}`}>
-      <span className="when"><Icon name="free" />{clock(at)}{full && <em>{nameOf(channel)}</em>}</span>
-      <span className="what">{s.freeDay}</span>
+    <div key={`${channel}-${at}`} style={colour[channel]} className={cn(entryClass(full), 'border-dashed border-channel text-muted-foreground')} title={`${nameOf(channel)} · ${s.freeDay}`}>
+      <span className="flex items-center gap-1 font-semibold"><Icon name="free" />{clock(at)}{full && <em className="ml-auto font-medium not-italic">{nameOf(channel)}</em>}</span>
+      <span>{s.freeDay}</span>
     </div>
   ));
 
   return (
-    <main className="calendar">
-      <div className="calendar-main">
-        <div className="calendar-head">
-          <h2>{format(new Date(shown.year, shown.month, 1), { month: 'long', year: 'numeric' })}</h2>
-          <div className="actions-row">
-            <button type="button" aria-label={s.previous} onClick={() => move(-1)}>‹</button>
-            <button type="button" onClick={() => setShown({ year: now.getFullYear(), month: now.getMonth() })}>{s.today}</button>
-            <button type="button" aria-label={s.next} onClick={() => move(1)}>›</button>
+    <main className={frame}>
+      <Card className={cn(box, 'self-start')}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Title className="flex-[1_1_100%] first-letter:uppercase lg:flex-auto">{format(new Date(shown.year, shown.month, 1), { month: 'long', year: 'numeric' })}</Title>
+          <div className="flex gap-1.5">
+            <Button size="icon-sm" aria-label={s.previous} onClick={() => move(-1)}><ChevronLeft /></Button>
+            <Button onClick={() => setShown({ year: now.getFullYear(), month: now.getMonth() })}>{s.today}</Button>
+            <Button size="icon-sm" aria-label={s.next} onClick={() => move(1)}><ChevronRight /></Button>
           </div>
-          {!narrow && (
-            <div className="lang" role="group" aria-label={s.title}>
-              {(['month', 'list'] as const).map((id) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{s[id]}</button>)}
-            </div>
-          )}
+          {!narrow && <Segmented label={s.title} value={view} onChange={setView} options={[['month', s.month], ['list', s.list]] as const} />}
         </div>
-        <div className="calendar-filters" role="group" aria-label={t().channels}>
+        <div className="my-3 flex flex-wrap gap-1.5" role="group" aria-label={t().channels}>
           {data.channels.map((channel) => (
-            <button key={channel.slug} type="button" className="filter" data-colour={colour[channel.slug]} aria-pressed={!hidden.has(channel.slug)} onClick={() => toggle(channel.slug)}><i aria-hidden="true" />{channel.name}</button>
+            <Button key={channel.slug} className="aria-pressed:border-border aria-[pressed=false]:opacity-50" style={colour[channel.slug]} aria-pressed={!hidden.has(channel.slug)} onClick={() => toggle(channel.slug)}><i aria-hidden="true" className={cn(swatch, 'bg-channel')} />{channel.name}</Button>
           ))}
-          {data.items.some((item) => item.short) && <button type="button" className="filter" aria-pressed={shorts} onClick={() => setShorts(!shorts)}><i aria-hidden="true" />{s.shorts}</button>}
+          {data.items.some((item) => item.short) && <Button className="aria-pressed:border-border aria-[pressed=false]:opacity-50" aria-pressed={shorts} onClick={() => setShorts(!shorts)}><i aria-hidden="true" className={cn(swatch, 'bg-foreground')} />{s.shorts}</Button>}
         </div>
-        {!data.channels.length && <p className="empty">{s.noChannels}</p>}
+        {!data.channels.length && <Empty>{s.noChannels}</Empty>}
         {data.channels.length > 0 && (asList ? (
-          <ol className="agenda">
-            {!busy.length && <li className="empty">{s.nothing}</li>}
+          <ol className="grid gap-3.5">
+            {!busy.length && <li><Empty>{s.nothing}</Empty></li>}
             {busy.map((day) => (
-              <li key={dayKey(day)} data-today={dayKey(day) === dayKey(now)}>
-                <h3>{format(day, { day: 'numeric', month: 'long', weekday: 'long' })}</h3>
+              <li key={dayKey(day)} className="grid gap-1.5">
+                <h3 className={cn('text-sm font-semibold', dayKey(day) === dayKey(now) && 'text-primary')}>{format(day, { day: 'numeric', month: 'long', weekday: 'long' })}</h3>
                 {days.get(dayKey(day))!.map((item) => entry(item, true))}
               </li>
             ))}
           </ol>
         ) : (
-          <div className="month">
-            {cells.slice(0, 7).map((day) => <b key={day.getDay()}>{format(day, { weekday: 'short' })}</b>)}
+          <div className="grid grid-cols-7 border-t border-l">
+            {cells.slice(0, 7).map((day) => <b key={day.getDay()} className="border-r border-b px-2 py-1 text-xs font-semibold text-muted-foreground">{format(day, { weekday: 'short' })}</b>)}
             {cells.map((day) => {
               const all = days.get(dayKey(day)) ?? [];
               const fits = all.length > 4 ? all.slice(0, 3) : all;
               return (
-                <div key={dayKey(day)} className="day" data-other={day.getMonth() !== shown.month} data-today={dayKey(day) === dayKey(now)}>
-                  <time dateTime={dayKey(day)}>{day.getDate()}</time>
+                <div key={dayKey(day)} className={cn('flex min-h-24 flex-col gap-1 border-r border-b p-1', day.getMonth() !== shown.month && 'bg-muted')}>
+                  <time className={cn('self-start rounded px-1 text-xs', dayKey(day) === dayKey(now) ? 'bg-foreground px-1.5 font-semibold text-background' : 'text-muted-foreground')} dateTime={dayKey(day)}>{day.getDate()}</time>
                   {fits.map((item) => entry(item, false))}
-                  {fits.length < all.length && <button type="button" className="more" onClick={() => setView('list')}>{s.more(all.length - fits.length)}</button>}
+                  {fits.length < all.length && <button type="button" className="px-1.5 text-left text-xs underline" onClick={() => setView('list')}>{s.more(all.length - fits.length)}</button>}
                 </div>
               );
             })}
           </div>
         ))}
-        <ul className="legend">
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground [&_svg]:mr-1">
           {(['published', 'scheduled', 'ready', 'production', 'idea'] as const).map((id) => <li key={id}><Icon name={id} />{s.status[id]}</li>)}
           <li><Icon name="free" />{s.freeDay}</li>
           <li>{s.zone(Intl.DateTimeFormat().resolvedOptions().timeZone)}</li>
         </ul>
-      </div>
+      </Card>
 
-      <div className="calendar-side">
-        <section>
-          <button type="button" className="refresh" disabled={asking} title={s.refreshHint} onClick={refresh}>{asking ? s.refreshing : s.refresh}</button>
-          <p className="hint" role="status">{message.length ? message.map((line) => <span key={line}>{line}</span>) : lastCheck ? s.lastCheck(format(lastCheck, { dateStyle: 'medium', timeStyle: 'short' })) : s.neverChecked}</p>
-          {error && <p className="notice is-error" role="alert">{s.loadFailed}</p>}
-        </section>
-        <section>
-          <h2>{s.attention}</h2>
-          {!notices.length && <p className="hint">{s.allGood}</p>}
-          <ul className="notices">
+      <div className="grid content-start gap-3">
+        <Card className={box}>
+          <Button disabled={asking} title={s.refreshHint} onClick={refresh}>{asking ? s.refreshing : s.refresh}</Button>
+          <Hint className="[&>span]:block [&>span]:wrap-anywhere" role="status">{message.length ? message.map((line) => <span key={line}>{line}</span>) : lastCheck ? s.lastCheck(format(lastCheck, { dateStyle: 'medium', timeStyle: 'short' })) : s.neverChecked}</Hint>
+          {error && <Notice error role="alert">{s.loadFailed}</Notice>}
+        </Card>
+        <Card className={box}>
+          <Title>{s.attention}</Title>
+          {!notices.length && <Hint>{s.allGood}</Hint>}
+          <ul className="mt-1.5 text-[13px] leading-snug">
             {notices.map((notice) => {
               const item = data.items.find((candidate) => candidate.id === notice.id);
-              const inside = <><i aria-hidden="true" /><span><strong>{nameOf(notice.channel)}</strong>{noticeText(notice)}</span></>;
+              const inside = <><i aria-hidden="true" className={cn(swatch, 'mt-1 bg-channel')} /><span><strong className="block font-semibold">{nameOf(notice.channel)}</strong>{noticeText(notice)}</span></>;
               return (
-                <li key={`${notice.kind}-${notice.channel}-${notice.id ?? ''}`} data-colour={colour[notice.channel]}>
-                  {item ? <button type="button" onClick={() => setOpen(item)}>{inside}</button> : <div>{inside}</div>}
+                <li key={`${notice.kind}-${notice.channel}-${notice.id ?? ''}`} style={colour[notice.channel]} className="border-t first:border-0">
+                  {item ? <button type="button" className="flex w-full gap-2.5 py-2 text-left hover:underline" onClick={() => setOpen(item)}>{inside}</button> : <div className="flex gap-2.5 py-2">{inside}</div>}
                 </li>
               );
             })}
           </ul>
-        </section>
+        </Card>
         {undated.length > 0 && (
-          <section>
-            <h2>{s.noDate}</h2>
-            <div className="undated">
+          <Card className={box}>
+            <Title>{s.noDate}</Title>
+            <div className="mt-2.5 grid gap-1.5">
               {undated.map((item) => (
-                <button key={item.id} type="button" className="entry" data-colour={colour[item.channel]} data-status={item.status} onClick={() => setOpen(item)}>
-                  <span className="when"><Icon name={item.status} />{s.status[item.status]}<em>{nameOf(item.channel)}</em></span>
-                  <span className="what">{item.title}</span>
+                <button key={item.id} type="button" style={colour[item.channel]} className={cn(entryClass(true), filled)} onClick={() => setOpen(item)}>
+                  <span className="flex items-center gap-1 font-semibold"><Icon name={item.status} />{s.status[item.status]}<em className="ml-auto font-medium text-muted-foreground not-italic">{nameOf(item.channel)}</em></span>
+                  <span className="line-clamp-2 wrap-anywhere">{item.title}</span>
                 </button>
               ))}
             </div>
-          </section>
+          </Card>
         )}
-        {data.channels.length > 0 && !data.items.some((item) => !item.video) && <section><p className="hint">{s.fillHelp}</p></section>}
+        {data.channels.length > 0 && !data.items.some((item) => !item.video) && <Card className={box}><Hint className="mt-0">{s.fillHelp}</Hint></Card>}
       </div>
       {open && <Detail item={open} name={nameOf(open.channel)} job={jobs.find((job) => !job.office.jobFinished && open.video && job.info.folder?.endsWith(`${open.channel}/videos/${open.video}`))?.info.id ?? null} onOpen={onOpen} onClose={() => setOpen(null)} />}
     </main>
@@ -206,24 +210,22 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
 
 function Detail({ item, name, job, onOpen, onClose }: { item: CalendarItem; name: string; job: string | null; onOpen: (channel: string, job: string | null) => void; onClose: () => void }) {
   const s = t().calendar;
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
   return (
-    <dialog ref={dialog} className="calendar-detail" aria-labelledby="calendar-detail-title" onClose={onClose} onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}>
-      <div>
-        {item.cover && <img src={mediaUrl(item.cover)} alt="" />}
-        <p className="hint">{name}{item.short ? ` · ${s.short}` : ''}</p>
-        <h2 id="calendar-detail-title">{item.title}</h2>
+    <Dialog open onOpenChange={(on) => { if (!on) onClose(); }}>
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="max-h-[90dvh] border-border bg-cell gap-1.5 overflow-y-auto p-4 text-sm sm:max-w-md">
+        {item.cover && <img className="mb-1.5 aspect-video w-full rounded-lg object-cover" src={mediaUrl(item.cover)} alt="" />}
+        <Hint className="mt-0">{name}{item.short ? ` · ${s.short}` : ''}</Hint>
+        <DialogTitle className="leading-tight font-bold">{item.title}</DialogTitle>
         <p><Icon name={item.status} /> {s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
-        {item.tentative && <p className="hint">{s.tentative}</p>}
-        <div className="actions">
-          {item.url && <a href={item.url} target="_blank" rel="noreferrer">{s.openYouTube}</a>}
-          {item.studio && <a href={item.studio} target="_blank" rel="noreferrer">{s.openStudio}</a>}
-          <button type="button" onClick={() => onOpen(item.channel, job)}>{job ? s.openJob : s.openChannel}</button>
-          <button type="button" onClick={() => dialog.current?.close()}>{s.close}</button>
-        </div>
-      </div>
-    </dialog>
+        {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
+        <Actions>
+          {item.url && <a className={buttonVariants()} href={item.url} target="_blank" rel="noreferrer">{s.openYouTube}</a>}
+          {item.studio && <a className={buttonVariants()} href={item.studio} target="_blank" rel="noreferrer">{s.openStudio}</a>}
+          <Button onClick={() => onOpen(item.channel, job)}>{job ? s.openJob : s.openChannel}</Button>
+          <Button onClick={onClose}>{s.close}</Button>
+        </Actions>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -235,7 +235,7 @@ Claude Desktop (your account)
  └─ office MCP server (approvals, stages)  ──HTTP───▶        ▲ decisions from the screen ───────────────────┘
 ```
 
-- `apps/web`: the office screen (React, three.js). Without the server it runs a sample job so you can try it.
+- `apps/web`: the office screen (React, Tailwind CSS, shadcn/ui, three.js). Without the server it runs a sample job so you can try it.
 - `apps/server`: the local office server, Claude Code hook receiver, the `office` MCP bridge, restore points, master prompts and the YouTube client.
 - `apps/site`: the website, [framecrew.flagraph.com](https://framecrew.flagraph.com), in English and Turkish (`node apps/site/build.mjs`; Vercel builds it).
 - `apps/render`: the Remotion template that joins scenes, voice and captions into `output/video.mp4` and `captions.srt`.

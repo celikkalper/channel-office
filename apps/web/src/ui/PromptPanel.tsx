@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import { locale } from '../i18n/lang';
 import { t } from '../i18n/strings';
 import { nameFromFile } from '../prompts/promptLibrary';
 import type { PromptState, PromptStore } from '../prompts/promptStore';
+import { Actions, Hint, Notice, optionClass, Panel, scrollBox, Title } from './kit';
 import { acceptedPromptFiles, readPromptFile } from '../prompts/readPromptFile';
 
 type Draft = { id: string | null; name: string; text: string };
@@ -69,59 +75,55 @@ export function PromptPanel({ store, live, onClose, onChange }: { store: PromptS
   });
 
   return (
-    <section className="prompt-panel">
-      <button type="button" className="back" onClick={onClose}>{s.backToOffice}</button>
-      <h2>{s.masterPrompt}</h2>
-      <p>{live ? s.promptPanelLive : s.promptPanelSample}</p>
+    <Panel>
+      <Button className="mb-3" onClick={onClose}>{s.backToOffice}</Button>
+      <Title>{s.masterPrompt}</Title>
+      <Hint>{live ? s.promptPanelLive : s.promptPanelSample}</Hint>
 
       {!draft && (
         <>
-          <ul className="prompt-list" role="radiogroup" aria-label={s.masterPrompt}>
+          <RadioGroup className="mt-3 gap-2 wrap-anywhere" aria-label={s.masterPrompt} disabled={busy} value={state.activeId ?? 'none'} onValueChange={(id) => void run(() => store.activate(id === 'none' ? null : id))}>
             {state.items.map((item) => (
-              <li key={item.id}>
-                <label className="option">
-                  <input type="radio" name="prompt" disabled={busy} checked={state.activeId === item.id} onChange={() => void run(() => store.activate(item.id))} />
+              <label key={item.id} className={optionClass}>
+                  <RadioGroupItem value={item.id} />
                   <span><strong>{item.name}</strong>{`${s.words(item.words.toLocaleString(locale()))} · ${item.source === 'file' ? s.fromFile : s.typed}`}</span>
-                </label>
-              </li>
-            ))}
-            <li>
-              <label className="option">
-                <input type="radio" name="prompt" disabled={busy} checked={state.activeId === null} onChange={() => void run(() => store.activate(null))} />
-                <span><strong>{s.noPrompt}</strong>{s.noPromptHelp}</span>
               </label>
-            </li>
-          </ul>
-          <div className="actions">
-            <button type="button" className="primary" disabled={busy} onClick={() => fileInput.current?.click()}>{s.addFromFile}</button>
-            <button type="button" disabled={busy} onClick={() => setDraft({ id: null, name: '', text: '' })}>{s.write}</button>
-            {active && <button type="button" disabled={busy} onClick={() => void edit()}>{s.edit}</button>}
-            {active && <button type="button" disabled={busy} onClick={() => void run(async () => { await store.remove(active.id); return s.promptRemoved; })}>{s.remove}</button>}
+            ))}
+            <label className={optionClass}>
+                <RadioGroupItem value="none" />
+                <span><strong>{s.noPrompt}</strong>{s.noPromptHelp}</span>
+            </label>
+          </RadioGroup>
+          <Actions>
+            <Button variant="default" disabled={busy} onClick={() => fileInput.current?.click()}>{s.addFromFile}</Button>
+            <Button disabled={busy} onClick={() => setDraft({ id: null, name: '', text: '' })}>{s.write}</Button>
+            {active && <Button disabled={busy} onClick={() => void edit()}>{s.edit}</Button>}
+            {active && <Button disabled={busy} onClick={() => void run(async () => { await store.remove(active.id); return s.promptRemoved; })}>{s.remove}</Button>}
             <input ref={fileInput} type="file" accept={acceptedPromptFiles} hidden onChange={(event) => void addFile(event.target.files?.[0])} />
-          </div>
-          <p className="hint">{s.promptFiles}</p>
-          {message && <p className={message.error ? 'notice is-error' : 'notice'} role="status">{message.text}</p>}
+          </Actions>
+          <Hint>{s.promptFiles}</Hint>
+          {message && <Notice error={message.error} role="status">{message.text}</Notice>}
           {active && (
             <>
-              {live && <p className="hint">{s.promptSavedAt(`workspace/prompts/${active.id}.md`)}</p>}
-              <pre className="prompt-preview" tabIndex={0} aria-label={s.promptPreview}>{active.preview}{active.words > 200 ? '\n…' : ''}</pre>
+              {live && <Hint>{s.promptSavedAt(`workspace/prompts/${active.id}.md`)}</Hint>}
+              <pre className={cn(scrollBox, 'mt-3 max-h-44 text-[13px] text-muted-foreground')} tabIndex={0} aria-label={s.promptPreview}>{active.preview}{active.words > 200 ? '\n…' : ''}</pre>
             </>
           )}
         </>
       )}
 
       {draft && (
-        <form onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
+        <form className="mt-3 grid gap-1.5 text-sm [&_label]:font-semibold" onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
           <label htmlFor="prompt-name">{s.name}</label>
-          <input id="prompt-name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder={s.promptNameExample} />
+          <Input id="prompt-name" className="mb-1.5" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder={s.promptNameExample} />
           <label htmlFor="master-prompt">{s.masterPrompt}</label>
-          <textarea id="master-prompt" rows={14} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} placeholder={s.promptTextExample} />
-          <div className="actions">
-            <button type="submit" className="primary" disabled={busy || !draft.text.trim()}>{s.save}</button>
-            <button type="button" onClick={() => setDraft(null)}>{s.cancel}</button>
-          </div>
+          <Textarea id="master-prompt" className="max-h-[60vh]" rows={14} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} placeholder={s.promptTextExample} />
+          <Actions>
+            <Button type="submit" variant="default" disabled={busy || !draft.text.trim()}>{s.save}</Button>
+            <Button onClick={() => setDraft(null)}>{s.cancel}</Button>
+          </Actions>
         </form>
       )}
-    </section>
+    </Panel>
   );
 }

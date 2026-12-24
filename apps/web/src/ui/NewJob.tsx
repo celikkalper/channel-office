@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { TabsContent } from '@/components/ui/tabs';
 import type { JobKind } from '../domain/types';
 import { t } from '../i18n/strings';
+import { Hint, Panel, Tabbed, Title } from './kit';
 import { localPromptStore, type PromptState } from '../prompts/promptStore';
 
 export interface StartRequest { kind: JobKind; prompt: { name: string; text: string } | null }
@@ -10,12 +13,12 @@ export function PromptSummary({ state, onOpen }: { state: PromptState; onOpen: (
   const s = t();
   const active = state.items.find((item) => item.id === state.activeId);
   return (
-    <div className="prompt-summary">
-      <span>
-        <small>{s.masterPrompt}</small>
-        <strong>{active?.name ?? s.noPromptChosen}</strong>
+    <div className="my-3 flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2">
+      <span className="grid">
+        <small className="text-xs text-muted-foreground">{s.masterPrompt}</small>
+        <strong className="text-sm font-semibold wrap-anywhere">{active?.name ?? s.noPromptChosen}</strong>
       </span>
-      <button type="button" onClick={onOpen}>{active ? s.change : s.addPrompt}</button>
+      <Button className="flex-none" onClick={onOpen}>{active ? s.change : s.addPrompt}</Button>
     </div>
   );
 }
@@ -34,26 +37,18 @@ export function NewJob({ finished, prompts, onStart, onOpenPrompts }: {
   };
 
   return (
-    <section className="new-job">
-      <h2>{finished ? s.jobDone : s.sampleReady}</h2>
-      <div className="tabs" role="tablist" aria-label={s.jobKind}>
-        <button type="button" role="tab" aria-selected={kind === 'video'} onClick={() => setKind('video')}>{s.newVideo}</button>
-        <button type="button" role="tab" aria-selected={kind === 'channelAnalysis'} onClick={() => setKind('channelAnalysis')}>{s.channelAnalysis}</button>
-      </div>
-
-      {kind === 'video' && (
-        <>
-          <p>{s.sampleVideoHelp}</p>
-          <button type="button" className="primary start" onClick={() => onStart({ kind: 'video', prompt: null })}>{s.startSampleVideo}</button>
-        </>
-      )}
-
-      {kind === 'channelAnalysis' && (
-        <>
+    <Panel>
+      <Title className="mb-3">{finished ? s.jobDone : s.sampleReady}</Title>
+      <Tabbed label={s.jobKind} value={kind} onChange={setKind} options={[['video', s.newVideo], ['channelAnalysis', s.channelAnalysis]] as const}>
+        <TabsContent value="video">
+          <Hint>{s.sampleVideoHelp}</Hint>
+          <Button variant="default" className="mt-3 max-lg:w-full" onClick={() => onStart({ kind: 'video', prompt: null })}>{s.startSampleVideo}</Button>
+        </TabsContent>
+        <TabsContent value="channelAnalysis">
           <PromptSummary state={prompts} onOpen={onOpenPrompts} />
-          <button type="button" className="primary start" onClick={() => void startAnalysis()}>{s.startAnalysis}</button>
-        </>
-      )}
-    </section>
+          <Button variant="default" className="mt-3 max-lg:w-full" onClick={() => void startAnalysis()}>{s.startAnalysis}</Button>
+        </TabsContent>
+      </Tabbed>
+    </Panel>
   );
 }

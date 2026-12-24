@@ -1,4 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { TabsContent } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 import { applyEvent, createOfficeState } from './domain/officeState';
 import { applyLive, calendarTab, createLiveOffice, lobbyId, onScreen, type Choice } from './live/liveJobs';
 import { CalendarView } from './ui/CalendarView';
@@ -14,6 +17,7 @@ import { NewJob, PromptSummary, type StartRequest } from './ui/NewJob';
 import { PromptPanel } from './ui/PromptPanel';
 import { VersionsPanel } from './ui/VersionsPanel';
 import { livePromptStore, localPromptStore, type PromptState } from './prompts/promptStore';
+import { Actions, Hint, Notice, Panel, Segmented, Tabbed, Title } from './ui/kit';
 import { DepartmentList, Feed, SimpleOffice, StageStrip } from './ui/Panels';
 import { RenderBar } from './ui/RenderBar';
 import { getLang, setLang, type Lang } from './i18n/lang';
@@ -22,15 +26,15 @@ import { t } from './i18n/strings';
 function LiveWelcome({ finished, prompts, onOpenPrompts }: { finished: boolean; prompts: PromptState; onOpenPrompts: () => void }) {
   const s = t();
   return (
-    <section className="new-job">
-      <h2>{finished ? s.jobDone : s.liveReady}</h2>
-      <p>{s.liveHelp}</p>
+    <Panel>
+      <Title>{finished ? s.jobDone : s.liveReady}</Title>
+      <Hint>{s.liveHelp}</Hint>
       <PromptSummary state={prompts} onOpen={onOpenPrompts} />
-      <p className="hint">{s.youCanType}</p>
-      <ul className="commands">
-        {s.commands.map(([command, meaning]) => <li key={command}><code>{command}</code><span>{meaning}</span></li>)}
+      <Hint>{s.youCanType}</Hint>
+      <ul className="mt-2.5 grid gap-2">
+        {s.commands.map(([command, meaning]) => <li key={command} className="grid"><code className="font-sans text-sm font-semibold">{command}</code><span className="text-[13px] text-muted-foreground">{meaning}</span></li>)}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
@@ -174,33 +178,29 @@ export function App() {
   const approvalCard = office.approval && (
     <>
       <ApprovalCard key={office.approval.id} approval={office.approval} jobTitle={office.jobTitle ?? ''} silent={live && liveJob?.info.silent} onDecide={decide} />
-      {decisionError && <p className="notice is-error decision-error" role="alert">{decisionError} {s.decisionFailed}</p>}
+      {decisionError && <Notice error className="px-4 pb-3" role="alert">{decisionError} {s.decisionFailed}</Notice>}
     </>
   );
 
   return (
-    <div className="app" data-waiting={office.approval !== null && !(live && calendarOpen)}>
-      <div className="top">
-        <header>
-          <h1>{s.appName}</h1>
+    <div className="group/app flex min-h-dvh flex-col gap-2.5 pb-[env(safe-area-inset-bottom)] lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_clamp(370px,36vw,600px)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-0 lg:pb-0" data-waiting={office.approval !== null && !(live && calendarOpen)}>
+      <div className="sticky top-0 z-40 grid gap-2 border-b bg-background px-3 pt-[calc(8px+env(safe-area-inset-top))] pb-2 lg:relative lg:col-span-full lg:border-0 lg:px-4 lg:pt-2.5">
+        <header className="flex flex-wrap items-center gap-2">
+          <h1 className="text-lg font-extrabold tracking-tight lg:text-xl">{s.appName}</h1>
           {live
             ? <ToolPicker platform={liveAll.platform} connected={liveAll.clients.length > 0} onChange={(platform) => void savePlatform(platform).catch(() => {})} />
-            : <span className="sample">{s.sampleData}</span>}
-          <button type="button" className="menu-button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>{s.menu}</button>
-          <div id="menu" className="menu" data-open={menuOpen}>
-            <button type="button" className="prompt-button" aria-pressed={view === 'prompts'} onClick={() => (view === 'prompts' ? setView('office') : openPrompts())}>
+            : <span className="rounded-md bg-work-bg px-2 py-0.5 text-xs font-semibold text-work">{s.sampleData}</span>}
+          <Button className="ml-auto lg:hidden" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>{s.menu}</Button>
+          <div id="menu" className={cn('w-full flex-wrap items-center gap-2 lg:ml-auto lg:flex lg:w-auto', menuOpen ? 'flex' : 'hidden')}>
+            <Button className="aria-pressed:bg-foreground aria-pressed:text-background" aria-pressed={view === 'prompts'} onClick={() => (view === 'prompts' ? setView('office') : openPrompts())}>
               {s.masterPrompt}
-              {prompts.activeId && <span className="dot" aria-label={s.promptChosen} />}
-            </button>
-            <button type="button" onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</button>
-            {has3d && <button type="button" onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</button>}
-            <div className="lang" role="group" aria-label={s.languageLabel}>
-              {(['tr', 'en'] as const).map((code) => (
-                <button key={code} type="button" aria-pressed={lang === code} onClick={() => changeLang(code)}>{code.toUpperCase()}</button>
-              ))}
-            </div>
-            <a className="version" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
-            {live && liveAll.news.newVersion && <button type="button" className="new-version" onClick={() => { setShowUpdate(true); setSelected(null); setView('office'); setMenuOpen(false); showPanel(); }}>{s.newVersion(liveAll.news.newVersion)}</button>}
+              {prompts.activeId && <span className="size-2 rounded-full bg-[#2fa583]" aria-label={s.promptChosen} />}
+            </Button>
+            <Button onClick={() => setTime(time === 'day' ? 'night' : 'day')}>{time === 'day' ? s.toNight : s.toDay}</Button>
+            {has3d && <Button onClick={() => setSimple(!simple)}>{simple ? s.view3d : s.viewSimple}</Button>}
+            <Segmented label={s.languageLabel} value={lang} onChange={changeLang} options={[['tr', 'TR'], ['en', 'EN']] as const} />
+            <a className="px-1 py-2 text-xs font-semibold opacity-80 hover:underline hover:opacity-100" href={`https://github.com/celikkalper/framecrew/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noreferrer" title={s.versionHint}>v{__APP_VERSION__}</a>
+            {live && liveAll.news.newVersion && <Button variant="default" onClick={() => { setShowUpdate(true); setSelected(null); setView('office'); setMenuOpen(false); showPanel(); }}>{s.newVersion(liveAll.news.newVersion)}</Button>}
           </div>
         </header>
         {live && <ChannelTabs tabs={tabs} selected={live && calendarOpen ? calendarTab : channelTab.key} onSelect={(key) => choose({ channel: key, job: null })} />}
@@ -210,15 +210,15 @@ export function App() {
         <CalendarView version={liveAll.channels} jobs={liveAll.jobs} onOpen={(channel, job) => choose({ channel, job })} />
       ) : (
       <>
-      <section className="job-strip" aria-label={s.jobs}>
+      <section className="order-1 mx-3 rounded-xl border bg-card px-3 py-2.5 lg:order-none lg:mx-4 lg:mb-4 lg:[grid-area:3/1]" aria-label={s.jobs}>
         {live && <JobPicker jobs={channelTab.jobs} selected={liveJob?.info.id ?? null} onSelect={(id) => choose({ channel: channelTab.key, job: id })} />}
-        <div className="job">
-          <strong>{office.jobTitle ?? s.noJob}</strong>
-          {running && !live && <button type="button" aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? s.normalSpeed : s.faster}</button>}
-          {office.jobTitle && !live && <button type="button" onClick={() => start(lastJob)}>{s.restart}</button>}
+        <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
+          <strong className="flex-[1_1_100%] text-[15px] leading-snug font-bold wrap-anywhere sm:flex-[1_1_200px] lg:flex-auto lg:truncate">{office.jobTitle ?? s.noJob}</strong>
+          {running && !live && <Button aria-pressed={fast} onClick={() => setFast(!fast)}>{fast ? s.normalSpeed : s.faster}</Button>}
+          {office.jobTitle && !live && <Button onClick={() => start(lastJob)}>{s.restart}</Button>}
           {liveJob && live && (
             <>
-              <button type="button" aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); showPanel(); }}>{s.versions}</button>
+              <Button aria-pressed={view === 'versions'} onClick={() => { setSelected(null); setView(view === 'versions' ? 'office' : 'versions'); showPanel(); }}>{s.versions}</Button>
               <CloseJob key={liveJob.info.id} job={liveJob} onClose={() => { choose({ channel: channelTab.key, job: null }); void closeJob(liveJob.info.id).catch(() => {}); }} />
             </>
           )}
@@ -227,17 +227,17 @@ export function App() {
         <StageStrip office={office} />
       </section>
 
-      <main className="view">
+      <main className={cn('relative order-2 overflow-hidden lg:order-none lg:h-auto lg:[grid-area:2/1] [&_canvas]:touch-pan-y! lg:[&_canvas]:touch-none!', !simple && 'h-[clamp(270px,82vw,480px)] sm:h-[clamp(380px,60vw,560px)]')}>
         {simple
           ? <SimpleOffice office={office} onSelect={openAgent} />
           : (
-            <Suspense fallback={<p className="loading">{s.opening}</p>}>
+            <Suspense fallback={<p className="absolute inset-0 grid place-content-center text-muted-foreground">{s.opening}</p>}>
               <OfficeScene office={office} time={time} calm={calm} still={narrow} focus={focus} selected={selected} onFocus={setFocus} onSelect={openAgent} onOpenApproval={openApproval} />
             </Suspense>
           )}
       </main>
 
-      <aside ref={panel} aria-label={s.panel}>
+      <aside className="order-3 flex-[1_0_auto] scroll-mt-32 rounded-t-2xl border-t bg-panel max-lg:group-data-[waiting=true]/app:order-1 max-lg:group-data-[waiting=true]/app:mx-3 max-lg:group-data-[waiting=true]/app:flex-none max-lg:group-data-[waiting=true]/app:overflow-hidden max-lg:group-data-[waiting=true]/app:rounded-2xl max-lg:group-data-[waiting=true]/app:border lg:order-none lg:mr-4 lg:mb-4 lg:overflow-y-auto lg:rounded-2xl lg:border lg:backdrop-blur-xl lg:[grid-area:2/2/4/3] lg:[scrollbar-width:thin]" ref={panel} aria-label={s.panel}>
         {view === 'prompts' && !selected ? (
           <PromptPanel key={live ? 'live' : 'sample'} store={promptStore} live={live} onChange={setPrompts} onClose={() => setView('office')} />
         ) : view === 'versions' && live && !selected ? (
@@ -246,25 +246,25 @@ export function App() {
         <>
         {!selected && approvalCard}
         {!selected && live && showUpdate && liveAll.news.newVersion && (
-          <section className="update-help">
-            <h2>{s.newVersion(liveAll.news.newVersion)}</h2>
-            <p>{s.updateHelp}</p>
-            <pre><code>npm run update</code></pre>
-            <p>{s.updateKeeps}</p>
-            <div className="actions">
-              <a href={`https://github.com/celikkalper/framecrew/releases/tag/v${liveAll.news.newVersion}`} target="_blank" rel="noreferrer">{s.whatsNew}</a>
-              <button type="button" onClick={() => setShowUpdate(false)}>{s.closeNotice}</button>
-            </div>
-          </section>
+          <Panel>
+            <Title>{s.newVersion(liveAll.news.newVersion)}</Title>
+            <Hint>{s.updateHelp}</Hint>
+            <pre className="mt-2.5 overflow-x-auto rounded-md bg-muted px-3 py-2 text-[13px]"><code>npm run update</code></pre>
+            <Hint>{s.updateKeeps}</Hint>
+            <Actions>
+              <a className={buttonVariants()} href={`https://github.com/celikkalper/framecrew/releases/tag/v${liveAll.news.newVersion}`} target="_blank" rel="noreferrer">{s.whatsNew}</a>
+              <Button onClick={() => setShowUpdate(false)}>{s.closeNotice}</Button>
+            </Actions>
+          </Panel>
         )}
         {!selected && live && liveAll.news.notesToCompare.length > 0 && (
-          <section className="notes-help">
-            <h2>{s.notesCompare}</h2>
-            <p>{s.notesCompareHelp}</p>
-            <ul>{liveAll.news.notesToCompare.slice(0, 5).map((note) => <li key={note}>{note}</li>)}</ul>
-          </section>
+          <Panel>
+            <Title>{s.notesCompare}</Title>
+            <Hint>{s.notesCompareHelp}</Hint>
+            <ul className="mt-2 list-disc pl-4.5 text-[13px] wrap-anywhere">{liveAll.news.notesToCompare.slice(0, 5).map((note) => <li key={note}>{note}</li>)}</ul>
+          </Panel>
         )}
-        {!selected && !office.approval && live && liveJob?.info.unheard && <section className="unheard" role="status"><h2>{s.decisionKept}</h2><p>{s.decisionKeptHelp}</p></section>}
+        {!selected && !office.approval && live && liveJob?.info.unheard && <Panel className="border-t-4 border-t-primary" role="status"><Title>{s.decisionKept}</Title><Hint>{s.decisionKeptHelp}</Hint></Panel>}
         {live && !office.jobTitle && !selected && channelTab.channel && <ChannelSummary channel={channelTab.channel} />}
         {(!office.jobTitle || office.jobFinished) && !selected && (live
           ? <LiveWelcome finished={office.jobFinished} prompts={prompts} onOpenPrompts={openPrompts} />
@@ -273,17 +273,12 @@ export function App() {
         {selected ? (
           <AgentDetail id={selected} state={office.agents[selected]} live={live} officePlatform={liveAll.platform} onClose={() => setSelected(null)} />
         ) : (
-          <section className="lists">
-            <div className="tabs" role="tablist" aria-label="Panel">
-              <button type="button" role="tab" id="tab-departments" aria-controls="tab-panel" aria-selected={tab === 'departments'} onClick={() => setTab('departments')}>{s.departments}</button>
-              <button type="button" role="tab" id="tab-feed" aria-controls="tab-panel" aria-selected={tab === 'feed'} onClick={() => setTab('feed')}>{s.feed}</button>
-            </div>
-            <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-              {tab === 'departments'
-                ? <DepartmentList office={office} focus={focus} onFocus={setFocus} onSelect={openAgent} />
-                : <Feed office={office} />}
-            </div>
-          </section>
+          <Panel>
+            <Tabbed label={s.panel} value={tab} onChange={setTab} options={[['departments', s.departments], ['feed', s.feed]] as const}>
+              <TabsContent value="departments"><DepartmentList office={office} focus={focus} onFocus={setFocus} onSelect={openAgent} /></TabsContent>
+              <TabsContent value="feed"><Feed office={office} /></TabsContent>
+            </Tabbed>
+          </Panel>
         )}
         </>
         )}

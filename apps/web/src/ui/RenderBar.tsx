@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
 import type { RenderState } from '../domain/officeState';
 import { t } from '../i18n/strings';
 
@@ -45,14 +47,15 @@ export function RenderBar({ render }: { render: RenderState | null }) {
   const unknown = ['waiting', 'bundle', 'finishing'].includes(render.phase);
   const detail = render.message ?? (unknown || render.phase === 'frames' ? render.video : '');
   return (
-    <div className="render-bar" data-phase={render.phase}>
-      <div className="render-head">
-        <strong>{s.title(render.draft)}</strong>
+    <div className={cn('mt-2.5 rounded-lg border px-2.5 py-2 text-xs', render.phase === 'failed' && 'border-primary')} data-render={render.phase}>
+      <div className="flex items-baseline gap-2.5">
+        <strong className="font-semibold">{s.title(render.draft)}</strong>
         {['frames', 'done', 'stopped'].includes(render.phase) && <span>{s.frames(render.percent)}</span>}
-        <em role={counting ? 'timer' : 'status'}>{renderLabel(render, now)}</em>
+        <em className="ml-auto text-muted-foreground not-italic" role={counting ? 'timer' : 'status'}>{renderLabel(render, now)}</em>
       </div>
-      <progress max={100} value={unknown ? undefined : render.percent} aria-label={s.title(render.draft)} />
-      {detail && <small>{detail}</small>}
+      <Progress className="mt-1.5" value={unknown ? 100 : render.percent} aria-label={s.title(render.draft)} aria-valuetext={unknown ? renderLabel(render, now) : undefined}
+        indicatorClassName={cn(render.phase === 'done' ? 'bg-foreground' : render.phase === 'failed' ? 'bg-primary' : 'bg-running', unknown && 'animate-pulse')} />
+      {detail && <small className={cn('mt-1 block text-xs text-muted-foreground', render.phase === 'failed' ? 'wrap-anywhere' : 'truncate')}>{detail}</small>}
     </div>
   );
 }
