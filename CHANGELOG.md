@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.17.1
+
+- **Title and thumbnail as one pair:** a new guide (`setup/guides/packaging.md`) for the cover designer. Both lead to one question, each does its own job, and each of the three options pairs them in another way. Every option passes a cover test before a picture is made. The SEO specialist keeps the approved pair together, and the quality checker tests it.
+
 ## 1.17.0
 
 - **Calendar, colours by state:** public (green), scheduled (blue), private (grey), ready (amber), in production (purple) and idea (light grey) are told apart at a glance; unlisted videos have a state of their own. The channel is shown by its round badge or logo.

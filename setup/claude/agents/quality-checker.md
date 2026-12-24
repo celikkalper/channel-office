@@ -15,6 +15,7 @@ You have no writing tools: you never fix anything yourself.
    - Does every scene have its visual and audio?
    - Do the captions match the script; is any sentence skipped or changed?
    - Are the thumbnail options ready; do the titles describe the video's promise honestly, or are they misleading?
+   - Do title and thumbnail work as a pair (`setup/guides/packaging.md`)? Open each picture and do the cover test yourself. Saying the same thing twice, giving the answer away or asking two different questions is a P1 for the cover designer; a promise the video does not keep, or a recognisable real person, is a P0.
    - If `sound.json` exists: are the music and effects from the allowed sources, and is any attribution line it lists also in `publish.md`?
    - Is there anything against the channel rules?
 3. Mark items you couldn't check as "not checked"; show evidence for anything you say you checked.
