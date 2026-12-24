@@ -16,10 +16,10 @@ const platformColours: Record<Platform, string> = { claude: 'bg-[#a34c2c]', gemi
 export function ToolPicker({ platform, connected, onChange }: { platform: Platform; connected: boolean; onChange: (platform: Platform) => void }) {
   const s = t();
   return (
-    <label className={cn('flex min-h-8 items-center gap-1.5 rounded-md pr-1 pl-2.5 font-semibold text-white lg:min-h-7', platformColours[platform])} title={connected ? s.toolConnected : s.toolNotConnected}>
+    <label className={cn('flex min-h-9 items-center gap-1.5 rounded-md pr-1 pl-2.5 font-semibold text-white lg:min-h-8', platformColours[platform])} title={connected ? s.toolConnected : s.toolNotConnected}>
       <i aria-hidden="true" className={cn('size-2 flex-none rounded-full border-2', connected ? 'border-[#7dffb8] bg-[#7dffb8]' : 'border-white')} />
       <span className="sr-only">{s.toolLabel} ({connected ? s.toolConnected : s.toolNotConnected})</span>
-      <select className="field-sizing-content min-h-7 max-w-[min(150px,34vw)] text-xs text-ellipsis" value={platform} onChange={(event) => onChange(event.target.value as Platform)}>
+      <select className="field-sizing-content min-h-8 max-w-[min(150px,34vw)] text-[13px] text-ellipsis" value={platform} onChange={(event) => onChange(event.target.value as Platform)}>
         {(Object.keys(platformNames) as Platform[]).map((id) => <option key={id} value={id}>{platformNames[id]}</option>)}
       </select>
     </label>
@@ -27,7 +27,7 @@ export function ToolPicker({ platform, connected, onChange }: { platform: Platfo
 }
 
 const initial = 'grid size-7 flex-none place-content-center rounded bg-muted text-[13px] font-bold group-aria-[current]:bg-[rgba(127,150,155,.35)]';
-const tabClass = 'group flex min-h-9 max-w-52 flex-none items-center gap-2 rounded-lg border bg-card py-0.5 pr-2.5 pl-1.5 text-left text-[13px] leading-tight hover:bg-accent aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background';
+const tabClass = 'group flex min-h-10 max-w-52 flex-none items-center gap-2 rounded-lg border bg-card py-1 pr-3 pl-1.5 text-left text-[13px] leading-tight hover:bg-accent aria-[current]:border-foreground aria-[current]:bg-foreground aria-[current]:text-background';
 
 function Logo({ channel, name }: { channel: Channel | null; name: string }) {
   const [broken, setBroken] = useState(false);
