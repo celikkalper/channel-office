@@ -44,8 +44,10 @@ function noticeText(notice: CalendarNotice): string {
   }
 }
 
+const officeSource = { load: loadCalendar, refresh: refreshCalendar };
+
 /** Every channel's publish dates in one place. It only shows: dates are set by the agents, YouTube is only read. */
-export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jobs: LiveJob[]; onOpen: (channel: string, job: string | null) => void }) {
+export function CalendarView({ version, jobs, source = officeSource, onOpen }: { version: Channel[]; jobs: LiveJob[]; source?: typeof officeSource; onOpen: (channel: string, job: string | null) => void }) {
   const s = t().calendar;
   const [data, setData] = useState<CalendarData | null>(null);
   const [error, setError] = useState(false);
@@ -68,11 +70,11 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   // Read again when a channel's files change, and every minute because time passes too.
   useEffect(() => {
     let gone = false;
-    const read = () => { setNow(new Date()); loadCalendar().then((next) => { if (!gone) { setData(next); setError(false); } }).catch(() => { if (!gone) setError(true); }); };
+    const read = () => { setNow(new Date()); source.load().then((next) => { if (!gone) { setData(next); setError(false); } }).catch(() => { if (!gone) setError(true); }); };
     read();
     const timer = setInterval(read, 60_000);
     return () => { gone = true; clearInterval(timer); };
-  }, [version]);
+  }, [version, source]);
 
   const days = useMemo(() => (data ? entriesByDay(data, hidden, shorts) : new Map<string, DayEntry[]>()), [data, hidden, shorts]);
   if (!data) return <main className={frame}>{error ? <Notice error role="alert">{s.loadFailed}</Notice> : <Empty>…</Empty>}</main>;
@@ -83,7 +85,7 @@ export function CalendarView({ version, jobs, onOpen }: { version: Channel[]; jo
   const refresh = () => {
     setAsking(true);
     setMessage([]);
-    refreshCalendar().then(({ results, calendar }) => {
+    source.refresh().then(({ results, calendar }) => {
       setData(calendar);
       const problems = results.filter((item) => item.error).map((item) => `${nameOf(item.channel)}: ${item.error === 'notConnected' ? s.notConnected : item.error === 'otherChannel' ? s.otherChannel : item.error}`);
       setMessage([s.checked(results.reduce((sum, item) => sum + (item.checked ?? 0), 0)), ...problems]);
