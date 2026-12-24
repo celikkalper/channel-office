@@ -6,6 +6,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 - **Phone notifications:** the code is no longer kept in the office's working file (`workspace/.office/phone.json`, never part of the repository), only in `~/.channel-office/`. The file cleans itself when the office opens.
 - The setup window has a link that shows the sent messages on the computer, and says what to check when nothing arrives.
+- **Setup in a folder with spaces in its name** (such as `Youtube Ofis`) failed on Windows while installing the Explainer Video packages. Fixed.
 
 ## 1.18.0
 

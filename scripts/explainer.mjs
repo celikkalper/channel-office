@@ -208,7 +208,8 @@ function addEngine() {
     git(['clone', '--depth', '1', SOURCE, engineDir]);
   }
   console.log(msg('Explainer Video paketleri kuruluyor (birkaç dakika sürebilir)...', 'Installing the Explainer Video packages (this can take a few minutes)...'));
-  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--prefix', engineDir, 'install', '--no-audit', '--no-fund'], { stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' } });
+  // On Windows npm needs a shell, and a shell splits a path at its spaces: the folder goes in as cwd, never as an argument.
+  execFileSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: engineDir, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, PUPPETEER_SKIP_DOWNLOAD: '1' } });
   console.log(msg(`${writeIndex()} stil dizinlendi: workspace/packs/explainer.md`, `${writeIndex()} styles indexed: workspace/packs/explainer.md`));
 }
 
