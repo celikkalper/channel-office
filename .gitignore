@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-single/
+dist-demo/
+dist-hero/
 workspace/channels/*
 !workspace/channels/.gitkeep
 workspace/.office/

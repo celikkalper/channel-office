@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- The website moved to a repository of its own, so it is no longer part of a download or clone of the office.
+- The demo on the website shows three sample channels and their calendar.
+
 ## 1.16.0
 
 - **Calendar, "Needs a look":** a video that goes out soon but is not uploaded comes first, in red. The rest is gathered per subject instead of repeating the same sentence for every channel.
