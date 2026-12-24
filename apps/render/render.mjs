@@ -10,11 +10,13 @@ import { nodeReader } from '@remotion/media-parser/node';
 import { parseMedia } from '@remotion/media-parser';
 import { renderMedia, selectComposition } from '@remotion/renderer';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { msg } from '../../scripts/lang.mjs';
 import { readPorts } from '../server/src/ports.js';
+import { putInPlace } from './putInPlace.mjs';
 import { waitForTurn } from './renderQueue.mjs';
 import { checkVideo, DEFAULT_LOUDNESS, normalizeLoudness } from './quality.mjs';
 import { resolveTreatment } from './treatment.mjs';
@@ -30,12 +32,22 @@ const fail = (message) => { console.error(message); process.exit(1); };
 // Progress goes to the office screen (a bar with the time left); the office being closed is not a problem.
 const officeUrl = `http://127.0.0.1:${readPorts(path.resolve(here, '..', '..')).server}`;
 const videoLabel = path.basename(videoDir);
+let latest = null;
 const report = (info) => {
-  fetch(`${officeUrl}/render-progress`, {
+  latest = info;
+  return fetch(`${officeUrl}/render-progress`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ draft, video: videoLabel, folder: videoDir, ...info }), signal: AbortSignal.timeout(1500),
+    body: JSON.stringify({ draft, video: videoLabel, folder: videoDir, beat: true, ...info }), signal: AbortSignal.timeout(1500),
   }).catch(() => {});
 };
+// A sign of life, so the screen does not show a stopped render as if it were still going.
+setInterval(() => { if (latest && !['done', 'failed'].includes(latest.phase)) void report(latest); }, 10_000).unref();
+// Whatever goes wrong, the screen says so and why.
+process.on('uncaughtException', async (error) => {
+  console.error(error);
+  await report({ phase: 'failed', percent: Math.max(0, latest?.percent ?? 0), message: String(error?.message ?? error).split('\n')[0] });
+  process.exit(1);
+});
 const clock = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s` : `${Math.round(seconds)}s`);
 
 if (!videoArg || !existsSync(path.join(videoDir, 'scenes.json'))) fail(`scenes.json not found: ${videoDir}`);
@@ -169,7 +181,10 @@ const browserExecutable = process.env.REMOTION_BROWSER || null;
 const composition = await selectComposition({ serveUrl, id: 'ChannelVideo', inputProps, browserExecutable, ...(useGpu ? { chromiumOptions: { gl: 'angle' } } : {}) });
 const outputDir = path.join(videoDir, 'output');
 mkdirSync(outputDir, { recursive: true });
-const outputLocation = path.join(outputDir, draft ? 'video-draft.mp4' : 'video.mp4');
+const finalFile = path.join(outputDir, draft ? 'video-draft.mp4' : 'video.mp4');
+// The old video may be open on the approval card or in a player: the new one is written next to it and takes its place at the end.
+const outputLocation = finalFile.replace(/\.mp4$/, '.rendering.mp4');
+rmSync(outputLocation, { force: true });
 
 let last = -1;
 let lastReported = -1;
@@ -200,7 +215,6 @@ const run = (gpu) => renderMedia({
 });
 renderStartedAt = Date.now();
 report({ phase: 'frames', percent: 0 });
-try {
 if (useGpu && existsSync(gpuFailedFile) && !args.includes('--gpu')) {
   console.log('The graphics card failed on this computer before; rendering with the processor. (Delete apps/render/.cache/gpu-failed to try again.)');
   await run(false);
@@ -220,11 +234,8 @@ if (useGpu && existsSync(gpuFailedFile) && !args.includes('--gpu')) {
 } else {
   await run(false);
 }
-} catch (error) {
-  report({ phase: 'failed', percent: Math.max(0, lastReported) });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  throw error;
-}
+
+void report({ phase: 'finishing', percent: 100 });
 
 // Caption file that can also be uploaded to YouTube separately.
 const stamp = (frames) => {
@@ -250,10 +261,21 @@ if (renderConfig.loudness !== false) {
   } catch (error) { console.log(`Loudness was not changed (${String(error.message).split('\n')[0].slice(0, 160)}).`); }
 }
 try {
+  await putInPlace(outputLocation, finalFile, { onRetry: () => report({ phase: 'finishing', percent: 100 }) });
+} catch (error) {
+  const kept = finalFile.replace(/\.mp4$/, '-new.mp4');
+  rmSync(kept, { force: true });
+  renameSync(outputLocation, kept);
+  const names = [path.basename(finalFile), path.basename(kept)];
+  const message = msg(`Video bitti ama ${names[0]} başka bir programda açık; bu yüzden ${names[1]} adıyla kaydedildi. O programı kapatıp dosyanın adını değiştir.`,
+    `The video is finished but ${names[0]} is open in another program, so it was saved as ${names[1]}. Close that program and rename the file.`);
+  await report({ phase: 'failed', percent: 100, message });
+  fail(`${message} (${error.code ?? error.message})`);
+}
+try {
   const check = await checkVideo(videoDir, { draft, targetLoudness });
   console.log(`Measured: ${check.verdict}, ${check.findings.length} finding(s). See output/check/report.md`);
   for (const { level, id, at, text } of check.findings) console.log(`  ${level} [${id}]${at === undefined ? '' : ` ${at}s`} ${text}`);
 } catch (error) { console.log(`The video could not be measured (${String(error.message).split('\n')[0].slice(0, 160)}).`); }
-console.log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s: ${outputLocation}`);
-report({ phase: 'done', percent: 100, elapsedSeconds: (Date.now() - startedAt) / 1000 });
-await new Promise((resolve) => setTimeout(resolve, 300));
+console.log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s: ${finalFile}`);
+await report({ phase: 'done', percent: 100, elapsedSeconds: (Date.now() - startedAt) / 1000 });

@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.12.1
+
+- **Time left counts down:** the render bar runs every second instead of standing still until the next percent. Setting the sound and measuring after 100% has its own line, and a render that was closed partway says so instead of waiting for ever.
+- **Late approvals arrive:** a decision made on the screen while the chat no longer waits is kept and handed over with the chat's next office call. The card says when the chat is not waiting: decide, then write "continue" there.
+- **Cards close by themselves** when the job goes on after an approval given in the chat (next stage, a new question, an agent or a render starts). Cards left open by an older version close when the office opens.
+- **"The render failed" although the video was there:** the office kept a shown video open after the browser had let go of it, which can keep Windows from replacing the file. That is fixed, and a render now writes next to the old video and takes its place at the end, trying again while the file is in use. If it still fails, the screen says why, and the message goes away when the job moves on or a newer video is measured with `npm run check`.
+- Bold text, code and line breaks in the approval card are shown as such.
+- After updating: close the office, open it again, start new chats. In the Gemini CLI, Antigravity or Codex folder also run that tool's `setup:` command again.
+
 ## 1.12.0
 
 - **Reading time:** `npm run explainer -- check` also measures whether writing in a drawn clip stays long enough to be read, and the render's check compares it with the real length of the scene (`[reading]` in the report).

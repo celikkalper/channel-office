@@ -4,10 +4,11 @@
 // The ffmpeg that comes with Remotion is used, nothing has to be installed.
 // The idea of a measured gate and several of the checks come from Vidbucks (MIT, see THIRD_PARTY_NOTICES.md); the code is our own.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
+import { readPorts } from '../server/src/ports.js';
 import { msg } from '../../scripts/lang.mjs';
 import { tooShort } from '../../scripts/readingTime.mjs';
 
@@ -340,5 +341,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const draft = args.includes('--draft') || !existsSync(path.join(videoDir, 'output', 'video.mp4'));
   const result = await checkVideo(videoDir, { draft }).catch((error) => { console.error(error.message); process.exit(1); });
   console.log(readFileSync(path.join(videoDir, 'output', 'check', 'report.md'), 'utf8'));
+  // If the last render had failed and this file is newer, the video was finished another way: the office screen should say so.
+  const madeAt = statSync(path.join(videoDir, 'output', draft ? 'video-draft.mp4' : 'video.mp4')).mtimeMs;
+  await fetch(`http://127.0.0.1:${readPorts(fileURLToPath(new URL('../..', import.meta.url))).server}/render-progress`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ phase: 'done', draft, video: path.basename(videoDir), folder: videoDir, madeAt }), signal: AbortSignal.timeout(1500),
+  }).catch(() => {});
   process.exitCode = result.verdict === 'FAIL' ? 2 : 0;
 }

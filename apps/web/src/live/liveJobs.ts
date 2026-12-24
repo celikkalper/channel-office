@@ -6,7 +6,9 @@ export const lobbyId = 'lobby';
 /** The tab for work that belongs to no channel yet, e.g. finding a niche for a new one. */
 export const generalTab = '-';
 
-export interface JobInfo { id: string; platform: Platform | null; clientName: string | null; folder: string | null; channel: string | null; startedAt: number; connected: boolean }
+export interface JobInfo { id: string; platform: Platform | null; clientName: string | null; folder: string | null; channel: string | null; startedAt: number; connected: boolean;
+  /** Nobody in the chat waits for the open card. */ silent?: boolean;
+  /** A decision the chat still has to pick up. */ unheard?: boolean }
 export interface LiveClient { id: string; platform: Platform | null; name: string }
 export interface LiveJob { info: JobInfo; office: OfficeState }
 export interface ChannelVideo { slug: string; title: string; status: 'idea' | 'production' | 'ready' | 'uploaded' }

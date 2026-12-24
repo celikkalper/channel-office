@@ -6,12 +6,12 @@ import { agentIds } from './agentNames.js';
 import { projectRoot, allowedOrigins, webPort } from './config.js';
 import { OfficeHub, overlaps } from './officeHub.js';
 import { detectPlatform, normalizeHook, translateHook } from './hookTranslator.js';
-import { normalizeRenderProgress } from './renderProgress.js';
+import { normalizeRenderProgress, noteAlive, quietRenders } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
 import { channelsDir, listChannels } from './channels.js';
 import { applyModelToAgentFile, platformIds as platforms, toPlatform } from './platforms.js';
-import { serveMedia, toMediaPath } from './media.js';
+import { releaseMedia, serveMedia, toMediaPath } from './media.js';
 import { createPromptLibrary } from './prompts.js';
 import { createVersionStore } from './versions.js';
 import { configFile as defaultConfigFile, configLanguage, readConfig, updateConfig } from './officeConfig.js';
@@ -182,8 +182,18 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
 
       if (request.method === 'POST' && url.pathname === '/render-progress') {
         const body = await readJson(request);
+        noteAlive(body);
+        // The finished file is about to take the place of the one on the approval card.
+        const folder = body.phase === 'finishing' ? versions.resolveFolder(body.folder) : null;
+        if (folder) releaseMedia(folder);
+        const { store } = hub.forFolder(body.folder);
+        if (body.madeAt) {
+          // A measured video that is newer than a failed render: it was finished some other way, so the bar must not go on saying it failed.
+          const before = store.events.findLast((item) => item.type === 'render.progress');
+          if (!['failed', 'stopped'].includes(before?.phase) || before.at > body.madeAt) return send(response, 200, {}, origin);
+        }
         const event = normalizeRenderProgress(body);
-        if (event) hub.forFolder(body.folder).store.emit(event);
+        if (event) store.emit(event);
         return send(response, 200, {}, origin);
       }
 
@@ -270,14 +280,30 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
       if (request.method === 'GET' && url.pathname === '/approvals/pending') {
         return send(response, 200, { approvals: hub.forCaller(caller(request, url.searchParams.get('jobId'))).store.pendingApprovals().map(({ id, title, kind }) => ({ id, title, kind })) }, origin);
       }
+      if (request.method === 'GET' && url.pathname === '/approvals/latest') {
+        return send(response, 200, { id: [...hub.forCaller(caller(request, url.searchParams.get('jobId'))).store.approvals.keys()].at(-1) ?? null }, origin);
+      }
+      if (request.method === 'GET' && url.pathname === '/approvals/unheard') {
+        // What was decided on the screen while the chat was not asking. Told once.
+        const { store } = hub.forCaller(caller(request, url.searchParams.get('jobId')));
+        const items = store.unheard();
+        for (const { approval } of items) store.markHeard(approval.id);
+        return send(response, 200, { items }, origin);
+      }
       const waitMatch = url.pathname.match(/^\/approvals\/([\w-]+)\/wait$/);
       if (request.method === 'GET' && waitMatch) {
         const timeout = Math.min(Number(url.searchParams.get('timeout') ?? 45_000) || 45_000, 55_000);
-        return send(response, 200, await (hub.withApproval(waitMatch[1]) ?? hub.lobby).store.waitForDecision(waitMatch[1], timeout), origin);
+        const { store } = hub.withApproval(waitMatch[1]) ?? hub.lobby;
+        const left = new AbortController();
+        response.on('close', () => { if (!response.writableEnded) left.abort(); });
+        const result = await store.waitForDecision(waitMatch[1], timeout, left.signal);
+        if (left.signal.aborted) return;
+        store.markHeard(waitMatch[1]);
+        return send(response, 200, result, origin);
       }
       const decideMatch = url.pathname.match(/^\/approvals\/([\w-]+)\/decision$/);
       if (request.method === 'POST' && decideMatch) {
-        const decided = (hub.withApproval(decideMatch[1]) ?? hub.lobby).store.decide(decideMatch[1], await readJson(request));
+        const decided = (hub.withApproval(decideMatch[1]) ?? hub.lobby).store.decide(decideMatch[1], await readJson(request), { inChat: Boolean(request.headers['x-office-client']) });
         return send(response, decided ? 200 : 409, decided ? { ok: true } : { error: 'This approval was already decided or does not exist' }, origin);
       }
       return send(response, 404, { error: 'Not found' }, origin);
@@ -297,7 +323,12 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
       client.on('close', () => { screens -= 1; unsubscribe(); });
     });
   });
-  const sweeper = setInterval(() => { hub.sweep(); if (screens) sendPlace(); }, 5_000);
+  const sweeper = setInterval(() => {
+    hub.sweep();
+    hub.sweepHearing();
+    for (const body of quietRenders()) { const event = normalizeRenderProgress(body); if (event) hub.forFolder(body.folder).store.emit(event); }
+    if (screens) sendPlace();
+  }, 5_000);
   sweeper.unref();
   server.on('close', () => clearInterval(sweeper));
   return server;

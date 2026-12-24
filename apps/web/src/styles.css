@@ -105,6 +105,12 @@ aside > section + section { border-top: 1px solid var(--line); }
 aside h2 { font-size: 21px; line-height: 1.2; font-weight: 750; letter-spacing: -.01em; text-wrap: balance; }
 aside h3 { font-size: 16px; margin: 20px 0 8px; }
 .approval > p { margin-top: 8px; color: var(--soft); }
+.approval > .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.approval > .body strong, .approval > .notice { color: var(--ink); }
+.approval code { font-size: .92em; padding: 1px 5px; border-radius: 5px; background: var(--hover); }
+.approval > .notice { padding: 10px 12px; border-radius: 10px; background: var(--hover); }
+.unheard { box-shadow: inset 0 5px 0 var(--call); padding-top: 24px !important; }
+.unheard p { margin-top: 8px; color: var(--soft); }
 .new-job .tabs { margin: 14px 0 12px; }
 .new-job > p, .new-job .hint { color: var(--soft); font-size: 15px; }
 .new-job form label { font-weight: 650; }
@@ -225,6 +231,7 @@ textarea::placeholder { color: var(--soft); }
 .render-head em { margin-left: auto; font-style: normal; color: var(--soft); }
 .render-bar progress { width: 100%; height: 8px; margin-top: 6px; accent-color: #f0ab2e; }
 .render-bar[data-phase='done'] progress { accent-color: var(--ink); }
+.render-bar[data-phase='failed'] small { white-space: normal; overflow-wrap: anywhere; }
 .render-bar[data-phase='failed'] { border-color: #c0392b; }
 .render-bar small { display: block; margin-top: 4px; color: var(--soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

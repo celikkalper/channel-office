@@ -1,5 +1,5 @@
 import { agents } from './catalog';
-import type { AgentId, AgentStatus, Approval, JobKind, StageInfo, TimedEvent } from './types';
+import type { AgentId, AgentStatus, Approval, JobKind, RenderPhase, StageInfo, TimedEvent } from './types';
 
 export interface AgentRun {
   task: string;
@@ -15,7 +15,10 @@ export interface AgentState {
 }
 
 export interface RenderState {
-  phase: 'waiting' | 'bundle' | 'frames' | 'done' | 'failed';
+  phase: RenderPhase;
+  /** When this was reported; the time left counts down from here. */
+  at: number;
+  message?: string;
   percent: number;
   draft: boolean;
   video: string;
@@ -65,7 +68,7 @@ function updateLastRun(agent: AgentState, change: (run: AgentRun) => AgentRun): 
 
 export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
   // Progress ticks update the bar only; they don't belong in the activity log.
-  const next: OfficeState = event.type === 'render.progress' ? state : { ...state, log: [...state.log, event].slice(-200) };
+  const next: OfficeState = event.type === 'render.progress' || event.type === 'approval.heard' ? state : { ...state, log: [...state.log, event].slice(-200) };
   const stageOrder = state.stages.map((stage) => stage.id);
 
   switch (event.type) {
@@ -76,7 +79,8 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
     case 'job.finished':
       return { ...next, jobFinished: true, stageId: null, completedStageIds: [...stageOrder] };
     case 'stage.entered':
-      return { ...next, stageId: event.stageId, completedStageIds: stageOrder.slice(0, stageOrder.indexOf(event.stageId)) };
+      // The job goes on, so a failed render is behind it.
+      return { ...next, render: state.render && ['failed', 'stopped'].includes(state.render.phase) ? null : state.render, stageId: event.stageId, completedStageIds: stageOrder.slice(0, stageOrder.indexOf(event.stageId)) };
     case 'agent.started':
       return updateAgent(next, event.agentId, (agent) => ({
         status: 'working',
@@ -100,10 +104,12 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
     case 'version.restored':
       return next;
     case 'render.progress': {
-      const { type: _type, at: _at, ...render } = event;
+      const { type: _type, ...render } = event;
       return { ...state, render };
     }
     case 'approval.decided':
+    case 'approval.closed':
       return state.approval?.id === event.approvalId ? { ...next, approval: null } : next;
+    default: return next;
   }
 }

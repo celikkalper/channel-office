@@ -170,7 +170,7 @@ export function App() {
   };
   const approvalCard = office.approval && (
     <>
-      <ApprovalCard key={office.approval.id} approval={office.approval} jobTitle={office.jobTitle ?? ''} onDecide={decide} />
+      <ApprovalCard key={office.approval.id} approval={office.approval} jobTitle={office.jobTitle ?? ''} silent={live && liveJob?.info.silent} onDecide={decide} />
       {decisionError && <p className="notice is-error decision-error" role="alert">{decisionError} {s.decisionFailed}</p>}
     </>
   );
@@ -237,6 +237,7 @@ export function App() {
         ) : (
         <>
         {!selected && approvalCard}
+        {!selected && !office.approval && live && liveJob?.info.unheard && <section className="unheard" role="status"><h2>{s.decisionKept}</h2><p>{s.decisionKeptHelp}</p></section>}
         {live && !office.jobTitle && !selected && channelTab.channel && <ChannelSummary channel={channelTab.channel} />}
         {(!office.jobTitle || office.jobFinished) && !selected && (live
           ? <LiveWelcome finished={office.jobFinished} prompts={prompts} onOpenPrompts={openPrompts} />

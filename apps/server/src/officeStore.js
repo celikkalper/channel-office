@@ -12,6 +12,7 @@ export class OfficeStore {
     this.listeners = new Set();
     this.approvals = new Map();
     this.waiters = new Map();
+    this.asked = new Map(); // when the chat last asked for a decision
     this.file = file;
     if (this.file) {
       mkdirSync(path.dirname(file), { recursive: true });
@@ -40,6 +41,7 @@ export class OfficeStore {
     if (timed.type === 'job.started') {
       this.events = [];
       this.approvals.clear();
+      this.asked.clear();
       if (this.file) writeFileSync(this.file, '');
     }
     this.events.push(timed);
@@ -54,8 +56,10 @@ export class OfficeStore {
     if (event.type === 'approval.requested') this.approvals.set(event.approval.id, { approval: event.approval, decision: null });
     if (event.type === 'approval.decided') {
       const entry = this.approvals.get(event.approvalId);
-      if (entry) entry.decision = event.decision;
+      if (entry) Object.assign(entry, { decision: event.decision, unheard: event.heard === false });
     }
+    if (event.type === 'approval.heard') { const entry = this.approvals.get(event.approvalId); if (entry) entry.unheard = false; }
+    if (event.type === 'approval.closed') { const entry = this.approvals.get(event.approvalId); if (entry) entry.closed = true; }
   }
 
   /** Looks at the agent's last start/finish event. */
@@ -72,32 +76,57 @@ export class OfficeStore {
   requestApproval({ stageId, kind, title, body, options, media }) {
     const approval = { id: randomUUID(), stageId: stageId ?? 'approval', kind: kind ?? 'plan', title, body: body ?? '', ...(options?.length ? { options } : {}), ...(media?.length ? { media } : {}) };
     this.emit({ type: 'approval.requested', approval });
+    this.asked.set(approval.id, this.now());
     return approval;
   }
 
   /** An approval can't be decided twice; returns false for an unknown or decided one. */
-  decide(approvalId, decision) {
+  decide(approvalId, decision, { inChat = false } = {}) {
     const entry = this.approvals.get(approvalId);
-    if (!entry || entry.decision) return false;
+    if (!entry || entry.decision || entry.closed) return false;
     const clean = {
       approved: Boolean(decision?.approved),
       ...(typeof decision?.optionId === 'string' ? { optionId: decision.optionId } : {}),
       ...(typeof decision?.note === 'string' && decision.note.trim() ? { note: decision.note.trim().slice(0, 4000) } : {}),
     };
-    this.emit({ type: 'approval.decided', approvalId, decision: clean });
+    // Nobody in the chat may be waiting any more: then the decision is kept and handed over with the chat's next office call.
+    const heard = inChat || Boolean(this.waiters.get(approvalId)?.size);
+    this.emit({ type: 'approval.decided', approvalId, decision: clean, ...(heard ? {} : { heard: false }) });
     for (const resolve of this.waiters.get(approvalId) ?? []) resolve(clean);
     this.waiters.delete(approvalId);
     return true;
   }
 
+  /** Takes the card off the screen without a decision: the job went on, so it was settled in the chat. */
+  closeApproval(approvalId) {
+    const entry = this.approvals.get(approvalId);
+    if (!entry || entry.decision || entry.closed) return;
+    this.emit({ type: 'approval.closed', approvalId });
+    for (const resolve of [...this.waiters.get(approvalId) ?? []]) resolve(null);
+    this.waiters.delete(approvalId);
+  }
+
   /** Approvals nobody has decided yet, oldest first. */
   pendingApprovals() {
-    return [...this.approvals.values()].filter((entry) => !entry.decision).map((entry) => entry.approval);
+    return [...this.approvals.values()].filter((entry) => !entry.decision && !entry.closed).map((entry) => entry.approval);
   }
+
+  /** Is the chat still asking for this decision? Between two questions a tool needs a moment. */
+  isListening(approvalId) {
+    return Boolean(this.waiters.get(approvalId)?.size) || this.now() - (this.asked.get(approvalId) ?? 0) < 30_000;
+  }
+
+  /** Decisions made on the screen that the chat does not know yet. */
+  unheard() {
+    return [...this.approvals.values()].filter((entry) => entry.unheard).map(({ approval, decision }) => ({ status: 'decided', approval, decision }));
+  }
+
+  markHeard(approvalId) { if (this.approvals.get(approvalId)?.unheard) this.emit({ type: 'approval.heard', approvalId }); }
 
   approvalStatus(approvalId) {
     const entry = this.approvals.get(approvalId);
     if (!entry) return { status: 'unknown' };
+    if (entry.closed) return { status: 'movedOn', approval: entry.approval };
     return entry.decision ? { status: 'decided', decision: entry.decision, approval: entry.approval } : { status: 'waiting', approval: entry.approval };
   }
 
@@ -110,15 +139,20 @@ export class OfficeStore {
   }
 
   /** Waits until a decision arrives or the time runs out. */
-  waitForDecision(approvalId, timeoutMs) {
+  waitForDecision(approvalId, timeoutMs, signal) {
     const current = this.approvalStatus(approvalId);
     if (current.status !== 'waiting') return Promise.resolve(current);
     return new Promise((resolve) => {
-      const done = (decision) => { clearTimeout(timer); resolve(decision ? { status: 'decided', decision, approval: current.approval } : { status: 'closed' }); };
-      const timer = setTimeout(() => {
+      const done = (decision) => { clearTimeout(timer); resolve(decision ? { status: 'decided', decision, approval: current.approval } : this.approvals.get(approvalId)?.closed ? this.approvalStatus(approvalId) : { status: 'closed' }); };
+      const stop = (askedAt) => {
+        clearTimeout(timer);
         this.waiters.get(approvalId)?.delete(done);
+        this.asked.set(approvalId, askedAt);
         resolve({ status: 'waiting', approval: current.approval });
-      }, timeoutMs);
+      };
+      const timer = setTimeout(() => stop(this.now()), timeoutMs);
+      // The chat was interrupted (the user wrote something) or closed: it no longer listens.
+      signal?.addEventListener('abort', () => stop(0), { once: true });
       if (!this.waiters.has(approvalId)) this.waiters.set(approvalId, new Set());
       this.waiters.get(approvalId).add(done);
     });

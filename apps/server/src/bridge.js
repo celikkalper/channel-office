@@ -26,10 +26,10 @@ const hello = (leaving = false) => fetch(`${serverUrl()}/clients`, {
 
 const offline = 'The office server is not running. Ask the user to open the office (start-office.cmd on Windows, npm run office elsewhere); if it does not open, ask for the approval in the chat and carry on.';
 
-async function call(path, body, method = 'POST') {
+async function call(path, body, method = 'POST', signal) {
   const { platform, name } = identity();
   const response = await fetch(`${serverUrl()}${path}`, {
-    method, headers: { 'content-type': 'application/json', 'x-office-client': clientId, 'x-office-platform': platform, 'x-office-name': name }, ...(body ? { body: JSON.stringify(body) } : {}),
+    method, headers: { 'content-type': 'application/json', 'x-office-client': clientId, 'x-office-platform': platform, 'x-office-name': name }, ...(body ? { body: JSON.stringify(body) } : {}), signal,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error ?? `Office server returned ${response.status}`);
@@ -38,9 +38,16 @@ async function call(path, body, method = 'POST') {
 
 const reply = (text) => ({ content: [{ type: 'text', text }] });
 
-async function guarded(action) {
+/** What the user decided on the screen while this chat was not asking goes along with the next answer, whatever tool that is. */
+async function decidedMeanwhile(job) {
+  const { items = [] } = await call(`/approvals/unheard${query({ jobId: job })}`, null, 'GET').catch(() => ({}));
+  return items.map((item) => `\n\nDECIDED ON THE OFFICE SCREEN MEANWHILE ("${item.approval.title}"):\n${describeDecision(item)}`).join('');
+}
+
+async function guarded(action, job) {
   try {
-    return reply(await action());
+    const text = await action();
+    return reply(text + await decidedMeanwhile(job));
   } catch (error) {
     const unreachable = error?.cause?.code === 'ECONNREFUSED' || /fetch failed/i.test(error?.message ?? '');
     return { ...reply(unreachable ? offline : `Office error: ${error.message}`), isError: true };
@@ -50,8 +57,10 @@ async function guarded(action) {
 function describeDecision(result) {
   if (result.status === 'unknown') return 'This approval was not found. Ask again with office_request_approval.';
   if (result.status === 'closed') return 'The user took this job off the office screen. Stop, and ask in the chat whether to go on with it.';
+  if (result.status === 'movedOn') return 'This card was closed because the job went on without it. If the user decided in the chat, use that decision; otherwise ask again with office_request_approval.';
   if (result.status === 'waiting') {
-    return `WAITING: the user has not decided yet (approval id: ${result.approval.id}). Do no work; ask again with office_wait_approval.`;
+    return `WAITING: the user has not decided yet (approval id: ${result.approval.id}). Do no work; ask again with office_wait_approval, as often as needed. `
+      + 'If you have to end your turn before the decision, first tell the user: decide on the office screen, then write "continue" here. When they do, call office_wait_approval before anything else.';
   }
   const { approved, optionId, note } = result.decision;
   const option = result.approval.options?.find((item) => item.id === optionId);
@@ -104,12 +113,12 @@ server.registerTool('office_enter_stage', {
 }, ({ jobId, stageId, folder }) => guarded(async () => {
   const result = await call('/jobs/stage', { jobId, stageId, folder });
   return `Stage: ${stageId}${result.restorePoint ? ` (restore point ${result.restorePoint})` : ' (no job folder yet, so no restore point)'}${neighbours(result.others)}`;
-}));
+}, jobId));
 
 server.registerTool('office_rename_job', {
   description: 'Renames the job, e.g. after the topic is chosen.',
   inputSchema: { jobId, title: z.string(), folder: z.string().optional().describe('The job folder, if it was just created') },
-}, ({ jobId, title, folder }) => guarded(async () => { const result = await call('/jobs/rename', { jobId, title, folder }); return `Job renamed.${neighbours(result.others)}`; }));
+}, ({ jobId, title, folder }) => guarded(async () => { const result = await call('/jobs/rename', { jobId, title, folder }); return `Job renamed.${neighbours(result.others)}`; }, jobId));
 
 server.registerTool('office_agent_settings', {
   description: 'The user\'s settings for each agent (set on the office screen): enabled, model and standing notes. Call it once at the start of a job '
@@ -142,7 +151,7 @@ server.registerTool('office_restore_version', {
 server.registerTool('office_note', {
   description: 'Writes a short progress note on an agent\'s desk.',
   inputSchema: { jobId, agentId: z.enum([...agentIds]), text: z.string().max(280) },
-}, (input) => guarded(async () => { await call('/notes', input); return 'Note written.'; }));
+}, (input) => guarded(async () => { await call('/notes', input); return 'Note written.'; }, input.jobId));
 
 server.registerTool('office_agent_status', {
   description: 'Shows on the office screen that an agent started or finished. Claude Code and Gemini CLI report this by themselves; '
@@ -160,7 +169,7 @@ server.registerTool('office_agent_status', {
     ? { jobId, hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: agent, description: task ?? '' } }
     : { jobId, hook_event_name: 'SubagentStop', agent_type: agent, last_assistant_message: report ?? '' });
   return 'Shown on the office screen.';
-}));
+}, jobId));
 
 server.registerTool('office_request_approval', {
   description: 'Asks the user for approval in the Founder\'s Room on the office screen and waits for the decision. Do not continue before a decision. '
@@ -176,10 +185,10 @@ server.registerTool('office_request_approval', {
     media: z.array(z.string()).max(12).optional()
       .describe('Files to show on screen (under workspace/channels): finished video, thumbnails. Relative to the project root or absolute.'),
   },
-}, (input) => guarded(async () => {
+}, (input, { signal }) => guarded(async () => {
   const { id, missingMedia } = await call('/approvals', input);
   const note = missingMedia ? `\nNote: ${missingMedia} file(s) could not be shown (missing or outside the channels folder).` : '';
-  return describeDecision(await call(`/approvals/${id}/wait?timeout=${waitSlice}`, null, 'GET')) + note;
+  return describeDecision(await call(`/approvals/${id}/wait?timeout=${waitSlice}`, null, 'GET', signal)) + note;
 }));
 
 server.registerTool('office_resolve_approval', {
@@ -205,14 +214,19 @@ server.registerTool('office_resolve_approval', {
 }));
 
 server.registerTool('office_wait_approval', {
-  description: 'Asks again for the decision on a pending approval.',
-  inputSchema: { approvalId: z.string() },
-}, ({ approvalId }) => guarded(async () => describeDecision(await call(`/approvals/${approvalId}/wait?timeout=${waitSlice}`, null, 'GET'))));
+  description: 'Asks again for the decision on an approval. Also call it first when the user comes back and writes "continue", "devam" or "I approved it": '
+    + 'the decision made on the screen is kept until you ask. Without approvalId it is the last approval of the job.',
+  inputSchema: { jobId, approvalId: z.string().optional() },
+}, ({ jobId, approvalId }, { signal }) => guarded(async () => {
+  const id = approvalId ?? (await call(`/approvals/latest${query({ jobId })}`, null, 'GET')).id;
+  if (!id) return 'This job has not asked for an approval yet.';
+  return describeDecision(await call(`/approvals/${id}/wait?timeout=${waitSlice}`, null, 'GET', signal));
+}, jobId));
 
 server.registerTool('office_finish_job', {
   description: 'Tells the office the job is finished. The reply gives how long each stage and agent took (also saved as timings.json in the job folder); tell the user the slowest steps in one line.',
   inputSchema: { jobId },
-}, ({ jobId }) => guarded(async () => { const result = await call('/jobs/finish', { jobId }); return `Job marked as finished.${result?.timings ? `\n${result.timings}` : ''}`; }));
+}, ({ jobId }) => guarded(async () => { const result = await call('/jobs/finish', { jobId }); return `Job marked as finished.${result?.timings ? `\n${result.timings}` : ''}`; }, jobId));
 
 server.server.oninitialized = () => { void hello(); };
 setInterval(() => void hello(), 15_000).unref();

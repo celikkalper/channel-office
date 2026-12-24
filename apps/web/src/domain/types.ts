@@ -59,6 +59,8 @@ export interface ApprovalDecision {
   note?: string;
 }
 
+export type RenderPhase = 'waiting' | 'bundle' | 'frames' | 'finishing' | 'done' | 'failed' | 'stopped';
+
 /** The office screen changes only through these events; in live mode they come from Claude Code hooks. */
 export type OfficeEvent =
   | { type: 'job.started'; kind: JobKind | string; title: string; stages: StageInfo[]; masterPrompt?: string; promptName?: string }
@@ -71,7 +73,8 @@ export type OfficeEvent =
   | { type: 'agent.finished'; agentId: AgentId; output: string; verdict?: Verdict }
   | { type: 'agent.failed'; agentId: AgentId; reason: 'error' | 'limit'; text: string }
   | { type: 'approval.requested'; approval: Approval }
-  | { type: 'approval.decided'; approvalId: string; decision: ApprovalDecision }
-  | { type: 'render.progress'; phase: 'waiting' | 'bundle' | 'frames' | 'done' | 'failed'; percent: number; draft: boolean; video: string; etaSeconds?: number; elapsedSeconds?: number };
+  | { type: 'approval.decided'; approvalId: string; decision: ApprovalDecision; heard?: boolean }
+  | { type: 'approval.heard' | 'approval.closed'; approvalId: string }
+  | { type: 'render.progress'; phase: RenderPhase; message?: string; percent: number; draft: boolean; video: string; etaSeconds?: number; elapsedSeconds?: number };
 
 export type TimedEvent = OfficeEvent & { at: number };

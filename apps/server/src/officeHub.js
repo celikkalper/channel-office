@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { projectRoot } from './config.js';
 import { OfficeStore } from './officeStore.js';
 import { platformIds } from './platforms.js';
+import { noteAlive, working } from './renderProgress.js';
 
 const keepFinished = 6;
 const staleAfter = 3 * 24 * 60 * 60 * 1000;
@@ -15,6 +17,22 @@ export const overlaps = (a, b) => {
   const [one, two] = [cleanFolder(a), cleanFolder(b)];
   return Boolean(one && two) && (one === two || one.startsWith(`${two}/`) || two.startsWith(`${one}/`));
 };
+/**
+ * Approvals that the job has left behind. The chat should close a card when the user decides there, but it can forget to;
+ * a job that enters another stage, asks something new, starts an agent or a render has its answer.
+ */
+export function leftBehind(event, pending, stages, listening = () => false) {
+  const kindOf = (id) => stages.find((stage) => stage.id === id)?.kind;
+  switch (event.type) {
+    case 'job.finished': return pending;
+    case 'approval.requested': return pending.filter((approval) => approval.id !== event.approval.id);
+    // An approval asked just before its own stage was entered stays.
+    case 'stage.entered': return pending.filter((approval) => approval.stageId !== event.stageId && !(kindOf(event.stageId) === 'approval' && kindOf(approval.stageId) !== 'approval'));
+    case 'agent.started': return pending.filter((approval) => !listening(approval.id));
+    case 'render.progress': return event.percent === 0 && ['bundle', 'frames'].includes(event.phase) ? pending.filter((approval) => !listening(approval.id)) : [];
+    default: return [];
+  }
+}
 export const channelOf = (folder) => cleanFolder(folder).split('/')[0] || null;
 
 /**
@@ -56,7 +74,15 @@ export class OfficeHub {
         const job = { id, platform, clientName, startedAt, clientId: null, store: new OfficeStore({ file: path.join(this.dir, `${id}.jsonl`), now: this.now }) };
         this.jobs.set(id, job);
         this.watch(job);
-        if (this.now() - (job.store.events.at(-1)?.at ?? startedAt) > staleAfter) this.remove(id);
+        // Cards left open by an older version, and a render that was running when the office closed.
+        const events = [...job.store.events];
+        for (const approval of job.store.pendingApprovals()) {
+          const later = events.slice(events.findIndex((event) => event.type === 'approval.requested' && event.approval.id === approval.id) + 1);
+          if (later.some((event) => leftBehind(event, [approval], this.stages(job)).length)) job.store.closeApproval(approval.id);
+        }
+        const render = events.findLast((event) => event.type === 'render.progress');
+        if (render && working(render.phase)) noteAlive({ ...render, folder: path.join(projectRoot, this.folder(job) ?? ''), beat: true }, this.now());
+        if (this.now() - (events.at(-1)?.at ?? startedAt) > staleAfter) this.remove(id);
       } catch { /* skip a broken file */ }
     }
     this.prune();
@@ -72,7 +98,8 @@ export class OfficeHub {
   watch(job) {
     job.store.subscribe((event) => {
       this.broadcast({ type: 'event', jobId: job.id, event });
-      if (event.folder) this.broadcast({ type: 'job', job: this.info(job) });
+      if (job.id !== lobbyId) for (const approval of leftBehind(event, job.store.pendingApprovals(), this.stages(job), (id) => job.store.isListening(id))) job.store.closeApproval(approval.id);
+      if (event.folder || event.type.startsWith('approval.')) this.broadcast({ type: 'job', job: this.info(job) });
     });
   }
 
@@ -85,7 +112,22 @@ export class OfficeHub {
 
   info(job) {
     const folder = this.folder(job);
-    return { id: job.id, platform: job.platform ?? null, clientName: job.clientName ?? null, folder, channel: channelOf(folder), startedAt: job.startedAt ?? 0, connected: this.connected(job) };
+    return { id: job.id, platform: job.platform ?? null, clientName: job.clientName ?? null, folder, channel: channelOf(folder), startedAt: job.startedAt ?? 0, connected: this.connected(job), ...this.hearing(job) };
+  }
+
+  /** Whether the chat waits for the open card, and whether it still has to hear a decision. */
+  hearing(job) {
+    const open = job.store.pendingApprovals().at(-1);
+    return { silent: Boolean(open) && !job.store.isListening(open.id), unheard: job.store.unheard().some(({ approval }) => !job.store.isListening(approval.id)) };
+  }
+
+  /** A chat stops asking without saying so; the screen is told when that changes. */
+  sweepHearing() {
+    for (const job of this.jobs.values()) {
+      const state = JSON.stringify(this.hearing(job));
+      if (job.hearing !== undefined && job.hearing !== state) this.broadcast({ type: 'job', job: this.info(job) });
+      job.hearing = state;
+    }
   }
 
   list() { return [...this.jobs.values()].sort((a, b) => a.startedAt - b.startedAt); }

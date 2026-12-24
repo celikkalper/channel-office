@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Approval, ApprovalDecision } from '../domain/types';
 import { t } from '../i18n/strings';
 import { mediaUrl } from '../live/liveConnection';
@@ -6,11 +6,22 @@ import { mediaUrl } from '../live/liveConnection';
 interface ApprovalCardProps {
   approval: Approval;
   jobTitle: string;
+  /** The chat stopped waiting; the decision is kept until the user writes there. */
+  silent?: boolean;
   onDecide: (decision: ApprovalDecision) => void;
 }
 
+/** The agents write Markdown; bold, code and headings are shown as such, line breaks are kept. */
+export function formatted(text: string): ReactNode[] {
+  return text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|^#{1,6} .+$)/m).map((part, index) => {
+    if (/^\*\*.+\*\*$/.test(part)) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (/^`.+`$/.test(part)) return <code key={index}>{part.slice(1, -1)}</code>;
+    if (/^#{1,6} /.test(part)) return <strong key={index}>{part.replace(/^#+ /, '').replaceAll('**', '')}</strong>;
+    return part;
+  });
+}
 
-export function ApprovalCard({ approval, jobTitle, onDecide }: ApprovalCardProps) {
+export function ApprovalCard({ approval, jobTitle, silent, onDecide }: ApprovalCardProps) {
   const [optionId, setOptionId] = useState(approval.options?.[0]?.id);
   const [returning, setReturning] = useState(false);
   const [note, setNote] = useState('');
@@ -19,9 +30,10 @@ export function ApprovalCard({ approval, jobTitle, onDecide }: ApprovalCardProps
   return (
     <section className="approval" aria-labelledby="approval-title">
       <h2 id="approval-title">{approval.title}</h2>
+      {silent && <p className="notice silent" role="status">{s.chatSilent}</p>}
       {approval.kind === 'script' || approval.kind === 'report' || approval.kind === 'plan'
-        ? <pre className="script" tabIndex={0}>{approval.body}</pre>
-        : <p>{approval.body}</p>}
+        ? <pre className="script" tabIndex={0}>{approval.kind === 'script' ? approval.body : formatted(approval.body)}</pre>
+        : <p className="body">{formatted(approval.body)}</p>}
 
       {approval.options && (
         <fieldset>

@@ -1,5 +1,6 @@
 import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { projectRoot } from './config.js';
 
 export const channelsDir = path.join(projectRoot, 'workspace', 'channels');
@@ -23,6 +24,23 @@ export function toMediaPath(file, root = channelsDir) {
   return relative.split(path.sep).join('/');
 }
 
+const open = new Map(); // read streams by file
+
+/** pipeline() closes the file when the browser goes away; a plain pipe() leaves it open, and Windows then refuses to replace it. */
+function stream(file, options, response) {
+  const source = createReadStream(file, options);
+  open.set(file, (open.get(file) ?? new Set()).add(source));
+  pipeline(source, response, () => {
+    open.get(file)?.delete(source);
+    if (!open.get(file)?.size) open.delete(file);
+  });
+}
+
+/** Lets go of every file of a folder that is being shown, so a finished render can take the old one's place. The player asks again by itself. */
+export function releaseMedia(folder) {
+  for (const [file, sources] of open) if (file.startsWith(folder + path.sep)) for (const source of sources) source.destroy();
+}
+
 /** Sends a media file from the channels folder in ranges so video can be scrubbed. */
 export function serveMedia(request, response, relative, headers, root = channelsDir) {
   const decoded = decodeURIComponent(relative);
@@ -43,8 +61,8 @@ export function serveMedia(request, response, relative, headers, root = channels
       return response.end();
     }
     response.writeHead(206, { ...headers, 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
-    return createReadStream(file, { start, end }).pipe(response);
+    return stream(file, { start, end }, response);
   }
   response.writeHead(200, { ...headers, 'content-type': type, 'accept-ranges': 'bytes', 'content-length': size });
-  return createReadStream(file).pipe(response);
+  return stream(file, {}, response);
 }
