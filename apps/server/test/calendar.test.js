@@ -44,6 +44,7 @@ test('what YouTube says counts more than what the office wrote', () => {
   assert.deepEqual([byId(video(null), 'a/v').status, kinds(video(null))], ['unconfirmed', ['unconfirmed', 'noRhythm']]);
   const open = byId(video({ privacy: 'public', publishedAt: '2026-12-21T09:00:00Z', views: 12 }), 'a/v');
   assert.deepEqual([open.status, open.at, open.views], ['published', '2026-12-21T09:00:00.000Z', 12]);
+  assert.equal(byId(video({ privacy: 'unlisted', publishedAt: '2026-12-21T09:00:00Z' }), 'a/v').status, 'unlisted');
   const moved = byId(video({ privacy: 'private', publishAt: '2026-12-30T16:00:00Z' }), 'a/v');
   assert.deepEqual([moved.status, moved.at], ['scheduled', '2026-12-30T16:00:00.000Z']);
   assert.equal(kinds(video({ privacy: 'private' }))[0], 'notPublic');

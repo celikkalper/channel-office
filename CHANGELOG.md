@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.17.0
+
+- **Calendar, colours by state:** public (green), scheduled (blue), private (grey), ready (amber), in production (purple) and idea (light grey) are told apart at a glance; unlisted videos have a state of their own. The channel is shown by its round badge or logo.
+- **Calendar, channel buttons:** a chosen channel is filled with its colour and has a tick; one that is off is an empty dashed outline.
+- **Calendar, long and short videos:** Shorts carry a pink tag, and long and short videos can be shown or hidden separately.
+
 ## 1.16.2
 
 - The AI tool at the top of the office screen is a label now, not a menu: the setup command of the tool decides it, so it can no longer be changed by accident.

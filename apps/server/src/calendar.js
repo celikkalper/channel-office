@@ -42,7 +42,7 @@ export function videoState({ publish, upload, youtube, rendered, scripted }, now
   if (upload) {
     const seen = youtube && youtube.videoId === upload.videoId ? youtube : null;
     if (seen?.missing) return { status: 'missing', at: wanted };
-    if (seen && seen.privacy !== 'private') return { status: 'published', at: iso(seen.publishedAt) ?? wanted };
+    if (seen && seen.privacy !== 'private') return { status: seen.privacy === 'unlisted' ? 'unlisted' : 'published', at: iso(seen.publishedAt) ?? wanted };
     // Changed in Studio after the last look? Only a new refresh can tell; until its time comes, the last answer stands.
     const at = seen ? iso(seen.publishAt) : wanted;
     if (at) return new Date(at).getTime() > now ? { status: 'scheduled', at } : { status: 'unconfirmed', at };

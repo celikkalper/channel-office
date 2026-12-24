@@ -23,6 +23,8 @@ export function sampleCalendar(now = new Date()): CalendarData {
     video('bread-lab', 'stale', L('Ekmek neden bayatlar?', 'Why does bread go stale?'), 'production', at(5, 18)),
     video('night-trains', 'gauge', L('Sınırda tekerlek değiştiren tren', 'The train that changes wheels at the border'), 'idea', at(9, 18), { tentative: true, video: null }),
     video('old-maps', 'sea', L('Deniz canavarları neden çizildi?', 'Why were sea monsters drawn?'), 'idea', at(8, 17), { tentative: true, video: null }),
+    video('old-maps', 'globe', L('Küreler neden eğik durur? #Shorts', 'Why are globes tilted? #Shorts'), 'published', at(-3, 12), { short: true, views: 3400 }),
+    video('night-trains', 'supper', L('Restoran vagonunda bir akşam', 'An evening in the dining car'), 'uploaded', null),
     video('old-maps', 'ink', L('Eski haritalar neden solmadı?', 'Why did old maps not fade?'), 'ready', null),
   ];
   const free = { channel: 'bread-lab', at: at(12, 18) };

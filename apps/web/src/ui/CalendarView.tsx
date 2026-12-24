@@ -1,30 +1,59 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Lightbulb, Package, Plus, TriangleAlert, Upload, Wrench, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Lightbulb, Link, Lock, Package, Plus, Smartphone, TriangleAlert, Wrench, X, type LucideIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { locale } from '../i18n/lang';
 import { t } from '../i18n/strings';
-import { loadCalendar, mediaUrl, refreshCalendar, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus } from '../live/liveConnection';
+import { loadCalendar, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
 import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
 import { channelColours } from './channelColours';
 import { dayKey, entriesByDay, groupNotices, monthDays, type DayEntry } from './calendarDays';
 
-const icons: Record<CalendarStatus | 'free', LucideIcon> = {
-  idea: Lightbulb, production: Wrench, ready: Package, uploaded: Upload, scheduled: Clock, unconfirmed: CircleHelp, published: Check, notPublic: TriangleAlert, missing: X, free: Plus,
+/** Every state has its colour and its sign; the channel is told by the round badge, a short video by its pink tag. */
+const states: Record<CalendarStatus | 'free', { icon: LucideIcon; colour: string }> = {
+  published: { icon: Check, colour: '#1c8a53' }, unlisted: { icon: Link, colour: '#0c858c' }, scheduled: { icon: Clock, colour: '#2468d0' }, uploaded: { icon: Lock, colour: '#46596a' },
+  ready: { icon: Package, colour: '#a86a00' }, production: { icon: Wrench, colour: '#8248cc' }, idea: { icon: Lightbulb, colour: '#6d8086' },
+  unconfirmed: { icon: CircleHelp, colour: '#c2541a' }, notPublic: { icon: TriangleAlert, colour: '#c9301f' }, missing: { icon: X, colour: '#c9301f' }, free: { icon: Plus, colour: '#6d8086' },
 };
-function Icon({ name }: { name: keyof typeof icons }) {
-  const Shape = icons[name];
-  return <Shape className="inline size-3.5 flex-none" aria-hidden="true" />;
+const stateColour = (name: keyof typeof states) => ({ '--state': states[name].colour }) as CSSProperties;
+
+function StateIcon({ name }: { name: keyof typeof states }) {
+  const Shape = states[name].icon;
+  return <i aria-hidden="true" style={stateColour(name)} className={cn('grid size-4 flex-none place-content-center rounded-[4px]', name === 'free' ? 'border border-dashed border-state' : 'bg-state text-white')}><Shape className="size-3" strokeWidth={2.5} /></i>;
+}
+
+function ChannelBadge({ channel, style }: { channel: CalendarChannel | undefined; style: CSSProperties | undefined }) {
+  const [failed, setFailed] = useState(false);
+  return channel?.logo && !failed
+    ? <img src={mediaUrl(channel.logo)} alt="" onError={() => setFailed(true)} style={style} className="size-4 flex-none rounded-full border border-channel object-cover" />
+    : <i aria-hidden="true" style={style} className="grid size-4 flex-none place-content-center rounded-full bg-channel text-[10px] leading-none font-bold text-white not-italic">{(channel?.name ?? '?').slice(0, 1).toLocaleUpperCase()}</i>;
+}
+
+/** `tight` leaves out the word where a day of the month is too narrow for it. */
+function ShortTag({ tight = false }: { tight?: boolean }) {
+  return <span className="inline-flex h-4 flex-none items-center gap-0.5 rounded-[4px] bg-short px-1 text-[10px] leading-4 font-bold text-white"><Smartphone className={cn('size-2.5 flex-none', tight && 'xl:hidden')} aria-hidden="true" /><span className={cn(tight && 'sr-only xl:not-sr-only')}>{t().calendar.short}</span></span>;
+}
+
+/** On: filled, with a tick. Off: an empty dashed outline. */
+function FilterButton({ on, className, style, onClick, children }: { on: boolean; className: string; style?: CSSProperties; onClick: () => void; children: ReactNode }) {
+  return (
+    <Button aria-pressed={on} style={style} onClick={onClick} className={cn(on ? cn('border-transparent text-white hover:text-white hover:opacity-90 aria-pressed:border-transparent', className) : 'border-dashed border-muted-foreground bg-transparent text-muted-foreground line-through decoration-1')}>
+      {on && <Check aria-hidden="true" strokeWidth={3} />}{children}
+    </Button>
+  );
 }
 
 const box = 'block gap-0 p-3.5 shadow-none';
 const frame = 'mx-3 mb-3 grid content-start gap-3 lg:mx-0 lg:mb-0 lg:grid-cols-[minmax(0,1fr)_clamp(290px,25vw,380px)] lg:overflow-y-auto lg:px-4 lg:pb-4 lg:[grid-area:2/1/4/3] lg:[scrollbar-width:thin]';
 const swatch = 'size-2.5 flex-none rounded-[3px]';
-const entryClass = (full: boolean) => cn('block w-full rounded-md border text-left leading-snug font-medium', full ? 'px-2.5 py-2 text-[13px]' : 'px-1.5 py-1 text-xs');
-const filled = 'border-transparent bg-[color-mix(in_srgb,var(--channel)_22%,var(--cell))] hover:bg-[color-mix(in_srgb,var(--channel)_34%,var(--cell))]';
+const entryClass = (full: boolean) => cn('block w-full rounded-md border border-l-4 border-state text-left leading-snug font-medium', full ? 'px-2.5 py-2 text-[13px]' : 'px-1.5 py-1 text-xs');
+const filled = 'bg-[color-mix(in_srgb,var(--state)_20%,var(--cell))] hover:bg-[color-mix(in_srgb,var(--state)_32%,var(--cell))]';
+
+const always: CalendarStatus[] = ['published', 'scheduled', 'uploaded', 'ready', 'production', 'idea'];
+const legend = Object.keys(states);
 
 const format = (value: string | Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(new Date(value));
 const clock = (at: string) => format(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -58,7 +87,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
   const [view, setView] = useState<'month' | 'list'>('month');
   const [narrow, setNarrow] = useState(() => matchMedia(narrowQuery).matches);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [shorts, setShorts] = useState(true);
+  const [show, setShow] = useState({ long: true, short: true });
   const [open, setOpen] = useState<CalendarItem | null>(null);
 
   useEffect(() => {
@@ -76,11 +105,12 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
     return () => { gone = true; clearInterval(timer); };
   }, [version, source]);
 
-  const days = useMemo(() => (data ? entriesByDay(data, hidden, shorts) : new Map<string, DayEntry[]>()), [data, hidden, shorts]);
+  const days = useMemo(() => (data ? entriesByDay(data, hidden, show) : new Map<string, DayEntry[]>()), [data, hidden, show]);
   if (!data) return <main className={frame}>{error ? <Notice error role="alert">{s.loadFailed}</Notice> : <Empty>…</Empty>}</main>;
 
   const colour = channelColours(data.channels);
   const nameOf = (slug: string) => data.channels.find((channel) => channel.slug === slug)?.name ?? slug;
+  const badge = (slug: string) => <ChannelBadge channel={data.channels.find((channel) => channel.slug === slug)} style={colour[slug]} />;
   const lastCheck = data.items.map((item) => item.checkedAt).filter((value): value is string => Boolean(value)).sort().at(-1);
   const refresh = () => {
     setAsking(true);
@@ -99,20 +129,23 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
   const quiet = (index: number) => { const week = cells.slice(index - (index % 7), index - (index % 7) + 7); return !week.some((day) => days.has(dayKey(day)) || dayKey(day) === today); };
   const inMonth = cells.filter((day) => day.getMonth() === shown.month);
   const busy = inMonth.filter((day) => days.has(dayKey(day)));
-  const undated = data.items.filter((item) => !item.at && !hidden.has(item.channel) && (shorts || !item.short));
+  const undated = data.items.filter((item) => !item.at && !hidden.has(item.channel) && (item.short ? show.short : show.long));
   const { urgent, groups } = groupNotices(data.attention.filter((notice) => !hidden.has(notice.channel)));
   const itemOf = (notice: CalendarNotice) => data.items.find((item) => item.id === notice.id);
   const toggle = (slug: string) => setHidden((before) => { const next = new Set(before); if (!next.delete(slug)) next.add(slug); return next; });
 
   const entry = ({ at, channel, item }: DayEntry, full: boolean) => (item ? (
-    <button key={item.id} type="button" style={colour[channel]} className={cn(entryClass(full), item.tentative ? 'border-dashed border-channel hover:bg-accent' : filled, ['notPublic', 'missing'].includes(item.status) && 'border-primary')} title={`${nameOf(channel)} · ${item.title}`} onClick={() => setOpen(item)}>
-      <span className="flex items-center gap-1 font-semibold"><Icon name={item.status} />{clock(at)}{full && <em className="ml-auto font-medium text-muted-foreground not-italic">{nameOf(channel)}</em>}</span>
-      <span className={cn('wrap-anywhere', !full && item.short ? 'line-clamp-1' : 'line-clamp-2')}>{item.title}</span>
-      <span className="sr-only">{nameOf(channel)}, {s.status[item.status]}</span>
+    <button key={item.id} type="button" style={stateColour(item.status)} className={cn(entryClass(full), item.tentative ? 'border-dashed hover:bg-accent' : filled)} title={`${nameOf(channel)} · ${s.status[item.status]} · ${item.title}`} onClick={() => setOpen(item)}>
+      <span className="flex flex-wrap items-center gap-1 font-semibold">
+        <StateIcon name={item.status} />{clock(at)}{full && <span className="text-xs">{s.status[item.status]}</span>}{item.short && <ShortTag tight={!full} />}
+        <span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">{badge(channel)}{full && nameOf(channel)}</span>
+      </span>
+      <span className={cn('wrap-anywhere', full ? 'mt-0.5 line-clamp-2' : item.short ? 'line-clamp-1' : 'line-clamp-2')}>{item.title}</span>
+      {!full && <span className="sr-only">{nameOf(channel)}, {s.status[item.status]}</span>}
     </button>
   ) : (
-    <div key={`${channel}-${at}`} style={colour[channel]} className={cn(entryClass(full), 'border-dashed border-channel text-muted-foreground')} title={`${nameOf(channel)} · ${s.freeDay}`}>
-      <span className="flex items-center gap-1 font-semibold"><Icon name="free" />{clock(at)}{full && <em className="ml-auto font-medium not-italic">{nameOf(channel)}</em>}</span>
+    <div key={`${channel}-${at}`} style={stateColour('free')} className={cn(entryClass(full), 'border-l border-dashed text-muted-foreground')} title={`${nameOf(channel)} · ${s.freeDay}`}>
+      <span className="flex flex-wrap items-center gap-1 font-semibold"><StateIcon name="free" />{clock(at)}<span className="ml-auto flex items-center gap-1 text-xs font-medium">{badge(channel)}{full && nameOf(channel)}</span></span>
       <span>{s.freeDay}</span>
     </div>
   ));
@@ -129,11 +162,16 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
           </div>
           {!narrow && <Segmented label={s.title} value={view} onChange={setView} options={[['month', s.month], ['list', s.list]] as const} />}
         </div>
-        <div className="my-3 flex flex-wrap gap-1.5" role="group" aria-label={t().channels}>
-          {data.channels.map((channel) => (
-            <Button key={channel.slug} className="aria-pressed:border-border aria-[pressed=false]:opacity-50" style={colour[channel.slug]} aria-pressed={!hidden.has(channel.slug)} onClick={() => toggle(channel.slug)}><i aria-hidden="true" className={cn(swatch, 'bg-channel')} />{channel.name}</Button>
-          ))}
-          {data.items.some((item) => item.short) && <Button className="aria-pressed:border-border aria-[pressed=false]:opacity-50" aria-pressed={shorts} onClick={() => setShorts(!shorts)}><i aria-hidden="true" className={cn(swatch, 'bg-foreground')} />{s.shorts}</Button>}
+        <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t().channels}>
+            {data.channels.map((channel) => <FilterButton key={channel.slug} on={!hidden.has(channel.slug)} className="bg-channel hover:bg-channel" style={colour[channel.slug]} onClick={() => toggle(channel.slug)}>{channel.name}</FilterButton>)}
+          </div>
+          {data.items.some((item) => item.short) && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={s.kinds}>
+              <FilterButton on={show.long} className="bg-foreground text-background hover:bg-foreground hover:text-background" onClick={() => setShow({ ...show, long: !show.long })}>{s.longs}</FilterButton>
+              <FilterButton on={show.short} className="bg-short hover:bg-short" onClick={() => setShow({ ...show, short: !show.short })}>{s.shorts}</FilterButton>
+            </div>
+          )}
         </div>
         {!data.channels.length && <Empty>{s.noChannels}</Empty>}
         {data.channels.length > 0 && (asList ? (
@@ -162,9 +200,10 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
             })}
           </div>
         ))}
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground [&_svg]:mr-1">
-          {(['published', 'scheduled', 'ready', 'production', 'idea'] as const).map((id) => <li key={id}><Icon name={id} />{s.status[id]}</li>)}
-          <li><Icon name="free" />{s.freeDay}</li>
+        <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground *:flex *:items-center *:gap-1.5">
+          {(Object.keys(s.status) as CalendarStatus[]).filter((id) => always.includes(id) || data.items.some((item) => item.status === id)).sort((a, b) => legend.indexOf(a) - legend.indexOf(b)).map((id) => <li key={id}><StateIcon name={id} />{s.status[id]}</li>)}
+          <li><StateIcon name="free" />{s.freeDay}</li>
+          {data.items.some((item) => item.short) && <li><ShortTag />{s.shorts}</li>}
           <li>{s.zone(Intl.DateTimeFormat().resolvedOptions().timeZone)}</li>
         </ul>
       </Card>
@@ -213,8 +252,8 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
             <Title>{s.noDate}</Title>
             <div className="mt-2.5 grid gap-1.5">
               {undated.map((item) => (
-                <button key={item.id} type="button" style={colour[item.channel]} className={cn(entryClass(true), filled)} onClick={() => setOpen(item)}>
-                  <span className="flex items-center gap-1 font-semibold"><Icon name={item.status} />{s.status[item.status]}<em className="ml-auto font-medium text-muted-foreground not-italic">{nameOf(item.channel)}</em></span>
+                <button key={item.id} type="button" style={stateColour(item.status)} className={cn(entryClass(true), filled)} onClick={() => setOpen(item)}>
+                  <span className="flex flex-wrap items-center gap-1 font-semibold"><StateIcon name={item.status} />{s.status[item.status]}{item.short && <ShortTag />}<span className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground">{badge(item.channel)}{nameOf(item.channel)}</span></span>
                   <span className="line-clamp-2 wrap-anywhere">{item.title}</span>
                 </button>
               ))}
@@ -234,9 +273,9 @@ function Detail({ item, name, job, onOpen, onClose }: { item: CalendarItem; name
     <Dialog open onOpenChange={(on) => { if (!on) onClose(); }}>
       <DialogContent showCloseButton={false} aria-describedby={undefined} className="max-h-[90dvh] border-border bg-cell gap-1.5 overflow-y-auto p-4 text-sm sm:max-w-md">
         {item.cover && <img className="mb-1.5 aspect-video w-full rounded-lg object-cover" src={mediaUrl(item.cover)} alt="" />}
-        <Hint className="mt-0">{name}{item.short ? ` · ${s.short}` : ''}</Hint>
+        <Hint className="mt-0">{name}</Hint>
         <DialogTitle className="leading-tight font-bold">{item.title}</DialogTitle>
-        <p><Icon name={item.status} /> {s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}</p>
+        <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <ShortTag /> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.long}</span>}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
         {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
         <Actions>

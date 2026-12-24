@@ -39,6 +39,8 @@
   --color-work-bg: var(--work-bg);
   --color-dept: var(--dept);
   --color-channel: var(--channel);
+  --color-state: var(--state);
+  --color-short: #cf2468;
   --color-busy: #ffd27a;
   --color-busy-ink: #3a2700;
   --color-running: #f0ab2e;
