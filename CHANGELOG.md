@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.16.1
 
 - The website moved to a repository of its own, so it is no longer part of a download or clone of the office.
 - The demo on the website shows three sample channels and their calendar.
