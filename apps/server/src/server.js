@@ -9,7 +9,7 @@ import { detectPlatform, normalizeHook, translateHook } from './hookTranslator.j
 import { normalizeRenderProgress, noteAlive, quietRenders } from './renderProgress.js';
 import { jobTimings, timingsText } from './timings.js';
 import { agentSettingsFile as defaultAgentSettingsFile, readAgentSettings, updateAgentSettings } from './agentSettings.js';
-import { readCalendar } from './calendar.js';
+import { markVideo, readCalendar } from './calendar.js';
 import { refreshAll } from './youtubeStatus.js';
 import { channelsDir, listChannels } from './channels.js';
 import { applyModelToAgentFile, platformIds as platforms, toPlatform } from './platforms.js';
@@ -122,6 +122,11 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
         refreshing ??= refresh({ root: channelsRoot }).finally(() => { refreshing = null; });
         const results = await refreshing;
         return send(response, 200, { results, calendar: withPhone(readCalendar(channelsRoot)) }, origin);
+      }
+      if (request.method === 'POST' && url.pathname === '/calendar/mark') {
+        const { id, status, url: link } = await readJson(request);
+        const done = markVideo(channelsRoot, String(id ?? ''), { status: status ?? null, url: typeof link === 'string' ? link.trim() : null });
+        return done ? send(response, 200, withPhone(readCalendar(channelsRoot)), origin) : send(response, 400, { error: 'This video cannot be marked' }, origin);
       }
       if (phone && url.pathname === '/phone' && request.method === 'GET') return send(response, 200, phone.details(), origin);
       if (phone && url.pathname === '/phone' && request.method === 'POST') {

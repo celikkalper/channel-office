@@ -39,7 +39,7 @@ function writeIndex(channelsDir, target) {
     if (!channel.isDirectory()) continue;
     const rows = videoFolders(path.join(channelsDir, channel.name)).map(({ name, dir, kind }) => {
       const publish = readJson(path.join(dir, 'publish.json'), {});
-      const status = existsSync(path.join(dir, 'upload.json')) || existsSync(path.join(dir, 'posted.json')) ? 'uploaded' : existsSync(path.join(dir, 'output', 'video.mp4')) ? 'rendered' : existsSync(path.join(dir, 'script.md')) ? 'script' : 'idea';
+      const status = existsSync(path.join(dir, 'upload.json')) || existsSync(path.join(dir, 'posted.json')) || existsSync(path.join(dir, 'marked.json')) ? 'uploaded' : existsSync(path.join(dir, 'output', 'video.mp4')) ? 'rendered' : existsSync(path.join(dir, 'script.md')) ? 'script' : 'idea';
       const link = existsSync(path.join(dir, 'script.md')) ? `[[videos/${name}/script\\|${publish.title ?? name}]]` : (publish.title ?? name);
       return `| ${link} | ${kind} | ${status} | ${publish.publishAt ?? ''} |`;
     });

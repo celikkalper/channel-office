@@ -5,11 +5,12 @@
 //   npm run schedule -- config "<channel folder>" --days tue,fri --time 18:00 --tz Europe/Istanbul
 //   npm run schedule -- plan "<channel folder>" 2027-01-02 "<title>" [--time 17:00] [--video <folder under videos/>] [--short | --platform instagram|tiktok]   an idea with a date, for the calendar on the screen
 //   npm run schedule -- unplan "<channel folder>" "<title>"      takes it off again
+//   npm run schedule -- mark "<channel folder>" "<title>" scheduled|published|none [--url <link>]   how a video stands that was uploaded outside the office
 // Planned ideas are kept in <channel folder>/planned.json. Planning the same title (or video) again moves it.
 // The rhythm lives in <channel folder>/schedule.json: { "days": ["tue","fri"], "time": "18:00", "timezone": "Europe/Istanbul" }.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { readPlanned } from '../apps/server/src/calendar.js';
+import { markVideo, readCalendar, readPlanned } from '../apps/server/src/calendar.js';
 import { nextSlots, normalizeSchedule } from '../apps/server/src/schedule.js';
 import { findVideo, platformFolders, videoFolders } from '../apps/server/src/videoFolders.js';
 import { msg } from './lang.mjs';
@@ -27,7 +28,7 @@ const scheduleFile = path.join(channel, 'schedule.json');
 
 const videos = () => videoFolders(channel).map(({ name, dir, kind }) => {
   const publish = readJson(path.join(dir, 'publish.json'), {});
-  const upload = readJson(path.join(dir, 'upload.json'), null) ?? readJson(path.join(dir, 'posted.json'), null);
+  const upload = readJson(path.join(dir, 'upload.json'), null) ?? readJson(path.join(dir, 'posted.json'), null) ?? readJson(path.join(dir, 'marked.json'), null);
   const status = upload ? 'uploaded' : existsSync(path.join(dir, 'publish.json')) ? 'ready' : existsSync(path.join(dir, 'script.md')) ? 'in production' : 'idea';
   return { slug: name, dir, kind, title: publish.title ?? name, publishAt: publish.publishAt, status, url: upload?.url };
 });
@@ -63,6 +64,15 @@ if (command === 'config') {
     writeFileSync(file, `${JSON.stringify(meta, null, 2)}\n`);
     console.log(msg(`Yayın zamanı yazıldı: ${show(slots[0], used.timezone)}`, `Publish time written: ${show(slots[0], used.timezone)}`));
   }
+} else if (command === 'mark') {
+  const [title, status] = positional;
+  if (!title || !['scheduled', 'published', 'none'].includes(status)) fail('npm run schedule -- mark "<channel folder>" "<title>" scheduled|published|none [--url <link>]');
+  const slug = path.basename(channel);
+  const plain = (value) => value.trim().toLowerCase();
+  const found = readCalendar(path.dirname(channel)).items.filter((item) => item.channel === slug && (plain(item.title) === plain(title) || item.video === title));
+  if (found.length !== 1) fail(found.length ? msg(`Bu başlıkta birden çok video var: ${found.map((item) => item.video ?? item.title).join(', ')}. videos/ altındaki klasör adını ver.`, `Several videos have this title: ${found.map((item) => item.video ?? item.title).join(', ')}. Give the folder under videos/.`) : msg(`Takvimde yok: ${title}`, `Not in the calendar: ${title}`));
+  if (!markVideo(path.dirname(channel), found[0].id, { status: status === 'none' ? null : status, url: flag('url') })) fail(msg('Bu videonun durumunu YouTube bildiriyor; işaretlemeye gerek yok.', 'YouTube answers for this video; it does not need a mark.'));
+  console.log(msg('İşaretlendi.', 'Marked.'));
 } else if (command === 'plan' || command === 'unplan') {
   const file = path.join(channel, 'planned.json');
   const planned = readJson(file, []);
@@ -85,7 +95,8 @@ if (command === 'config') {
     const time = flag('time');
     if (time && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) fail(msg('Saat 17:00 biçiminde olmalı.', 'The time must look like 17:00.'));
     if (video && !made) fail(msg(`Video klasörü yok: videos/${video}`, `No such video folder: videos/${video}`));
-    const entry = { date, title: title.trim(), ...(time ? { time } : {}), ...(video ? { video } : {}), ...(rest.includes('--short') ? { short: true } : {}), ...(platform ? { platform } : {}) };
+    const { mark } = planned.find((item) => same(item) && samePlatform(item)) ?? {};
+    const entry = { date, title: title.trim(), ...(time ? { time } : {}), ...(video ? { video } : {}), ...(rest.includes('--short') ? { short: true } : {}), ...(platform ? { platform } : {}), ...(mark ? { mark } : {}) };
     const next = [...kept, entry].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const before = existsSync(file) ? readFileSync(file) : null;
     writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);

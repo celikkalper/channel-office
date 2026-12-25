@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.19.0
+
+- **Calendar, videos uploaded by hand:** a video you uploaded in YouTube Studio no longer stays an idea. For a connected channel the office reads the channel's 50 newest uploads and recognises planned ideas and finished videos by their title (capitals, signs and hashtags do not matter), with their real date, state and views.
+- **Mark it yourself:** click a video in the calendar and choose "Uploaded, goes out at its time" or "Public", with a link if you like. A video marked for its time turns public in the calendar when the time comes. The mark can be removed, and YouTube's own answer always counts more. In the chat, or with `npm run schedule -- mark`, it works too.
+- The open office asks YouTube by itself when it opens, every six hours and soon after a publish time, not only when phone notifications are on.
+- A date in brackets after the channel name in `profile.md` is no longer shown as part of the name.
+
 ## 1.18.1
 
 - **Phone notifications:** the code is no longer kept in the office's working file (`workspace/.office/phone.json`, never part of the repository), only in `~/.channel-office/`. The file cleans itself when the office opens.

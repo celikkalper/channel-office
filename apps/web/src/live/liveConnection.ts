@@ -71,7 +71,8 @@ export async function loadConfig(): Promise<OfficeConfig> {
 
 export type VideoKind = 'long' | 'shorts' | 'instagram' | 'tiktok';
 export type CalendarStatus = 'idea' | 'production' | 'ready' | 'uploaded' | 'scheduled' | 'unconfirmed' | 'published' | 'unlisted' | 'notPublic' | 'missing';
-export interface CalendarItem { id: string; channel: string; video: string | null; title: string; status: CalendarStatus; at: string | null; tentative?: boolean; short: boolean; kind?: VideoKind; url: string | null; studio: string | null; cover: string | null; views: number | null; checkedAt: string | null }
+export interface CalendarItem { id: string; channel: string; video: string | null; title: string; status: CalendarStatus; at: string | null; tentative?: boolean; short: boolean; kind?: VideoKind; url: string | null; studio: string | null; cover: string | null; views: number | null; checkedAt: string | null; /** YouTube itself answered. */ seen?: boolean; marked?: VideoMark | null }
+export type VideoMark = 'scheduled' | 'published';
 export interface CalendarChannel { slug: string; name: string; logo: string | null; connected: boolean; schedule: { days: string[]; time: string; timezone: string } | null }
 export interface CalendarNotice { kind: 'missing' | 'notPublic' | 'overdue' | 'soon' | 'clash' | 'noDate' | 'unconfirmed' | 'emptySlot' | 'noRhythm'; channel: string; id?: string; title?: string; at?: string; other?: string; count?: number; connected?: boolean; status?: CalendarStatus }
 export type PhoneProblem = 'off' | 'offline' | 'busy' | 'failed';
@@ -95,6 +96,13 @@ async function askPhone<Answer>(place: string, body?: object): Promise<Answer> {
 export const loadPhone = () => askPhone<PhoneDetails>('/phone');
 export const changePhone = (change: PhoneChange) => askPhone<PhoneDetails>('/phone', change);
 export const testPhone = () => askPhone<{ problem: PhoneProblem | null }>('/phone/test', {});
+
+/** The user says how a video stands that was uploaded outside the office. */
+export async function markVideo(id: string, status: VideoMark | null, url: string): Promise<CalendarData> {
+  const response = await fetch(`${serverUrl}/calendar/mark`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, status, url }) });
+  if (!response.ok) throw new Error(`calendar ${response.status}`);
+  return response.json();
+}
 
 /** Asks YouTube how the uploaded videos stand; only reads. */
 export async function refreshCalendar(): Promise<{ results: RefreshResult[]; calendar: CalendarData }> {

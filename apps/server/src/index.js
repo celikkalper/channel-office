@@ -16,19 +16,24 @@ let notesToCompare = [];
 const hub = new OfficeHub({ dataDir: officeDataDir });
 const phone = createPhone({ configFile, stateFile: path.join(officeDataDir, 'phone.json'), calendar: () => readCalendar() });
 let askedYouTube = 0;
-/** The reminders on the user's phone; only when turned on. Nothing here may stop the office. */
-async function tellPhone() {
+/** YouTube is asked (it only reads) when the office opens, every six hours, and soon after a publish time has come. */
+async function askYouTube() {
+  const since = Date.now() - askedYouTube;
+  const due = since > 10 * 60_000 && readCalendar().items.some((item) => item.at && !item.marked && !['published', 'unlisted', 'missing'].includes(item.status) && new Date(item.at).getTime() < Date.now() - 60_000 && new Date(item.at).getTime() > askedYouTube - 30 * 60_000);
+  if (since < 6 * 3_600_000 && !due) return;
+  askedYouTube = Date.now();
+  await refreshAll();
+}
+/** The calendar and the reminders on the user's phone. Nothing here may stop the office. */
+async function keepCalendar() {
+  try { await askYouTube(); } catch (error) { console.error(`YouTube was not asked: ${error.message}`); }
   if (!phone.status().on) return;
-  try {
-    // Dates changed in Studio should reach the phone too, so YouTube is asked when the office opens and every six hours (it only reads).
-    if (Date.now() - askedYouTube > 6 * 3_600_000) { askedYouTube = Date.now(); await refreshAll().catch(() => []); }
-    await phone.sync();
-  } catch (error) { console.error(`The phone was not told: ${error.message}`); }
+  try { await phone.sync(); } catch (error) { console.error(`The phone was not told: ${error.message}`); }
 }
 const askPhone = () => phone.askForAnswers(hub.active().map((job) => ({ title: hub.title(job), events: job.store.events, pending: job.store.pendingApprovals() }))).catch(() => {});
 const everyTwoMinutes = () => {
   void updates.check();
-  void tellPhone();
+  void keepCalendar();
   try { notesToCompare = autoSync(projectRoot)?.toCompare ?? []; } catch (error) { console.error(`Notes were not synced: ${error.message}`); }
 };
 

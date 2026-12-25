@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { Check, ChevronLeft, ChevronRight, CircleHelp, Clock, Lightbulb, Link, Lock, Package, Plus, Smartphone, TriangleAlert, Wrench, X, type LucideIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { locale } from '../i18n/lang';
 import { t } from '../i18n/strings';
-import { loadCalendar, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus, type VideoKind } from '../live/liveConnection';
+import { loadCalendar, markVideo, mediaUrl, refreshCalendar, type CalendarChannel, type CalendarData, type CalendarItem, type CalendarNotice, type CalendarStatus, type VideoKind, type VideoMark } from '../live/liveConnection';
 import type { Channel, LiveJob } from '../live/liveJobs';
 import { Actions, Empty, Hint, Notice, Segmented, Title } from './kit';
 import { PhonePanel, phoneSource } from './PhonePanel';
@@ -79,7 +80,7 @@ function noticeText(notice: CalendarNotice): string {
   }
 }
 
-const officeSource = { load: loadCalendar, refresh: refreshCalendar, phone: phoneSource };
+const officeSource = { load: loadCalendar, refresh: refreshCalendar, phone: phoneSource, mark: markVideo };
 
 /** Every channel's publish dates in one place. It only shows: dates are set by the agents, YouTube is only read. */
 export function CalendarView({ version, jobs, source = officeSource, onOpen }: { version: Channel[]; jobs: LiveJob[]; source?: typeof officeSource; onOpen: (channel: string, job: string | null) => void }) {
@@ -269,22 +270,44 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
         )}
         {data.channels.length > 0 && !data.items.some((item) => !item.video) && <Card className={box}><Hint className="mt-0">{s.fillHelp}</Hint></Card>}
       </div>
-      {open && <Detail item={open} name={nameOf(open.channel)} job={jobs.find((job) => !job.office.jobFinished && open.video && job.info.folder?.endsWith(`${open.channel}/videos/${open.video}`))?.info.id ?? null} onOpen={onOpen} onClose={() => setOpen(null)} />}
+      {open && <Detail item={open} connected={data.channels.find((channel) => channel.slug === open.channel)?.connected ?? false} onMark={(status, url) => source.mark(open.id, status, url).then((next) => { setData(next); setOpen(null); })} name={nameOf(open.channel)} job={jobs.find((job) => !job.office.jobFinished && open.video && job.info.folder?.endsWith(`${open.channel}/videos/${open.video}`))?.info.id ?? null} onOpen={onOpen} onClose={() => setOpen(null)} />}
     </main>
   );
 }
 
-function Detail({ item, name, job, onOpen, onClose }: { item: CalendarItem; name: string; job: string | null; onOpen: (channel: string, job: string | null) => void; onClose: () => void }) {
+/** For a video the office did not upload and YouTube has not answered for: the user says how it stands. */
+function Mark({ item, connected, onMark }: { item: CalendarItem; connected: boolean; onMark: (status: VideoMark | null, url: string) => Promise<void> }) {
+  const s = t().calendar.mark;
+  const [url, setUrl] = useState(item.url ?? '');
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const byHand = ['instagram', 'tiktok'].includes(kindOf(item));
+  const mark = (status: VideoMark | null) => { setState('busy'); onMark(status, url).catch(() => setState('failed')); };
+  if (!item.marked && item.status === 'published') return null;
+  return (
+    <div className="mt-1.5 grid gap-2 rounded-lg border p-2.5 text-[13px] leading-snug">
+      {item.marked ? <p>{s.by}</p> : <><strong className="font-bold">{byHand ? s.byHand : s.title}</strong>{!byHand && <p className="text-muted-foreground">{connected ? s.connected : s.notConnected}</p>}<Input type="url" inputMode="url" aria-label={s.link} placeholder={s.link} value={url} onChange={(event) => setUrl(event.target.value)} /></>}
+      <div className="flex flex-wrap gap-2">
+        {!byHand && item.at && !item.marked && new Date(item.at) > new Date() && <Button disabled={state === 'busy'} onClick={() => mark('scheduled')}><Clock aria-hidden="true" />{s.scheduled}</Button>}
+        {item.marked !== 'published' && item.status !== 'published' && <Button disabled={state === 'busy'} onClick={() => mark('published')}><Check aria-hidden="true" />{s.published}</Button>}
+        {item.marked && <Button disabled={state === 'busy'} onClick={() => mark(null)}>{s.undo}</Button>}
+      </div>
+      {state === 'failed' && <Notice error role="alert" className="mt-0">{s.failed}</Notice>}
+    </div>
+  );
+}
+
+function Detail({ item, connected, onMark, name, job, onOpen, onClose }: { item: CalendarItem; connected: boolean; onMark: (status: VideoMark | null, url: string) => Promise<void>; name: string; job: string | null; onOpen: (channel: string, job: string | null) => void; onClose: () => void }) {
   const s = t().calendar;
   return (
     <Dialog open onOpenChange={(on) => { if (!on) onClose(); }}>
-      <DialogContent showCloseButton={false} aria-describedby={undefined} className="max-h-[90dvh] border-border bg-cell gap-1.5 overflow-y-auto p-4 text-sm sm:max-w-md">
+      <DialogContent showCloseButton={false} aria-describedby={undefined} tabIndex={-1} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="max-h-[90dvh] border-border bg-cell gap-1.5 overflow-y-auto p-4 text-sm sm:max-w-md">
         {item.cover && <img className="mb-1.5 aspect-video w-full rounded-lg object-cover" src={mediaUrl(item.cover)} alt="" />}
         <Hint className="mt-0">{name}</Hint>
         <DialogTitle className="leading-tight font-bold">{item.title}</DialogTitle>
         <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <KindTag kind={kindOf(item)} /> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.tag.long}</span>}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
         {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
+        {!item.seen && <Mark item={item} connected={connected} onMark={onMark} />}
         <Actions>
           {item.url && <a className={buttonVariants()} href={item.url} target="_blank" rel="noreferrer">{['instagram', 'tiktok'].includes(kindOf(item)) ? s.openPost : s.openYouTube}</a>}
           {item.studio && <a className={buttonVariants()} href={item.studio} target="_blank" rel="noreferrer">{s.openStudio}</a>}

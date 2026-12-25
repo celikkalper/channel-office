@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readCalendar } from '../src/calendar.js';
+import { markVideo, readCalendar } from '../src/calendar.js';
 import { OfficeHub } from '../src/officeHub.js';
 import { createOfficeServer } from '../src/server.js';
 import { refreshChannel } from '../src/youtubeStatus.js';
@@ -145,4 +145,72 @@ test('videos are sorted by where they go: long, shorts, instagram, tiktok', () =
   const posted = items.find((item) => item.video === 'instagram/crow');
   assert.deepEqual([posted.status, posted.at, posted.url], ['published', '2026-12-20T10:00:00.000Z', 'https://instagram.com/reel/x']);
   assert.ok(items.find((item) => item.video === 'shorts/crow-short-1').at, 'a plan that names the folder as it was before the move still finds it');
+});
+
+test('videos uploaded by hand in Studio are found among the channel\'s uploads, by title or link, each once', () => {
+  const upload = (videoId, title, more) => ({ videoId, title, short: false, privacy: 'public', publishedAt: '2026-12-23T16:00:00Z', ...more });
+  const { items } = read(office({
+    'a/profile.md': 'x',
+    'a/planned.json': [
+      { date: '2026-12-23', title: 'He Screamed at a 9-Year-Old', short: true }, { date: '2026-12-26', title: 'Bottles', short: true }, { date: '2026-12-27', title: 'Not there yet' },
+      { date: '2026-12-22', title: 'Renamed later', mark: { status: 'published', url: 'https://youtube.com/shorts/ddddddddddd' } }, { date: '2026-12-28', title: 'Bottles', platform: 'tiktok' },
+    ],
+    'a/videos/twin/publish.json': { title: 'Twin' }, 'a/videos/shorts/twin/publish.json': { title: 'Twin' },
+    'a/youtube-videos.json': { checkedAt: '2026-12-24T13:00:00Z', videos: [
+      upload('aaaaaaaaaaa', 'He screamed at a 9 year old! #shorts #story', { short: true, views: 40 }), upload('bbbbbbbbbbb', 'Bottles', { short: true, privacy: 'private', publishAt: '2026-12-26T20:00:00Z', publishedAt: undefined }),
+      upload('ccccccccccc', 'Twin'), upload('eeeeeeeeeee', 'Twin', { short: true }), upload('ddddddddddd', 'A new name'), null,
+    ] },
+  }));
+  const by = (title, kind) => { const item = items.find((entry) => entry.title === title && entry.kind === kind); return [item.status, item.at?.slice(0, 16), item.url, item.seen]; };
+  assert.deepEqual(by('He Screamed at a 9-Year-Old', 'shorts'), ['published', '2026-12-23T16:00', 'https://youtu.be/aaaaaaaaaaa', true]);
+  assert.deepEqual(by('Bottles', 'shorts'), ['scheduled', '2026-12-26T20:00', 'https://youtu.be/bbbbbbbbbbb', true]);
+  assert.deepEqual(by('Renamed later', 'long'), ['published', '2026-12-23T16:00', 'https://youtu.be/ddddddddddd', true]);
+  assert.deepEqual([by('Twin', 'long')[2], by('Twin', 'shorts')[2]], ['https://youtu.be/ccccccccccc', 'https://youtu.be/eeeeeeeeeee']);
+  assert.deepEqual([by('Not there yet', 'long')[0], by('Bottles', 'tiktok')[0]], ['idea', 'idea']);
+});
+
+test('the user can say how a video stands; one that goes out by itself is public once its time has come', () => {
+  const root = office({ 'a/profile.md': 'x', 'a/planned.json': [{ date: '2026-12-23', title: 'Past' }, { date: '2026-12-26', title: 'Next', time: '19:00' }], 'a/videos/crow/publish.json': { title: 'Crow', publishAt: '2026-12-30T16:00:00Z' }, 'a/videos/seen/upload.json': uploaded, 'a/videos/seen/youtube-status.json': { videoId: uploaded.videoId, privacy: 'private' } });
+  const at = (when) => readCalendar(root, { now: Date.parse(when), days: 21, zone: 'Europe/Istanbul' });
+  const status = (id, when = '2026-12-24T14:00:00Z') => { const item = byId(at(when), id); return [item.status, item.marked, item.tentative ?? false]; };
+  const [past, next] = ['a/plan/2026-12-23/Past', 'a/plan/2026-12-26/Next'];
+  assert.ok(kinds(at('2026-12-24T14:00:00Z')).includes('overdue'));
+  assert.equal(markVideo(root, past, { status: 'published', url: 'https://youtu.be/abcdefghijk' }), true);
+  assert.deepEqual([status(past), byId(at('2026-12-24T14:00:00Z'), past).url], [['published', 'published', false], 'https://youtu.be/abcdefghijk']);
+  assert.equal(kinds(at('2026-12-24T14:00:00Z')).includes('overdue'), false);
+  markVideo(root, next, { status: 'scheduled' });
+  assert.deepEqual([status(next)[0], status(next, '2026-12-26T16:05:00Z')[0]], ['scheduled', 'published']);
+  markVideo(root, 'a/crow', { status: 'scheduled' });
+  assert.deepEqual([status('a/crow')[0], status('a/crow', '2026-12-31T16:05:00Z')[0]], ['scheduled', 'published']);
+  for (const id of [past, next, 'a/crow']) assert.equal(markVideo(root, id, { status: null }), true);
+  assert.deepEqual([status(past), status(next), status('a/crow')], [['idea', null, true], ['idea', null, true], ['ready', null, false]]);
+  assert.equal(existsSync(path.join(root, 'a/videos/crow/marked.json')), false);
+  assert.deepEqual([markVideo(root, 'a/seen', { status: 'published' }), markVideo(root, 'a/../../x', { status: 'published' }), markVideo(root, past, { status: 'gone' })], [false, false, false]);
+});
+
+test('a refresh also lists the channel\'s newest uploads, with and without videos of the office', async () => {
+  const root = office({ 'a/planned.json': [{ date: '2026-12-23', title: 'By hand', short: true }] });
+  const video = { id: 'hand1234567', status: { privacyStatus: 'public' }, snippet: { title: 'By hand', publishedAt: '2026-12-23T16:00:00Z' }, statistics: { viewCount: '7' }, contentDetails: { duration: 'PT58S' } };
+  const fetchImpl = async (url) => ({ ok: true, json: async () => ({ items: url.includes('playlistItems') ? (assert.match(url, /playlistId=UUabcdefghijkl$/), [{ contentDetails: { videoId: video.id } }]) : [video] }) });
+  const options = { root, fetchImpl, now: () => new Date(now), connections: () => [{ slug: 'a', channelId: 'UCabcdefghijkl' }], tokenFor: async () => 't', channelsOf: async () => [{ id: 'UCabcdefghijkl' }] };
+  assert.deepEqual(await refreshChannel('a', options), { channel: 'a', checked: 1 });
+  assert.deepEqual(read(root).items.map((item) => [item.status, item.views, item.seen]), [['published', 7, true]]);
+});
+
+test('the mark command and the screen write the same mark, and moving the date keeps it', async () => {
+  const root = office({ 'a/profile.md': 'x', 'a/planned.json': [{ date: '2099-01-02', title: 'Far away' }] });
+  const run = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL('../../../scripts/schedule.mjs', import.meta.url)), args[0], path.join(root, 'a'), ...args.slice(1)], { encoding: 'utf8' });
+  assert.equal(run('mark', 'far away', 'scheduled').status, 0);
+  assert.equal(run('mark', 'nothing', 'scheduled').status, 1);
+  assert.equal(run('plan', '2099-01-03', 'Far away').status, 0);
+  const server = createOfficeServer(new OfficeHub(), { configFile: path.join(temp(), 'c.json'), channelsRoot: root }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}/calendar`;
+  const post = (body) => fetch(`${url}/mark`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const [item] = (await (await fetch(url)).json()).items;
+  assert.deepEqual([item.status, item.at.slice(0, 7)], ['scheduled', '2099-01']);
+  assert.equal((await (await post({ id: item.id, status: 'published' })).json()).items[0].status, 'published');
+  assert.equal((await post({ id: 'nothing', status: 'published' })).status, 400);
+  server.closeAllConnections();
+  server.close();
 });
