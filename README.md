@@ -2,7 +2,7 @@
 
 **English** · [Türkçe](README.tr.md)
 
-An AI agent office that sets up and runs a YouTube channel for you, new or existing. Sixteen Claude agents work in six departments like a small media company; you watch them in a 3D office and make the decisions.
+An AI agent office that sets up and runs a YouTube channel for you, new or existing. Nineteen Claude agents work in seven departments like a small media company; you watch them in a 3D office and make the decisions.
 
 **Website and live demo:** [framecrew.flagraph.com](https://framecrew.flagraph.com)
 
@@ -23,6 +23,9 @@ An AI agent office that sets up and runs a YouTube channel for you, new or exist
 | `Connect existing channel` | Reviews a channel you already have and builds its profile, style and plan from its videos |
 | `Channel analysis` | Market and competitor analysis, optionally following your own master prompt file (.md, .txt, .docx) |
 | `Add existing document` | Splits an analysis or plan you already have into the channel files |
+| `Set up Instagram` | Profile, themes, look, rhythm and the first post ideas for a channel or a profile of its own |
+| `Instagram from video` | A carousel, Reels and stories out of a finished video |
+| `New post: <topic>` | A carousel, single picture or story, researched, written and drawn, ready to post |
 | `New video` | Idea → research → script → fact check → visuals → voice → music and effects → edit (Remotion) → thumbnail → quality check → upload package → upload |
 | `New script: <topic>` | Research and a sourced script only |
 | `Video results` | Lessons from your YouTube Studio exports and comments |
@@ -150,7 +153,7 @@ npm run setup:gemini        # Gemini CLI
 npm run setup:antigravity   # Antigravity (app, IDE and CLI)
 ```
 
-They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 16 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. The agent settings on the office screen (open an agent) then list that tool's own models: Gemini Flash, Gemini Pro or the session's model in Gemini CLI, and a fast or strong tier in Antigravity (its subagents take tiers, not names like Neon), instead of Haiku / Sonnet / Opus. The setup saves the tool as `platform` in `workspace/office.config.json` (`claude`, `gemini` or `antigravity`); your choice is written into the agent's file. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
+They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differences), the 19 agents (`.gemini/agents/` or `.agents/agents/`), the `office` MCP server and the hooks that show agents on the office screen. Run them again after updating. Then open the folder in that tool: in Gemini CLI check `/mcp` and `/agents`; in Antigravity trust the folder and check Customizations. The agent settings on the office screen (open an agent) then list that tool's own models: Gemini Flash, Gemini Pro or the session's model in Gemini CLI, and a fast or strong tier in Antigravity (its subagents take tiers, not names like Neon), instead of Haiku / Sonnet / Opus. The setup saves the tool as `platform` in `workspace/office.config.json` (`claude`, `gemini` or `antigravity`); your choice is written into the agent's file. Providers (ai33, Flow, ElevenLabs...) must be added to that tool's MCP settings too. The tool uses your Google account's quota, not Claude's. In Antigravity, agents run in the background; the main agent reports their end to the screen with `office_agent_status`.
 
 ## Codex (ChatGPT) — experimental, NOT TESTED
 
@@ -160,7 +163,7 @@ They write `GEMINI.md` (it tells the tool to follow `CLAUDE.md`, with the differ
 npm run setup:codex   # Codex (ChatGPT app, CLI, IDE)
 ```
 
-It writes `AGENTS.md` (the tool follows `CLAUDE.md` and starts each agent by name; Codex only starts subagents when asked), the 16 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks. Your own text in `AGENTS.md` and your own settings in `config.toml` are kept; only the marked block is rewritten. Then open the folder in Codex and trust the project. Codex asks you to review hooks before they run (`/hooks`); until you do, the office screen will not show agents moving, but the work itself still runs. Add providers (ai33, Flow...) to Codex's MCP settings too. It uses your ChatGPT plan's quota. In the agent settings, "fast" and "strong" use the names in `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`); change them if your Codex uses other model names.
+It writes `AGENTS.md` (the tool follows `CLAUDE.md` and starts each agent by name; Codex only starts subagents when asked), the 19 agents as `.codex/agents/*.toml`, and `.codex/config.toml` with the `office` MCP server and hooks. Your own text in `AGENTS.md` and your own settings in `config.toml` are kept; only the marked block is rewritten. Then open the folder in Codex and trust the project. Codex asks you to review hooks before they run (`/hooks`); until you do, the office screen will not show agents moving, but the work itself still runs. Add providers (ai33, Flow...) to Codex's MCP settings too. It uses your ChatGPT plan's quota. In the agent settings, "fast" and "strong" use the names in `codexModels` in `workspace/office.config.json` (default `gpt-5.4-mini` and `gpt-5.5`); change them if your Codex uses other model names.
 
 ## Choose the colours
 
@@ -233,12 +236,13 @@ Whenever a stage starts, the office saves the job folder (only changed files tak
 ```
 Claude Desktop (your account)
  ├─ main chat: runs the workflow from CLAUDE.md
- ├─ 16 subagents (.claude/agents)          ──hooks──▶  office server (127.0.0.1:5174)  ──WebSocket──▶  office screen (127.0.0.1:5173)
+ ├─ 19 subagents (.claude/agents)          ──hooks──▶  office server (127.0.0.1:5174)  ──WebSocket──▶  office screen (127.0.0.1:5173)
  └─ office MCP server (approvals, stages)  ──HTTP───▶        ▲ decisions from the screen ───────────────────┘
 ```
 
 - `apps/web`: the office screen (React, Tailwind CSS, shadcn/ui, three.js). Without the server it runs a sample job so you can try it.
 - `apps/server`: the local office server, Claude Code hook receiver, the `office` MCP bridge, restore points, master prompts and the YouTube client.
+- `apps/render/post.mjs`: draws Instagram posts from `post.json` (`npm run post`), with real type and no credits.
 - `apps/render`: the Remotion template that joins scenes, voice and captions into `output/video.mp4` and `captions.srt`.
 - `setup/claude`: the agents, permissions and hooks that `Set up office` copies into `.claude/`.
 - `workspace/channels/<channel>`: your channels. This folder is never committed.

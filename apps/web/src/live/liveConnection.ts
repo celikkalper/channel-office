@@ -71,7 +71,7 @@ export async function loadConfig(): Promise<OfficeConfig> {
 
 export type VideoKind = 'long' | 'shorts' | 'instagram' | 'tiktok';
 export type CalendarStatus = 'idea' | 'production' | 'ready' | 'uploaded' | 'scheduled' | 'unconfirmed' | 'published' | 'unlisted' | 'notPublic' | 'missing';
-export interface CalendarItem { id: string; channel: string; video: string | null; title: string; status: CalendarStatus; at: string | null; tentative?: boolean; short: boolean; kind?: VideoKind; url: string | null; studio: string | null; cover: string | null; views: number | null; checkedAt: string | null; /** YouTube itself answered. */ seen?: boolean; marked?: VideoMark | null }
+export interface CalendarItem { id: string; channel: string; video: string | null; title: string; status: CalendarStatus; at: string | null; tentative?: boolean; short: boolean; kind?: VideoKind; /** What an Instagram post is. */ format?: 'carousel' | 'image' | 'story' | 'reel'; url: string | null; studio: string | null; cover: string | null; views: number | null; checkedAt: string | null; /** YouTube itself answered. */ seen?: boolean; marked?: VideoMark | null }
 export type VideoMark = 'scheduled' | 'published';
 export interface CalendarChannel { slug: string; name: string; logo: string | null; connected: boolean; schedule: { days: string[]; time: string; timezone: string } | null }
 export interface CalendarNotice { kind: 'missing' | 'notPublic' | 'overdue' | 'soon' | 'clash' | 'noDate' | 'unconfirmed' | 'emptySlot' | 'noRhythm'; channel: string; id?: string; title?: string; at?: string; other?: string; count?: number; connected?: boolean; status?: CalendarStatus }

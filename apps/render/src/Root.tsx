@@ -2,6 +2,7 @@ import React from 'react';
 import { Composition } from 'remotion';
 import { ChannelVideo } from './ChannelVideo';
 import type { VideoProps } from './types';
+import { Post, POST_SIZES, PostSheet, sheetHeight, type PostProps, type SheetProps } from './Post';
 import { BANNER, BannerPreview, ChannelBanner, DEVICES } from './Banner';
 
 const fallback: VideoProps = { scenes: [{ id: '01', text: 'Sample scene', durationInFrames: 90 }], captions: true };
@@ -17,6 +18,12 @@ export function Root() {
       <Composition key={device} id={`BannerPreview-${device}`} component={previewOf(device)} width={DEVICES[device].width} height={DEVICES[device].height} fps={30} durationInFrames={1}
         defaultProps={{ image: 'job/banner.png' }} />
     ))}
+    <Composition id="Post" component={Post} fps={30} durationInFrames={1} width={1080} height={1350}
+      defaultProps={{ slide: { layout: 'text', title: 'Post' }, index: 0, count: 1, size: 'portrait', font: 'clean', colors: { bg: '#10282f', ink: '#ffffff', accent: '#ffb703', accent2: '#8ecae6', highlight: '#ffe08a' } } as PostProps}
+      calculateMetadata={({ props }) => POST_SIZES[props.size]} />
+    <Composition id="PostSheet" component={PostSheet} fps={30} durationInFrames={1} width={1600} height={900}
+      defaultProps={{ tiles: [], columns: 4, width: 1600, crop: false, background: '#ffffff' } as SheetProps}
+      calculateMetadata={({ props }) => ({ width: props.width, height: Math.max(10, sheetHeight(props)) })} />
     <Composition
       id="ChannelVideo"
       component={ChannelVideo}

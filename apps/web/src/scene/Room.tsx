@@ -126,6 +126,16 @@ function Props({ id, color, angle }: { id: DepartmentId; color: string; angle: n
           ))}
         </>
       )}
+      {id === 'social' && (
+        <>
+          <Box at={[0, 1.35, 0]} size={[1.35, 2.5, 0.16]} color={dark} />
+          {[-1, 1].map((side) => (
+            <group key={side} rotation-y={side > 0 ? 0 : Math.PI}>
+              {Array.from({ length: 9 }, (_, n) => <Box key={n} at={[-0.38 + (n % 3) * 0.38, 1.95 - Math.floor(n / 3) * 0.5, 0.1]} size={[0.34, 0.45, 0.03]} color={[color, paper, '#f0ab2e', '#4a86e8', color, '#ec7fb4', paper, '#2fa583', color][n]!} glow={0.2} />)}
+            </group>
+          ))}
+        </>
+      )}
       {id === 'publishing' && (
         <>
           <Box at={[0, 0.45, 0]} size={[0.14, 0.9, 0.14]} color={dark} />
@@ -150,8 +160,8 @@ function Props({ id, color, angle }: { id: DepartmentId; color: string; angle: n
           {[0.5, 0.85, 0.7, 1.25, 1.75].map((height, n) => <Box key={n} at={[-0.96 + n * 0.48, 0.16 + height / 2, 0]} size={[0.32, height, 0.32]} color={n === 4 ? '#f0ab2e' : color} glow={0.25} />)}
         </>
       )}
-      <Plant x={-2.6} />
-      <Plant x={2.6} />
+      <Plant x={-2.3} />
+      <Plant x={2.3} />
     </group>
   );
 }

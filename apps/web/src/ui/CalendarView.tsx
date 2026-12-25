@@ -270,7 +270,7 @@ export function CalendarView({ version, jobs, source = officeSource, onOpen }: {
         )}
         {data.channels.length > 0 && !data.items.some((item) => !item.video) && <Card className={box}><Hint className="mt-0">{s.fillHelp}</Hint></Card>}
       </div>
-      {open && <Detail item={open} connected={data.channels.find((channel) => channel.slug === open.channel)?.connected ?? false} onMark={(status, url) => source.mark(open.id, status, url).then((next) => { setData(next); setOpen(null); })} name={nameOf(open.channel)} job={jobs.find((job) => !job.office.jobFinished && open.video && job.info.folder?.endsWith(`${open.channel}/videos/${open.video}`))?.info.id ?? null} onOpen={onOpen} onClose={() => setOpen(null)} />}
+      {open && <Detail item={open} connected={data.channels.find((channel) => channel.slug === open.channel)?.connected ?? false} onMark={(status, url) => source.mark(open.id, status, url).then((next) => { setData(next); setOpen(null); })} name={nameOf(open.channel)} job={jobs.find((job) => !job.office.jobFinished && open.video && job.info.folder?.endsWith(`${open.channel}/${open.video.startsWith('instagram/posts/') ? '' : 'videos/'}${open.video}`))?.info.id ?? null} onOpen={onOpen} onClose={() => setOpen(null)} />}
     </main>
   );
 }
@@ -285,7 +285,7 @@ function Mark({ item, connected, onMark }: { item: CalendarItem; connected: bool
   if (!item.marked && item.status === 'published') return null;
   return (
     <div className="mt-1.5 grid gap-2 rounded-lg border p-2.5 text-[13px] leading-snug">
-      {item.marked ? <p>{s.by}</p> : <><strong className="font-bold">{byHand ? s.byHand : s.title}</strong>{!byHand && <p className="text-muted-foreground">{connected ? s.connected : s.notConnected}</p>}<Input type="url" inputMode="url" aria-label={s.link} placeholder={s.link} value={url} onChange={(event) => setUrl(event.target.value)} /></>}
+      {item.marked ? <p>{s.by}</p> : <><strong className="font-bold">{byHand ? s.byHand : s.title}</strong>{!byHand && <p className="text-muted-foreground">{connected ? s.connected : s.notConnected}</p>}<Input type="url" inputMode="url" aria-label={byHand ? s.postLink : s.link} placeholder={byHand ? s.postLink : s.link} value={url} onChange={(event) => setUrl(event.target.value)} /></>}
       <div className="flex flex-wrap gap-2">
         {!byHand && item.at && !item.marked && new Date(item.at) > new Date() && <Button disabled={state === 'busy'} onClick={() => mark('scheduled')}><Clock aria-hidden="true" />{s.scheduled}</Button>}
         {item.marked !== 'published' && item.status !== 'published' && <Button disabled={state === 'busy'} onClick={() => mark('published')}><Check aria-hidden="true" />{s.published}</Button>}
@@ -301,10 +301,10 @@ function Detail({ item, connected, onMark, name, job, onOpen, onClose }: { item:
   return (
     <Dialog open onOpenChange={(on) => { if (!on) onClose(); }}>
       <DialogContent showCloseButton={false} aria-describedby={undefined} tabIndex={-1} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="max-h-[90dvh] border-border bg-cell gap-1.5 overflow-y-auto p-4 text-sm sm:max-w-md">
-        {item.cover && <img className="mb-1.5 aspect-video w-full rounded-lg object-cover" src={mediaUrl(item.cover)} alt="" />}
+        {item.cover && <img className={cn('mb-1.5 rounded-lg object-cover', item.format && item.format !== 'reel' ? 'mx-auto max-h-[46dvh] w-auto' : 'aspect-video w-full')} src={mediaUrl(item.cover)} alt="" />}
         <Hint className="mt-0">{name}</Hint>
         <DialogTitle className="leading-tight font-bold">{item.title}</DialogTitle>
-        <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <KindTag kind={kindOf(item)} /> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.tag.long}</span>}</p>
+        <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <><KindTag kind={kindOf(item)} />{item.format && s.format[item.format]}</> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.tag.long}</span>}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
         {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
         {!item.seen && <Mark item={item} connected={connected} onMark={onMark} />}

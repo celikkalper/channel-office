@@ -1,10 +1,11 @@
-export type DepartmentId = 'strategy' | 'content' | 'production' | 'design' | 'publishing' | 'analysis';
+export type DepartmentId = 'strategy' | 'content' | 'production' | 'design' | 'social' | 'publishing' | 'analysis';
 
 export type AgentId =
   | 'nicheResearcher' | 'trendAnalyst' | 'planner'
   | 'researcher' | 'scriptwriter' | 'factChecker'
   | 'visualDirector' | 'voiceArtist' | 'soundDesigner' | 'editor'
   | 'coverDesigner'
+  | 'instagramStrategist' | 'postDesigner' | 'copywriter'
   | 'seoSpecialist' | 'publishPlanner' | 'commentAssistant'
   | 'statsAnalyst' | 'qualityChecker';
 

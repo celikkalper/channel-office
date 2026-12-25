@@ -7,17 +7,20 @@
 //   <video>/posted.json                 an Instagram or TikTok video that was posted (npm run videos -- posted)
 //   <video>/marked.json                 what the user said about a video the office did not upload: { "status": "scheduled"|"published", "url"?, "markedAt" };
 //                                       an idea without a folder has the same as "mark" in planned.json
+//   <post>/post.json, output/01.jpg     an Instagram post drawn by the office (npm run post); `format` says carousel, image, story or reel
 //   <channel>/youtube-videos.json       the channel's newest uploads, also those made outside the office (youtubeStatus.js)
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { channelName, channelsDir } from './channels.js';
-import { findVideo, platformFolders, videoFolders } from './videoFolders.js';
+import { findVideo, isPost, platformFolders, videoFolders } from './videoFolders.js';
 import { nextSlots, normalizeSchedule, zonedInstant } from './schedule.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 const folders = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => entry.name).sort() : []);
+const videoPath = (name) => (isPost(name) ? name : `videos/${name}`);
+const postFormats = ['carousel', 'image', 'story', 'reel'];
 const words = (slug) => slug.replace(/[-_]+/g, ' ').trim().replace(/^\p{L}/u, (letter) => letter.toUpperCase());
 const iso = (value) => { const time = new Date(value ?? NaN).getTime(); return Number.isFinite(time) ? new Date(time).toISOString() : null; };
 const sameTitle = (a, b) => a.trim().toLocaleLowerCase('en') === b.trim().toLocaleLowerCase('en');
@@ -75,7 +78,7 @@ export function readPlanned(dir) {
 }
 
 /** State and time of one video. YouTube's own answer counts more than what the office once wrote. */
-export function videoState({ publish, upload, youtube, posted, mark, rendered, scripted }, now) {
+export function videoState({ publish, upload, youtube, posted, mark, rendered, scripted, undrawn }, now) {
   const wanted = iso(publish?.publishAt);
   if (posted) return { status: 'published', at: iso(posted.postedAt) ?? wanted };
   if (upload) {
@@ -90,7 +93,7 @@ export function videoState({ publish, upload, youtube, posted, mark, rendered, s
     return { status: 'uploaded', at: null };
   }
   if (mark) return markedState(mark, wanted, now);
-  return { status: publish || rendered ? 'ready' : scripted ? 'production' : 'idea', at: wanted };
+  return { status: (publish && !undrawn) || rendered ? 'ready' : scripted ? 'production' : 'idea', at: wanted };
 }
 
 function readVideo(slug, { dir, name, kind }, now, uploads) {
@@ -105,13 +108,16 @@ function readVideo(slug, { dir, name, kind }, now, uploads) {
   const upload = own ?? (elsewhere ? { videoId: elsewhere.videoId, ...linksOf(elsewhere.videoId) } : null);
   const youtube = own ? readJson(file('youtube-status.json')) : elsewhere;
   const seen = Boolean(upload && youtube && youtube.videoId === upload.videoId);
-  const cover = [publish?.thumbnail, 'covers/cover-1.png'].find((item) => typeof item === 'string' && !item.includes('..') && existsSync(file(item)));
+  const drawn = existsSync(file('output', '01.jpg'));
+  const post = readJson(file('post.json'));
+  const format = kind !== 'instagram' ? null : post?.format === 'reel-cover' ? 'reel' : postFormats.find((item) => item === (post?.format ?? publish?.format)) ?? 'reel';
+  const cover = [publish?.thumbnail, 'covers/cover-1.png', 'output/01.jpg'].find((item) => typeof item === 'string' && !item.includes('..') && existsSync(file(item)));
   return {
     id: `${slug}/${name}`, channel: slug, video: name, title: title.slice(0, 160),
-    ...videoState({ publish, upload, youtube, posted, mark, rendered: existsSync(file('output', 'video.mp4')), scripted: existsSync(file('script.md')) }, now),
-    kind, short: kind !== 'long', seen, marked: !seen && !posted && mark ? mark.status : null,
+    ...videoState({ publish, upload, youtube, posted, mark, rendered: existsSync(file('output', 'video.mp4')) || (drawn && format !== 'reel'), scripted: existsSync(file('script.md')) || Boolean(post), undrawn: Boolean(post) && !drawn && !existsSync(file('output', 'video.mp4')) }, now),
+    kind, ...(format ? { format } : {}), short: kind !== 'long', seen, marked: !seen && !posted && mark ? mark.status : null,
     url: upload?.url ?? posted?.url ?? mark?.url ?? null, studio: upload?.studio ?? null,
-    cover: cover ? `${slug}/videos/${name}/${cover}` : null,
+    cover: cover ? `${slug}/${videoPath(name)}/${cover}` : null,
     views: Number.isFinite(youtube?.views) ? youtube.views : null, checkedAt: youtube?.checkedAt ?? null,
   };
 }
@@ -124,6 +130,8 @@ function readChannel(root, slug, { now, days, zone }) {
   const folders = videoFolders(dir);
   for (const video of folders) uploads.take(readJson(path.join(video.dir, 'upload.json'))?.videoId);
   const items = folders.map((video) => readVideo(slug, video, now, uploads));
+  // A profile that lives on Instagram alone needs no weekly rhythm for long videos.
+  if (existsSync(path.join(dir, 'instagram', 'profile.md')) && !channel.connected && !items.some((item) => item.kind === 'long')) channel.instagramOnly = true;
   for (const plan of readPlanned(dir).valid) {
     const [year, month, day] = plan.date.split('-').map(Number);
     const [hour, minute] = (plan.time ?? schedule?.time ?? '12:00').split(':').map(Number);
@@ -169,7 +177,7 @@ export function attention(channels, items, slots, now) {
   for (const { slug, schedule } of channels) {
     const slot = slots.find((item) => item.channel === slug);
     if (slot && new Date(slot.at).getTime() <= now + 14 * DAY) add('emptySlot', slot);
-    if (!schedule) add('noRhythm', { slug });
+    if (!schedule && !channels.find((channel) => channel.slug === slug).instagramOnly) add('noRhythm', { slug });
   }
   return list;
 }
@@ -201,7 +209,7 @@ export function markVideo(root, id, { status = null, url = null } = {}, now = ne
     writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
   }
   if (item.video) {
-    const file = path.join(dir, 'videos', item.video, 'marked.json');
+    const file = path.join(dir, videoPath(item.video), 'marked.json');
     if (mark) writeFileSync(file, `${JSON.stringify(mark, null, 2)}\n`); else rmSync(file, { force: true });
   }
   return true;

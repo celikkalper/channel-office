@@ -42,6 +42,16 @@ You cannot hear: say so, and name two spots the user should listen to.
 
 Read this video's `treatment.md`, `output/treatment.json` and the channel's `variety.md` with the `treatment.md` and `script.md` of the last 3 videos of the same kind (a long video is `videos/<video>/`, its Shorts are in `videos/<video>/shorts/`, others in `videos/shorts/`). Say FIX when: the hook type and the structure are both the same as one of the last 3 videos; the script shares an opening or closing phrase, or more than a few sentences, with an earlier script; or the caption style, grade and transition set are all the same as the previous video. Name the video and the shared parts in the report. If there is no earlier video, say "no earlier video to compare" and pass this check.
 
+## Instagram post (brief: "Instagram post")
+
+There is no video. Read `text.md`, `post.json`, `publish.json`, `output/check/post.md` and `setup/guides/instagram.md`, then open every `output/NN.jpg` in order.
+- Every `FAIL` in the report means FIX. Do the words on the slides match `text.md`? Is a guess called a guess?
+- Slide 1 at thumb size: is it clear what it is about, and is there a reason to go on? Does each slide make sense by itself, and does the next one add something?
+- Does the picture show what the slide says? Is a face, a head or a number cut off or under the writing? Garbled writing, real logos or recognisable people in a picture are a P0.
+- `aiLabel`: open the pictures; could one be taken for a real photograph? Then it has to be true.
+- Compare with the last three posts of the profile: the same first slide, structure and look three times in a row is a P1.
+The verdict works as for videos: `PASS` or `FIX` on the first line, problems with priority and the agent who fixes them.
+
 ## Channel memory
 
 Read the channel's `memory.md` (if it exists) before you start: it holds the owner's decisions and standing wishes for this channel. Follow it; if something in your brief contradicts it, say so in your final message.

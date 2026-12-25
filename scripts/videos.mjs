@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPorts } from '../apps/server/src/ports.js';
-import { channelOfVideo, platformFolders, rightPlace, videoFolders } from '../apps/server/src/videoFolders.js';
+import { channelOfVideo, isPost, platformFolders, rightPlace, videoFolders } from '../apps/server/src/videoFolders.js';
 import { msg } from './lang.mjs';
 import { notesFolder } from './notes.mjs';
 
@@ -102,7 +102,7 @@ async function main([command, ...rest]) {
   const chosen = folder ? [path.join(channels, path.relative(channels, folder).split(path.sep)[0])] : channelDirs(here);
 
   if (command === 'list') {
-    for (const dir of chosen) { console.log(`\n${path.basename(dir)}`); for (const { name, kind } of videoFolders(dir)) console.log(`  ${kind.padEnd(10)} videos/${name}`); }
+    for (const dir of chosen) { console.log(`\n${path.basename(dir)}`); for (const { name, kind } of videoFolders(dir)) console.log(`  ${kind.padEnd(10)} ${isPost(name) ? '' : 'videos/'}${name}`); }
     return 0;
   }
   if (command === 'tidy') {

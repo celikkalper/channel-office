@@ -1,6 +1,6 @@
 {
   "name": "framecrew",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "An AI agent office that sets up and runs a YouTube channel with Claude Desktop.",
   "license": "MIT",
   "private": true,
@@ -32,6 +32,7 @@
     "take": "node scripts/take-download.mjs",
     "youtube": "node scripts/youtube.mjs",
     "banner": "node apps/render/banner.mjs",
+    "post": "node apps/render/post.mjs",
     "packs": "node scripts/packs.mjs",
     "schedule": "node scripts/schedule.mjs",
     "notes": "node scripts/notes.mjs",

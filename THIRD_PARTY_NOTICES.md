@@ -122,3 +122,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Typefaces of the Instagram posts
+
+Installed as npm packages by `npm run setup` (`@fontsource-variable/...`), each under the SIL Open Font License 1.1: Onest, Bricolage Grotesque, Archivo and Fraunces. The licence is in each package's `LICENSE` file.

@@ -52,6 +52,9 @@ The user may type these in either language.
 | Turn on phone notifications / Turn off phone notifications | Telefon bildirimlerini aç / Telefon bildirimlerini kapat | Phone notifications |
 | New short: <topic> | Yeni kısa video: <konu> | New short |
 | Shorts from video | Videodan kısalar | Shorts from video |
+| Set up Instagram | Instagram'ı kur | Set up Instagram |
+| Instagram from video | Videodan Instagram | Instagram from video |
+| New post: <topic> | Yeni gönderi: <konu> | New post |
 
 ## Setup and update
 
@@ -158,6 +161,7 @@ The `office` MCP server keeps the screen up to date:
 | `rules.md` | Channel-specific do's and don'ts | Everyone, especially the checkers |
 | `plan.md` | Video ideas and calendar (with a status column) | Planner |
 | `planned.json` | The ideas of `plan.md` that have a date, for the calendar on the screen. Only through `npm run schedule -- plan` / `unplan` | Planner, office |
+| `instagram/` | Only with an Instagram profile: `profile.md` (goal, bio, themes, mix, look), `plan.md`, `schedule.json` (its own rhythm, optional), `grid.jpg`, `posts/<slug>/` for posts that belong to no video | Instagram strategist, copywriter, post designer |
 | `schedule.json` | The channel's weekly publish rhythm: days, time, time zone | Publish planner, `npm run schedule` |
 | `memory.md` | "To remember": the owner's decisions and standing wishes for this channel, one dated line each (e.g. "2026-12-19: no Shorts on this channel"). Read at the start of every job | Everyone |
 | `lessons.md` | What was learned from published videos | Planner, scriptwriter, analyst |
@@ -175,6 +179,7 @@ If it's unclear which channel is meant, ask. If there is only one, use it.
 - A long video is `videos/<slug>/`. A Short made from it is `videos/<slug>/shorts/<slug>-short-<n>/`; its Instagram and TikTok versions are in `videos/<slug>/instagram/` and `videos/<slug>/tiktok/`.
 - A Short that belongs to no long video is `videos/shorts/<slug>/` (for Instagram or TikTok alone: `videos/instagram/<slug>/`, `videos/tiktok/<slug>/`). Never put a Short directly under `videos/`.
 - A Short is a video of its own: its own job, folder in the briefs and restore points. Going back in the long video leaves its Shorts as they are.
+- An Instagram post (carousel, picture, story) made from a video is `videos/<slug>/instagram/<post>/`; one that belongs to no video is `instagram/posts/<post>/` in the channel folder. In it: `text.md`, `post.json`, `assets/`, `output/01.jpg`..., `publish.json`, `publish.md`.
 - The same vertical video on several platforms is produced once, in `shorts/`. After the final render and the texts, `npm run videos -- share "<video folder>" instagram,tiktok` puts the finished file, its cover and that platform's own text into the folder of each platform beside it. Run it again after a new render or text.
 - `npm run videos -- list ["<channel folder>"]` shows every video and its kind. `npm run videos -- tidy ["<channel folder>"] [--dry]` moves Shorts that still lie directly under `videos/` into the folder of their long video (or into `videos/shorts/` without one), with their calendar entries, restore points and Obsidian notes. Always use it for this, never move the folders by hand.
 
@@ -322,6 +327,40 @@ Turns a finished long video into 2-5 Shorts. Stages: `pick` Moments / Anlar · `
 2. Approval: kind `idea`, the moments as options (several can be chosen).
 3. For each chosen one, create `videos/<long-video-slug>/shorts/<long-video-slug>-short-<n>/` and run "New short" from the script stage. Reuse the long video's pictures where they fit (the render crops them to the middle) so only new pictures cost credits; the narration is new, written for the Short.
 
+### Set up Instagram
+
+For a channel that also wants an Instagram profile, or a profile of its own without YouTube. Stages: `intake` Intake / Tanışma · `profile` Profile / Profil · `look` Look / Görünüm · `setupApproval` Setup approval / Kurulum onayı (approval).
+
+1. **Intake (you):** ask, one at a time: is it for one of the channels or on its own; does the account exist (its name); what it is for; how much time a week. Without a channel folder create `workspace/channels/<slug>/` with a `profile.md` (Platforms: Instagram). Never ask for the Instagram password.
+2. **Profile:** `instagram-strategist` with "Instagram profile": `instagram/profile.md` and, with "post plan", the first nine ideas in `instagram/plan.md`.
+3. **Look:** `post-designer` draws one sample carousel cover per suggestion (at most three, different `font` and colours from `palette.json`) in `instagram/look/<n>/`; no credits. A profile on its own has no palette yet: do "Palette" first.
+4. **Rhythm:** ask for days and time, `npm run schedule -- config "<channel folder>" --platform instagram --days mon,wed,fri --time 19:00 --tz <zone>`.
+5. **Setup approval:** kind `report`, `media`: the samples; body: name, bio, themes, mix, rhythm. Then tell the user the steps they do themselves in the Instagram app: create the account, paste the bio, profile picture (`brand/logo.png`), and switch to a professional account (free; needed for statistics and for scheduling). Write the chosen look into `instagram/profile.md` and Instagram under Platforms in `profile.md`.
+
+### New post
+
+A carousel, single picture or story. Stages: `research` Research / Araştırma · `text` Text / Metin · `factCheck` Fact check / Doğruluk · `textApproval` Text approval / Metin onayı (approval) · `design` Design / Tasarım · `quality` Quality / Kalite · `postApproval` Post approval / Gönderi onayı (approval) · `publish` Posting / Paylaşım (approval).
+
+1. Create `instagram/posts/<slug>/` (from a video: `videos/<video>/instagram/<slug>/`) and start the job with it. If the user did not name a format, take a carousel.
+2. `researcher` writes `research.md` in the post folder. For a post from a video the video's own `research.md` is used and this stage is left out.
+3. `copywriter` writes `text.md`, `publish.json`, `publish.md`; `fact-checker` checks them against the research (FIX goes back to the copywriter).
+4. **Text approval:** kind `script`, body: `text.md` and the caption.
+5. `post-designer` draws it. The drawing is free; new pictures from a provider cost credits, so show the estimate and ask first (rule 1).
+6. `quality-checker` with "Instagram post".
+7. **Post approval:** kind `video`, `media`: every `output/NN.jpg` in order; body: caption, hashtags, AI label yes or no.
+8. **Posting:** `npm run schedule -- set "<channel folder>" "<post folder>"` writes the next free time (or `--date` and `--time`). Then kind `upload` with the option `manual` "I'll post it myself"; body: the time, the file list, the steps for the way they post (phone, instagram.com, or Meta Business Suite, which can schedule for free), and the AI label. The calendar and the phone notifications remind them. The office does not post to Instagram by itself. When the user says it is posted: `npm run videos -- posted "<post folder>" [--url <link>]`.
+
+A **Reel** is a vertical video: use "New short" with the folder `videos/instagram/<slug>/` (or the Short that exists, then `npm run videos -- share`), and let `post-designer` draw its cover ("Reel cover").
+
+### Instagram from video
+
+Turns a finished long video into a small set for Instagram. Stages: `pick` Ideas / Fikirler · `pickApproval` Choice / Seçim (approval) · then the stages of "New post" from `text` on, once for the whole set.
+
+1. `instagram-strategist` with "posts from video" writes `instagram.md` in the video folder.
+2. Choice: kind `idea`, the posts as options (several can be chosen).
+3. For each chosen carousel, picture and story make `videos/<video>/instagram/<slug>/` and go on as in "New post"; several posts may be written and drawn in parallel, and texts and pictures are approved together on one card each. A chosen Reel goes through "Shorts from video" or `share`.
+4. Put them on different days: `npm run schedule -- set` once per post. Stories that announce the video go on its publish day (`--date`).
+
 ### Palette
 
 The user picks a palette on https://colorhunt.co (tags such as /palettes/dark, /palettes/retro, /palettes/warm; clicking a palette puts its colours into the address) and pastes the link anywhere: in the chat, or in the note of an approval card. Colours typed as `#rrggbb` work the same way.
@@ -356,4 +395,4 @@ The user's briefs live in `prompts/` and are given to the agents concerned as fi
 
 - File, folder, class and variable names are English. Screen text is in `apps/web/src/i18n/strings.ts` (Turkish and English).
 - `apps/web` is the screen (React, Tailwind CSS, shadcn/ui components in `src/components/ui`; colours in `src/styles.css`), `apps/server` the office server and MCP bridge, `apps/render` the Remotion edit template.
-- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|mark|config "<channel folder>"`, `npm run videos -- list|tidy|share|posted`, `npm run phone -- on|off|status|test|reminders|approvals|new-code`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.
+- Commands: `npm run setup`, `npm run office`, `npm run office:stop`, `npm run update`, `npm run render -- <video folder> [--draft] [--gpu] [--no-cache]`, `npm run check -- <video folder> [--draft]`, `npm run words -- <video folder>`, `npm run palette -- show|set "<Color Hunt link or colours>" <folder>`, `npm run reference -- setup|study <link or file> <channel folder>`, `npm run blender -- check|start|still|build`, `npm run doc -- <source> <target.md>`, `npm run fetch -- <url> <target>`, `npm run take -- <name part> <target>`, `npm run banner -- <channel folder>`, `npm run post -- render|check "<post folder>"`, `npm run post -- grid "<channel folder>"`, `npm run packs -- list|add|find|info|use|remove|update`, `npm run schedule -- calendar|next|set|plan|unplan|mark|config "<channel folder>"`, `npm run videos -- list|tidy|share|posted`, `npm run phone -- on|off|status|test|reminders|approvals|new-code`, `npm run youtube -- connect "<channel folder>"|status ["<channel folder>"]|refresh ["<channel folder>"]|videos|brand|upload`, `npm test`.

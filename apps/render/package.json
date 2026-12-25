@@ -7,6 +7,10 @@
     "render": "node render.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/onest": "^5.3.2",
     "@paper-design/shaders-react": "^0.0.84",
     "@remotion/bundler": "^4.0.550",
     "@remotion/media-parser": "^4.0.550",

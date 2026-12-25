@@ -2,8 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.20.0
 
+- **Instagram:** a new Social media department with three agents: the Instagram strategist (profile, themes, plan), the copywriter (slides, caption, hashtags, alternative text) and the post designer. Three commands: `Set up Instagram`, `Instagram from video` and `New post: <topic>`.
+- **Posts drawn by the office:** `npm run post` turns a `post.json` into finished pictures: carousels, single pictures, stories and Reel covers, in the channel's palette, with four typefaces. The writing is real type, so it is never garbled and every language keeps its own characters; it makes itself smaller until it fits. No credits. It checks the post against Instagram's limits (slides, hashtags, caption, AI label) and can show how the newest posts look beside each other on the profile.
+- Posts are in the calendar and in the phone reminders with their kind. Instagram can have a rhythm of its own (`npm run schedule -- config ... --platform instagram`), and `npm run schedule -- set` takes a fixed `--date` and `--time`. Posting is done by hand for now; the office gives the files, the text and the steps.
+- A guide for the agents about what Instagram recommends, with its formats and limits: `setup/guides/instagram.md`.
 - Instagram texts: at most 5 hashtags (Instagram's limit) and a reminder to switch on the AI label for realistic AI pictures, clips and voices.
 
 ## 1.19.0

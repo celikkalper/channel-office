@@ -26,6 +26,7 @@ export const departments: Department[] = [
   department('content', '#4a86e8', ['İçerik', 'Content'], ['Araştırır, yazar, doğrular', 'Researches, writes, verifies']),
   department('production', '#9c66d6', ['Prodüksiyon', 'Production'], ['Görüntü, ses ve kurgu', 'Visuals, voice and edit']),
   department('design', '#ec7fb4', ['Tasarım', 'Design'], ['Kapak ve marka', 'Thumbnails and brand']),
+  department('social', '#8fbf3f', ['Sosyal medya', 'Social media'], ['Instagram profili ve gönderiler', 'Instagram profile and posts']),
   department('publishing', '#2fa583', ['Yayın', 'Publishing'], ['Yayın paketi ve yorumlar', 'Upload package and comments']),
   department('analysis', '#1fb0c6', ['Analiz', 'Analysis'], ['Kontrol eder, ölçer', 'Checks and measures']),
 ];
@@ -42,6 +43,9 @@ export const agents: Agent[] = [
   agent('soundDesigner', 'production', ['Ses tasarımcısı', 'Sound designer'], ['Arka plan müziği ve efektler', 'Background music and sound effects'], [['YouTube Ses Kitaplığı', 'YouTube Audio Library'], 'ElevenLabs']),
   agent('editor', 'production', ['Kurgucu', 'Editor'], ['Birleştirilmiş video ve altyazı', 'Assembled video and captions'], ['Remotion', 'yt-edit']),
   agent('coverDesigner', 'design', ['Kapak ve marka tasarımcısı', 'Thumbnail and brand designer'], ['Marka dosyası ve 3 kapak taslağı', 'Brand file and 3 thumbnail drafts'], ['yt-package', visuals]),
+  agent('instagramStrategist', 'social', ['Instagram stratejisti', 'Instagram strategist'], ['Profil, içerik konuları ve gönderi planı', 'Profile, content themes and post plan'], [webSearch]),
+  agent('postDesigner', 'social', ['Gönderi tasarımcısı', 'Post designer'], ['Carousel, tek görsel, hikâye ve Reels kapağı', 'Carousels, pictures, stories and Reel covers'], ['Remotion', visuals]),
+  agent('copywriter', 'social', ['Metin yazarı', 'Copywriter'], ['Kare yazıları, açıklama ve hashtag', 'Slide texts, caption and hashtags'], [['Yazı araçları', 'Writing tools']]),
   agent('seoSpecialist', 'publishing', ['SEO uzmanı', 'SEO specialist'], ['Başlık, açıklama, etiket, bölümler', 'Title, description, tags, chapters'], ['yt-seo', 'yt-chapters']),
   agent('publishPlanner', 'publishing', ['Yayın planlayıcı', 'Publish planner'], ['Yükleme listesi ve yayın saati önerisi', 'Upload checklist and publish time'], [['Takvim dosyası', 'Calendar file']]),
   agent('commentAssistant', 'publishing', ['Yorum asistanı', 'Comment assistant'], ['Yorumlara cevap taslağı', 'Draft replies to comments'], ['yt-comment']),

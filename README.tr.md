@@ -2,7 +2,7 @@
 
 [English](README.md) · **Türkçe**
 
-YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yeni ya da mevcut kanal için. On altı Claude ajanı küçük bir medya şirketi gibi altı departmanda çalışır; sen onları 3D ofiste izler ve kararları verirsin.
+YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yeni ya da mevcut kanal için. On dokuz Claude ajanı küçük bir medya şirketi gibi yedi departmanda çalışır; sen onları 3D ofiste izler ve kararları verirsin.
 
 **Web sitesi ve canlı demo:** [framecrew.flagraph.com](https://framecrew.flagraph.com/tr/)
 
@@ -23,6 +23,9 @@ YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yen
 | `Mevcut kanalı bağla` | Var olan kanalını inceler, videolarından profil, stil ve plan dosyalarını çıkarır |
 | `Kanal analizi` | Pazar ve rakip analizi; istersen kendi master prompt dosyanla (.md, .txt, .docx) |
 | `Hazır doküman ekle` | Elindeki analiz ya da plan dokümanını kanal dosyalarına böler |
+| `Instagram'ı kur` | Bir kanal ya da tek başına bir profil için profil metni, konular, görünüm, ritim ve ilk gönderi fikirleri |
+| `Videodan Instagram` | Bitmiş videodan carousel, Reels ve hikâyeler |
+| `Yeni gönderi: <konu>` | Araştırılmış, yazılmış ve çizilmiş, paylaşmaya hazır carousel, tek görsel ya da hikâye |
 | `Yeni video` | Fikir → araştırma → senaryo → doğruluk kontrolü → görsel → ses → müzik ve efekt → kurgu (Remotion) → kapak → kalite kontrol → yayın paketi → yükleme |
 | `Yeni senaryo: <konu>` | Yalnızca araştırma ve kaynaklı senaryo |
 | `Video sonucu` | YouTube Studio verisi ve yorumlardan dersler |
@@ -150,7 +153,7 @@ npm run setup:gemini        # Gemini CLI
 npm run setup:antigravity   # Antigravity (uygulama, IDE ve CLI)
 ```
 
-`GEMINI.md` dosyasını (araca `CLAUDE.md`'yi izlemesini, farklarıyla birlikte söyler), 16 ajanı (`.gemini/agents/` ya da `.agents/agents/`), `office` MCP sunucusunu ve ajanları ofis ekranında gösteren hook'ları yazarlar. Güncellemeden sonra yeniden çalıştır. Sonra klasörü o araçta aç: Gemini CLI'da `/mcp` ve `/agents`'ı kontrol et; Antigravity'de klasöre güven ve Customizations'ı kontrol et. Ofis ekranındaki ajan ayarları (bir ajanı aç) o zaman Haiku / Sonnet / Opus yerine aracın kendi modellerini listeler: Gemini CLI'da Gemini Flash, Gemini Pro ya da oturumun modeli; Antigravity'de hızlı katman, güçlü katman ya da oturumun modeli (alt ajanlar Neon gibi isim değil katman alır). Kurulum komutu aracı `workspace/office.config.json` içine `platform` olarak yazar (`claude`, `gemini` ya da `antigravity`); seçimin ajanın dosyasına yazılır. Sağlayıcıları (ai33, Flow, ElevenLabs…) o aracın MCP ayarlarına da eklemelisin. Araç, Claude'un değil Google hesabının kotasını kullanır. Antigravity'de ajanlar arka planda çalışır; ana ajan bittiklerini `office_agent_status` ile ekrana bildirir.
+`GEMINI.md` dosyasını (araca `CLAUDE.md`'yi izlemesini, farklarıyla birlikte söyler), 19 ajanı (`.gemini/agents/` ya da `.agents/agents/`), `office` MCP sunucusunu ve ajanları ofis ekranında gösteren hook'ları yazarlar. Güncellemeden sonra yeniden çalıştır. Sonra klasörü o araçta aç: Gemini CLI'da `/mcp` ve `/agents`'ı kontrol et; Antigravity'de klasöre güven ve Customizations'ı kontrol et. Ofis ekranındaki ajan ayarları (bir ajanı aç) o zaman Haiku / Sonnet / Opus yerine aracın kendi modellerini listeler: Gemini CLI'da Gemini Flash, Gemini Pro ya da oturumun modeli; Antigravity'de hızlı katman, güçlü katman ya da oturumun modeli (alt ajanlar Neon gibi isim değil katman alır). Kurulum komutu aracı `workspace/office.config.json` içine `platform` olarak yazar (`claude`, `gemini` ya da `antigravity`); seçimin ajanın dosyasına yazılır. Sağlayıcıları (ai33, Flow, ElevenLabs…) o aracın MCP ayarlarına da eklemelisin. Araç, Claude'un değil Google hesabının kotasını kullanır. Antigravity'de ajanlar arka planda çalışır; ana ajan bittiklerini `office_agent_status` ile ekrana bildirir.
 
 ## Codex (ChatGPT) — deneysel, TEST EDİLMEMİŞTİR
 
@@ -160,7 +163,7 @@ npm run setup:antigravity   # Antigravity (uygulama, IDE ve CLI)
 npm run setup:codex   # Codex (ChatGPT uygulaması, CLI, IDE)
 ```
 
-`AGENTS.md` (araç `CLAUDE.md`'yi izler ve her ajanı adıyla başlatır; Codex alt ajanı yalnızca istenince başlatır), 16 ajanı `.codex/agents/*.toml` olarak ve `office` MCP sunucusu ile hook'lar içeren `.codex/config.toml` dosyasını yazar. `AGENTS.md` içindeki kendi yazın ve `config.toml` içindeki kendi ayarların korunur; yalnızca işaretli blok yeniden yazılır. Sonra klasörü Codex'te aç ve projeye güven. Codex hook'ları çalışmadan önce gözden geçirmeni ister (`/hooks`); bunu yapana kadar ofis ekranı ajanların hareketini göstermez ama iş yine de yürür. Sağlayıcıları (ai33, Flow…) Codex'in MCP ayarlarına da ekle. ChatGPT planının kotasını kullanır. Ajan ayarlarında "hızlı" ve "güçlü", `workspace/office.config.json` içindeki `codexModels` adlarını kullanır (varsayılan `gpt-5.4-mini` ve `gpt-5.5`); Codex'in model adları farklıysa değiştir.
+`AGENTS.md` (araç `CLAUDE.md`'yi izler ve her ajanı adıyla başlatır; Codex alt ajanı yalnızca istenince başlatır), 19 ajanı `.codex/agents/*.toml` olarak ve `office` MCP sunucusu ile hook'lar içeren `.codex/config.toml` dosyasını yazar. `AGENTS.md` içindeki kendi yazın ve `config.toml` içindeki kendi ayarların korunur; yalnızca işaretli blok yeniden yazılır. Sonra klasörü Codex'te aç ve projeye güven. Codex hook'ları çalışmadan önce gözden geçirmeni ister (`/hooks`); bunu yapana kadar ofis ekranı ajanların hareketini göstermez ama iş yine de yürür. Sağlayıcıları (ai33, Flow…) Codex'in MCP ayarlarına da ekle. ChatGPT planının kotasını kullanır. Ajan ayarlarında "hızlı" ve "güçlü", `workspace/office.config.json` içindeki `codexModels` adlarını kullanır (varsayılan `gpt-5.4-mini` ve `gpt-5.5`); Codex'in model adları farklıysa değiştir.
 
 ## Renkleri seç
 
@@ -233,7 +236,7 @@ Her aşama başlarken ofis iş klasörünü kaydeder (yalnızca değişen dosyal
 ```
 Claude Desktop (senin hesabın)
  ├─ ana sohbet: CLAUDE.md'deki iş akışını yürütür
- ├─ 16 ajan (.claude/agents)             ──hook──▶  ofis sunucusu (127.0.0.1:5174)  ──WebSocket──▶  ofis ekranı (127.0.0.1:5173)
+ ├─ 19 ajan (.claude/agents)             ──hook──▶  ofis sunucusu (127.0.0.1:5174)  ──WebSocket──▶  ofis ekranı (127.0.0.1:5173)
  └─ office MCP sunucusu (onay, aşama)    ──HTTP──▶        ▲ ekrandan gelen kararlar ─────────────────────┘
 ```
 
