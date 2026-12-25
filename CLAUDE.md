@@ -101,7 +101,7 @@ When a provider returns a download link instead of a file, save it with `npm run
 
 ## Opening and closing the office
 
-- "Open office": run `npm run office`. It starts the office in the background and opens it in the browser if it is closed. If this folder's office is already open, use it. If the usual address (5173/5174) is taken, by the office of another folder or any other program, it takes the next free one by itself and keeps it (`workspace/.office/ports.json`): always tell the user the address the command prints, never assume 5173, and never close another folder's office. Don't open it in the side pane.
+- "Open office": run `npm run office`. It starts the office in the background and opens it in the browser if it is closed. If this folder's office is already open, use it. If the usual address (5173/5174) is taken, by the office of another folder or any other program, it takes the next free one by itself and keeps it (`workspace/.office/ports.json`): always tell the user the address the command prints, never assume 5173, and never close another folder's office. Don't open it in the side pane. If the user says the office is not open although the command said so, the tool you run in closes what a command started when the command ends: start `npm run dev` as a background task that keeps running, check that the address answers, and tell the user that `start-office.cmd` (Windows) opens it independently of the chat.
 - "Close office": `npm run office:stop`. If it answers that several jobs are running, show the list and add `-- --force` only after the user says yes: it closes the screen for the other chats too.
 - On Windows the user can also double-click `start-office.cmd` / `stop-office.cmd`.
 

@@ -20,3 +20,19 @@ jobs:
       - run: npm ci --prefix apps/server
       - run: npm test
       - run: npm run build
+
+  # Some tools end every process of a command when the command is done. The office must outlive that.
+  windows-start:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix apps/web
+      - run: npm ci --prefix apps/server
+      - run: npm ci --prefix apps/render
+      - name: The office stays open when the job of its command is ended
+        shell: pwsh
+        run: ./.github/office-outlives-job.ps1

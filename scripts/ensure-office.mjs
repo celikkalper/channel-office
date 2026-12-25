@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultPorts, pickPorts, readPorts, savePorts, syncHookUrls } from '../apps/server/src/ports.js';
 import { msg } from './lang.mjs';
+import { startApart } from './startApart.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wantsScreen = process.argv.includes('--open');
@@ -113,15 +114,21 @@ if (!ports) { console.log(msg('Boş port bulunamadı.', 'No free port was found.
 savePorts(root, ports);
 const hooksMoved = syncHookUrls(root, ports.server);
 
-const log = openSync(path.join(logDir, 'office.log'), 'a');
-const child = spawn(process.execPath, [path.join(root, 'scripts', 'dev.mjs')], {
-  cwd: root, detached: true, windowsHide: true, stdio: ['ignore', log, log],
-  env: { ...process.env, OFFICE_PORT: String(ports.server), OFFICE_WEB_PORT: String(ports.web) },
-});
-child.unref();
+const script = path.join(root, 'scripts', 'dev.mjs');
+function startHere() {
+  const log = openSync(path.join(logDir, 'office.log'), 'a');
+  spawn(process.execPath, [script], {
+    cwd: root, detached: true, windowsHide: true, stdio: ['ignore', log, log],
+    env: { ...process.env, OFFICE_PORT: String(ports.server), OFFICE_WEB_PORT: String(ports.web) },
+  }).unref();
+}
+let apart = startApart(script, root);
+if (!apart) startHere();
 
-for (let attempt = 0; attempt < 60; attempt += 1) {
+for (let attempt = 0; attempt < 90; attempt += 1) {
   await sleep(500);
+  // Windows took it over but nothing came of it: the ordinary way.
+  if (apart && attempt === 40 && !(await running())) { apart = false; startHere(); }
   if ((await running())?.ready) {
     console.log(msg(`Ofis açıldı, tarayıcıda açılıyor: ${address()}`, `The office is open, opening it in your browser: ${address()}`));
     if (ports.server !== defaultPorts.server) {

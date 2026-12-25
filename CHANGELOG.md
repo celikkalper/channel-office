@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.21.2
+
+- **The office stays open when Antigravity opens it (Windows):** Antigravity ends everything a command started as soon as the command is done, so "The office is open" was followed by a closed office. On Windows the office is now started by Windows itself, apart from the program that asked for it; if that is not possible, it starts as before.
+
 ## 1.21.1
 
 - **Restore points no longer fill the disk:** the office kept a copy of every rendered video at every stage and never cleaned up (tens of GB after a week). Rendered videos and files over 200 MB are not copied any more; going back leaves them where they are, and a new render costs no credits.
