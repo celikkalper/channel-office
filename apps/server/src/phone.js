@@ -58,7 +58,7 @@ export function remindersFor(calendar, { reminders, language, now }) {
   const names = Object.fromEntries(calendar.channels.map((channel) => [channel.slug, channel.name]));
   return calendar.items.filter((item) => item.at && words.state[item.status]).flatMap((item) => {
     // The user posts these by hand, so the phone also rings at the time itself.
-    const byHand = ['instagram', 'tiktok'].includes(item.kind);
+    const byHand = ['instagram', 'tiktok'].includes(item.kind) && !item.auto;
     return [...reminders, ...(byHand ? [0] : [])].map((minutes) => ({ minutes, sendAt: new Date(item.at).getTime() - minutes * MINUTE }))
       .filter(({ sendAt }) => sendAt > now + 30_000 && sendAt < now + ahead)
       .map(({ minutes, sendAt }) => ({
@@ -143,6 +143,13 @@ export function createPhone({ configFile, stateFile, calendar = () => ({ channel
     return fresh.length;
   }
 
+  /** A sentence of the office's own, such as "posted". Quietly nothing when the phone is off. */
+  async function tell(title, message, link) {
+    const topic = code();
+    if (!settings() || !topic) return false;
+    try { await send({ topic, title, message, tags: [link ? 'white_check_mark' : 'warning'], priority: 4, ...(link ? { click: link } : {}) }); return true; } catch { return false; }
+  }
+
   /** For the calendar: no code in it. */
   const status = () => { const chosen = settings(); return chosen ? { on: true, ...chosen, problem: readJson(stateFile)?.problem ?? null } : { on: false }; };
   const details = () => ({ ...status(), code: settings() ? code() : null });
@@ -170,5 +177,5 @@ export function createPhone({ configFile, stateFile, calendar = () => ({ channel
     try { await send({ topic, title: `Framecrew: ${words.test}`, message: words.testBody, tags: ['bell'], priority: 4 }); return { problem: null }; } catch (error) { return { problem: problemOf(error) }; }
   }
 
-  return { sync, askForAnswers, status, details, change, test };
+  return { sync, askForAnswers, tell, status, details, change, test };
 }

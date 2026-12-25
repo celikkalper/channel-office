@@ -3,9 +3,12 @@ import path from 'node:path';
 import { autoSync } from '../../../scripts/notes.mjs';
 import { officeDataDir, projectRoot, serverPort } from './config.js';
 import { configFile, readConfig } from './officeConfig.js';
-import { readCalendar } from './calendar.js';
+import { readCalendar, videoPath } from './calendar.js';
+import { channelsDir } from './channels.js';
+import { postDue } from './instagram.js';
 import { createPhone } from './phone.js';
 import { OfficeHub } from './officeHub.js';
+import { openFiles } from './publicFiles.js';
 import { createOfficeServer } from './server.js';
 import { createUpdateCheck } from './updates.js';
 import { refreshAll } from './youtubeStatus.js';
@@ -31,6 +34,26 @@ async function keepCalendar() {
   try { await phone.sync(); } catch (error) { console.error(`The phone was not told: ${error.message}`); }
 }
 const askPhone = () => phone.askForAnswers(hub.active().map((job) => ({ title: hub.title(job), events: job.store.events, pending: job.store.pendingApprovals() }))).catch(() => {});
+let posting = false;
+/** Instagram has no scheduling in its interface for programs, so the open office posts what the user approved when its time comes. */
+async function postToInstagram() {
+  if (posting) return;
+  posting = true;
+  try {
+    const { channels, items } = readCalendar();
+    const due = items.filter((item) => item.auto && item.status === 'scheduled' && item.video && new Date(item.at).getTime() <= Date.now());
+    const tr = readConfig().language === 'tr';
+    await postDue(due.map((item) => ({ slug: item.channel, dir: path.join(channelsDir, item.channel, videoPath(item.video)) })), {
+      open: openFiles,
+      tell: async ({ dir, slug, url, reason }) => {
+        const item = due.find((entry) => dir === path.join(channelsDir, entry.channel, videoPath(entry.video)));
+        const name = channels.find((channel) => channel.slug === slug)?.name ?? slug;
+        const title = reason ? (tr ? `${name}: Instagram gönderisi paylaşılamadı` : `${name}: the Instagram post did not go out`) : (tr ? `${name}: Instagram'da paylaşıldı` : `${name}: posted to Instagram`);
+        await phone.tell(title, reason ? `${item?.title ?? ''}\n${tr ? 'Ayrıntı takvimde.' : 'See the calendar.'}` : item?.title ?? '', url);
+      },
+    });
+  } catch (error) { console.error(`Instagram: ${error.message}`); } finally { posting = false; }
+}
 const everyTwoMinutes = () => {
   void updates.check();
   void keepCalendar();
@@ -47,5 +70,7 @@ server.listen(serverPort, '127.0.0.1', () => {
   console.log(`Office server ready: http://127.0.0.1:${serverPort}`);
   everyTwoMinutes();
   setInterval(everyTwoMinutes, 2 * 60_000);
+  void postToInstagram();
+  setInterval(postToInstagram, 60_000);
   setInterval(askPhone, 30_000);
 });

@@ -24,6 +24,7 @@ YouTube kanalını senin için kuran ve yöneten bir yapay zekâ ajan ofisi; yen
 | `Kanal analizi` | Pazar ve rakip analizi; istersen kendi master prompt dosyanla (.md, .txt, .docx) |
 | `Hazır doküman ekle` | Elindeki analiz ya da plan dokümanını kanal dosyalarına böler |
 | `Instagram'ı kur` | Bir kanal ya da tek başına bir profil için profil metni, konular, görünüm, ritim ve ilk gönderi fikirleri |
+| `Instagram'ı bağla` | Ofis o hesapta, onayladığın saatte kendisi paylaşır |
 | `Videodan Instagram` | Bitmiş videodan carousel, Reels ve hikâyeler |
 | `Yeni gönderi: <konu>` | Araştırılmış, yazılmış ve çizilmiş, paylaşmaya hazır carousel, tek görsel ya da hikâye |
 | `Yeni video` | Fikir → araştırma → senaryo → doğruluk kontrolü → görsel → ses → müzik ve efekt → kurgu (Remotion) → kapak → kalite kontrol → yayın paketi → yükleme |
@@ -128,6 +129,10 @@ Ofis, YouTube'un resmi Data API'si ile senin kendi Google Cloud projen üzerinde
 Her kanalın kendi bağlantısı vardır; kanalları farklı hesaplarda yönetebilirsin ve yeni bir bağlantı bir diğerini silmez. `npm run youtube -- status` bağlı kanalları listeler; yükleme, `brand` ve `videos` komutları her zaman verilen kanal klasörünün bağlantısını kullanır, hesapta o kanal yoksa durur.
 
 Yüklemeler başlık, açıklama, etiket, kapak ve altyazıyla, sen başka seçmedikçe **özel** olarak yapılır. Google doğrulanmamış projelerden gelen yüklemeleri özel tutabilir; YouTube Studio'dan herkese açık yaparsın. Erişim anahtarı proje dışında, `~/.channel-office/tokens/` içinde durur.
+
+## Instagram'da paylaşım (isteğe bağlı)
+
+Adım adım kurulum: [docs/instagram-setup.md](docs/instagram-setup.md). Ofis, kendi ücretsiz Meta uygulamanla ve Meta'nın resmî arayüzüyle Reels, carousel, resim ve hikâye paylaşır; her birini yalnızca sen onayladıktan sonra. `Instagram'ı bağla` de; erişim belirteci kendi bilgisayarında açılan sayfaya yapıştırılır ve `~/.channel-office/instagram/` içinde kalır. Meta'nın arayüzünde zamanlama olmadığı için paylaşım saatinde bilgisayar ve ofis açık olmalı. Bağlantı kurmazsan elle paylaşırsın, takvim hatırlatır.
 
 ## Her video kendine özgüdür
 

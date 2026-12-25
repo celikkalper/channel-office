@@ -4,6 +4,7 @@
 //   <channel>/schedule.json             the weekly rhythm (days, time, time zone)
 //   <video>/publish.json, upload.json   the planned publish time and the upload
 //   <video>/youtube-status.json         what YouTube said at the last refresh (youtubeStatus.js)
+//   <post>/autopost.json                 the open office posts it to Instagram at its time (npm run instagram -- queue)
 //   <video>/posted.json                 an Instagram or TikTok video that was posted (npm run videos -- posted)
 //   <video>/marked.json                 what the user said about a video the office did not upload: { "status": "scheduled"|"published", "url"?, "markedAt" };
 //                                       an idea without a folder has the same as "mark" in planned.json
@@ -19,7 +20,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 const folders = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map((entry) => entry.name).sort() : []);
-const videoPath = (name) => (isPost(name) ? name : `videos/${name}`);
+/** Where a video or post lies in its channel folder. */
+export const videoPath = (name) => (isPost(name) ? name : `videos/${name}`);
 const postFormats = ['carousel', 'image', 'story', 'reel'];
 const words = (slug) => slug.replace(/[-_]+/g, ' ').trim().replace(/^\p{L}/u, (letter) => letter.toUpperCase());
 const iso = (value) => { const time = new Date(value ?? NaN).getTime(); return Number.isFinite(time) ? new Date(time).toISOString() : null; };
@@ -102,6 +104,7 @@ function readVideo(slug, { dir, name, kind }, now, uploads) {
   const own = readJson(file('upload.json'));
   const mark = readMark(readJson(file('marked.json')));
   const posted = readJson(file('posted.json'));
+  const auto = kind === 'instagram' && !posted ? readJson(file('autopost.json')) : null;
   const title = (typeof publish?.title === 'string' && publish.title.trim()) || words(path.basename(name));
   // Uploaded by hand: YouTube's list of the channel knows it.
   const elsewhere = own ? null : uploads.find({ title, kind, url: mark?.url });
@@ -111,10 +114,13 @@ function readVideo(slug, { dir, name, kind }, now, uploads) {
   const drawn = existsSync(file('output', '01.jpg'));
   const post = readJson(file('post.json'));
   const format = kind !== 'instagram' ? null : post?.format === 'reel-cover' ? 'reel' : postFormats.find((item) => item === (post?.format ?? publish?.format)) ?? 'reel';
+  const state = videoState({ publish, upload, youtube, posted, mark, rendered: existsSync(file('output', 'video.mp4')) || (drawn && format !== 'reel'), scripted: existsSync(file('script.md')) || Boolean(post), undrawn: Boolean(post) && !drawn && !existsSync(file('output', 'video.mp4')) }, now);
+  // Approved for its time: the office posts it, or could not and says why.
+  if (auto && !mark && state.at) state.status = auto.problem ? 'notPosted' : 'scheduled';
   const cover = [publish?.thumbnail, 'covers/cover-1.png', 'output/01.jpg'].find((item) => typeof item === 'string' && !item.includes('..') && existsSync(file(item)));
   return {
     id: `${slug}/${name}`, channel: slug, video: name, title: title.slice(0, 160),
-    ...videoState({ publish, upload, youtube, posted, mark, rendered: existsSync(file('output', 'video.mp4')) || (drawn && format !== 'reel'), scripted: existsSync(file('script.md')) || Boolean(post), undrawn: Boolean(post) && !drawn && !existsSync(file('output', 'video.mp4')) }, now),
+    ...state, ...(auto && !mark ? { auto: true, ...(auto.problem ? { reason: String(auto.problem).slice(0, 60) } : {}) } : {}),
     kind, ...(format ? { format } : {}), short: kind !== 'long', seen, marked: !seen && !posted && mark ? mark.status : null,
     url: upload?.url ?? posted?.url ?? mark?.url ?? null, studio: upload?.studio ?? null,
     cover: cover ? `${slug}/${videoPath(name)}/${cover}` : null,
@@ -158,7 +164,7 @@ export function attention(channels, items, slots, now) {
   const list = [];
   const add = (kind, item, extra = {}) => list.push({ kind, channel: item.channel ?? item.slug, ...(item.title ? { id: item.id, title: item.title } : {}), ...(item.at ? { at: item.at } : {}), ...extra });
   const time = (item) => new Date(item.at).getTime();
-  for (const item of items) if (item.status === 'missing' || item.status === 'notPublic') add(item.status, item);
+  for (const item of items) if (item.status === 'missing' || item.status === 'notPublic' || item.status === 'notPosted') add(item.status, item, item.reason ? { reason: item.reason } : {});
   for (const item of items) {
     if (!item.at || !['idea', 'production', 'ready'].includes(item.status)) continue;
     if (time(item) <= now) add('overdue', item);

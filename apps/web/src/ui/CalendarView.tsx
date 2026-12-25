@@ -18,7 +18,7 @@ import { dayKey, entriesByDay, groupNotices, kindOf, monthDays, type DayEntry } 
 const states: Record<CalendarStatus | 'free', { icon: LucideIcon; colour: string }> = {
   published: { icon: Check, colour: '#1c8a53' }, unlisted: { icon: Link, colour: '#0c858c' }, scheduled: { icon: Clock, colour: '#2468d0' }, uploaded: { icon: Lock, colour: '#46596a' },
   ready: { icon: Package, colour: '#a86a00' }, production: { icon: Wrench, colour: '#8248cc' }, idea: { icon: Lightbulb, colour: '#6d8086' },
-  unconfirmed: { icon: CircleHelp, colour: '#c2541a' }, notPublic: { icon: TriangleAlert, colour: '#c9301f' }, missing: { icon: X, colour: '#c9301f' }, free: { icon: Plus, colour: '#6d8086' },
+  unconfirmed: { icon: CircleHelp, colour: '#c2541a' }, notPublic: { icon: TriangleAlert, colour: '#c9301f' }, notPosted: { icon: TriangleAlert, colour: '#c9301f' }, missing: { icon: X, colour: '#c9301f' }, free: { icon: Plus, colour: '#6d8086' },
 };
 const stateColour = (name: keyof typeof states) => ({ '--state': states[name].colour }) as CSSProperties;
 
@@ -67,12 +67,15 @@ const clock = (at: string) => format(at, { hour: '2-digit', minute: '2-digit', h
 const moment = (at: string) => format(at, { day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const narrowQuery = '(max-width: 759px)';
 
+const whyNot = (reason?: string) => { const { why } = t().calendar; return why[reason as keyof typeof why] ?? why.other; };
+
 function noticeText(notice: CalendarNotice): string {
   const s = t().calendar;
   const [title, when] = [notice.title ?? '', notice.at ? moment(notice.at) : ''];
   switch (notice.kind) {
     case 'missing': return s.notice.missing(title);
     case 'notPublic': return s.notice.notPublic(title);
+    case 'notPosted': return s.notice.notPosted(title, whyNot(notice.reason));
     case 'overdue': return s.notice.overdue(title, when);
     case 'soon': return s.notice.soon(title, when, s.status[notice.status ?? 'idea']);
     case 'clash': return s.notice.clash(title, when, notice.other ?? '');
@@ -307,7 +310,9 @@ function Detail({ item, connected, onMark, name, job, onOpen, onClose }: { item:
         <p className="flex flex-wrap items-center gap-1.5"><StateIcon name={item.status} />{s.status[item.status]}{item.views !== null ? ` · ${s.views(item.views.toLocaleString(locale()))}` : ''}{item.short ? <><KindTag kind={kindOf(item)} />{item.format && s.format[item.format]}</> : <span className="rounded-[4px] border px-1 text-[10px] leading-4 font-bold">{s.tag.long}</span>}</p>
         <p>{item.at ? moment(item.at) : s.noTime}</p>
         {item.tentative && <Hint className="mt-0">{s.tentative}</Hint>}
-        {!item.seen && <Mark item={item} connected={connected} onMark={onMark} />}
+        {item.auto && item.status === 'scheduled' && <Hint className="mt-0">{s.autoPost}</Hint>}
+        {item.status === 'notPosted' && <p className="text-primary">{whyNot(item.reason)}</p>}
+        {!item.seen && !(item.auto && item.status === 'scheduled') && <Mark item={item} connected={connected} onMark={onMark} />}
         <Actions>
           {item.url && <a className={buttonVariants()} href={item.url} target="_blank" rel="noreferrer">{['instagram', 'tiktok'].includes(kindOf(item)) ? s.openPost : s.openYouTube}</a>}
           {item.studio && <a className={buttonVariants()} href={item.studio} target="_blank" rel="noreferrer">{s.openStudio}</a>}

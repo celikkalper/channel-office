@@ -56,4 +56,6 @@ The app takes up to 20 slides, scheduling tools only 10: the office stays at 10.
 
 ## Posting
 
+With a connection (`docs/instagram-setup.md`) the office posts: `npm run instagram -- check|queue|post`, only after the user's choice on the upload card, run by the main session. It takes everything from the folder: `output/`, and from `publish.json` `caption`, `hashtags` and `aiLabel` (must be true or false, otherwise nothing goes out), alternative texts from `alt` in `post.json`. A Reel's own cover is used when it is a JPG (`covers/output/01.jpg` from the post designer); without one Instagram takes a frame. Links, music from Instagram's library, polls and other stickers cannot be added this way: a story that needs one is posted by hand.
+
 By hand: from the phone (Instagram app, +), on instagram.com, or free with Meta Business Suite (business.facebook.com), which can also schedule, stories included. Same order of slides, caption from `publish.md`, alternative text under "Advanced settings", AI label when `aiLabel` is true.

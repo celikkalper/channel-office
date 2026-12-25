@@ -24,6 +24,7 @@ An AI agent office that sets up and runs a YouTube channel for you, new or exist
 | `Channel analysis` | Market and competitor analysis, optionally following your own master prompt file (.md, .txt, .docx) |
 | `Add existing document` | Splits an analysis or plan you already have into the channel files |
 | `Set up Instagram` | Profile, themes, look, rhythm and the first post ideas for a channel or a profile of its own |
+| `Connect Instagram` | Lets the office post to that account by itself, at the time you approved |
 | `Instagram from video` | A carousel, Reels and stories out of a finished video |
 | `New post: <topic>` | A carousel, single picture or story, researched, written and drawn, ready to post |
 | `New video` | Idea → research → script → fact check → visuals → voice → music and effects → edit (Remotion) → thumbnail → quality check → upload package → upload |
@@ -128,6 +129,10 @@ The office uploads with YouTube's official Data API through your own Google Clou
 Every channel has its own connection, so you can run channels on different accounts and connecting a new one never replaces another. `npm run youtube -- status` lists them; uploads, `brand` and `videos` always use the connection of the channel folder they are given and stop if that account no longer has the channel.
 
 Uploads start as **private** unless you choose otherwise, with title, description, tags, thumbnail and captions. Google may keep uploads from unverified projects private; you can make them public in YouTube Studio. The tokens stay in `~/.channel-office/tokens/`, outside the project.
+
+## Instagram posting (optional)
+
+Step-by-step setup (English and Turkish): [docs/instagram-setup.md](docs/instagram-setup.md). With your own free Meta app the office posts Reels, carousels, pictures and stories through Meta's official interface, each one only after you approved it. Say `Connect Instagram`; the access token is pasted on a page on your own computer and stays in `~/.channel-office/instagram/`. Meta's interface cannot schedule, so the computer and the office must be on at the time of a post. Without a connection you post by hand and the calendar reminds you.
 
 ## Every video is its own
 

@@ -4,7 +4,7 @@
 //   npm run videos -- tidy  ["<channel folder>"] [--dry]            moves Shorts into the folder of their long video, or into videos/shorts/ (--dry: only shows it)
 //   npm run videos -- share "<video folder>" instagram,tiktok       puts a finished vertical video with its text into the folder of each platform
 //   npm run videos -- posted "<video folder>" [--url <link>]        notes that an Instagram or TikTok video was posted
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPorts } from '../apps/server/src/ports.js';
@@ -133,6 +133,7 @@ async function main([command, ...rest]) {
     const url = flag('url');
     if (url && !/^https:\/\//.test(url)) return fail(msg('Bağlantı https:// ile başlamalı.', 'The link must start with https://.'));
     writeJson(path.join(folder, 'posted.json'), { postedAt: new Date().toISOString(), ...(url ? { url } : {}) });
+    for (const name of ['autopost.json', 'posting.json']) rmSync(path.join(folder, name), { force: true });
     console.log(msg('Paylaşıldı olarak kaydedildi.', 'Noted as posted.'));
     return 0;
   }

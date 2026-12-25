@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.21.0
+
+- **The office posts to Instagram by itself:** Reels, carousels, single pictures and stories, through Meta's official interface and your own free Meta app. Say `Connect Instagram`; the setup is described step by step in `docs/instagram-setup.md`. Every channel has its own connection, and the access token is pasted on a page on your own computer, never in the chat.
+- Every post needs your approval: "Post it for me at this time", "Post it now" or "I'll post it myself". If the text or a picture changes after your approval, it does not go out and the calendar says why.
+- Meta's interface cannot schedule, so the open office posts when the time comes. If the computer was off, it still posts within three hours, later it only tells you. The phone says when a post is out or could not go out, if notifications are on.
+- A post never goes out twice: after a lost connection the office first asks Instagram what became of it, and stops when that is unclear.
+- Pictures: Instagram takes pictures only from a web address. `npm run instagram -- pictures on` (optional) shows exactly the pictures of a post at a random address while it is posted, through Cloudflare's free tunnel.
+- The AI label, alternative texts and hashtags are sent along; a post without a decision about the AI label is not posted.
+- Going back to an earlier restore point no longer forgets that a post is already out.
+
 ## 1.20.0
 
 - **Instagram:** a new Social media department with three agents: the Instagram strategist (profile, themes, plan), the copywriter (slides, caption, hashtags, alternative text) and the post designer. Three commands: `Set up Instagram`, `Instagram from video` and `New post: <topic>`.

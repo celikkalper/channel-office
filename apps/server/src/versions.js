@@ -38,6 +38,8 @@ export function createVersionStore({
 
   const relativeFolder = (absolute) => path.relative(channelsDir, absolute).split(path.sep).join('/');
 
+  /** What already happened on Instagram cannot be undone by going back, and forgetting it could post it twice. */
+  const outside = ['autopost.json', 'posting.json', 'posted.json'];
   /** The Shorts in a long video's folder are videos of their own with their own points: going back in the long video leaves them alone. */
   function walk(root) {
     const own = isVideoFolder(relativeFolder(root));
@@ -47,7 +49,7 @@ export function createVersionStore({
         if (entry.name.startsWith('.') || (own && current === root && entry.isDirectory() && platformFolders.includes(entry.name))) continue;
         const full = path.join(current, entry.name);
         if (entry.isDirectory()) visit(full);
-        else if (entry.isFile()) files.push(full);
+        else if (entry.isFile() && !outside.includes(entry.name)) files.push(full);
       }
     };
     visit(root);
@@ -126,7 +128,7 @@ export function createVersionStore({
     }
     for (const [name, { hash }] of Object.entries(point.files)) {
       const target = path.resolve(root, name);
-      if (!target.startsWith(root + path.sep)) continue;
+      if (!target.startsWith(root + path.sep) || outside.includes(path.basename(name))) continue;
       if (backup?.files[name]?.hash === hash) continue;
       mkdirSync(path.dirname(target), { recursive: true });
       copyFileSync(path.join(objects, hash), target);
