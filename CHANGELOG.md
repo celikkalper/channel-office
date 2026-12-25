@@ -5,7 +5,8 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## 1.21.1
 
 - **Restore points no longer fill the disk:** the office kept a copy of every rendered video at every stage and never cleaned up (tens of GB after a week). Rendered videos and files over 200 MB are not copied any more; going back leaves them where they are, and a new render costs no credits.
-- One minute after the office opens, and once a day, it removes such copies made by older versions, points older than 30 days (the newest of every folder stays) and contents no point needs. Your videos in `workspace/channels/` are not touched.
+- One minute after the office opens, and once a day, it removes such copies made by older versions, points older than 30 days (the newest of every folder stays) and contents no point needs. Your finished videos in `workspace/channels/` are not touched.
+- The half-size draft of a video (`output/video-draft.mp4`) is removed once the video is public and its final version is there.
 
 ## 1.21.0
 

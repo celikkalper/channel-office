@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { removeDrafts } from '../src/drafts.js';
 import { createVersionStore } from '../src/versions.js';
 
 const DAY = 86_400_000;
@@ -53,4 +54,16 @@ test('a point that cannot be read stops the cleaning, and saving at the same tim
   writeFileSync(path.join(dir, 'objects', 'b'.repeat(64)), 'unknown');
   writeFileSync(path.join(dir, 'points', '1800000000001-abcdef.json'), '{broken');
   assert.equal(await store.clean(), 0); assert.equal(objects(), 2);
+});
+
+test('the draft goes once the video is public, everything else stays', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'drafts-'));
+  const make = (name, files) => { const dir = path.join(root, 'hatch', 'videos', name); mkdirSync(path.join(dir, 'output'), { recursive: true }); for (const [file, text] of Object.entries(files)) writeFileSync(path.join(dir, file), text); return (file) => existsSync(path.join(dir, file)); };
+  const [draft, final] = ['output/video-draft.mp4', 'output/video.mp4'];
+  const marked = JSON.stringify({ status: 'published', markedAt: '2026-12-20T10:00:00Z' });
+  const out = make('out', { [draft]: 'draft', [final]: 'film', 'marked.json': marked });
+  const waiting = make('waiting', { [draft]: 'draft', [final]: 'film', 'publish.json': '{"title":"Waiting"}' });
+  const onlyDraft = make('only-draft', { [draft]: 'draft', 'marked.json': marked });
+  assert.equal(removeDrafts(root), 5);
+  assert.deepEqual([out(draft), out(final), waiting(draft), onlyDraft(draft)], [false, true, true, true]);
 });

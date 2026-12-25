@@ -5,6 +5,7 @@ import { officeDataDir, projectRoot, serverPort } from './config.js';
 import { configFile, readConfig } from './officeConfig.js';
 import { readCalendar, videoPath } from './calendar.js';
 import { channelsDir } from './channels.js';
+import { removeDrafts } from './drafts.js';
 import { postDue } from './instagram.js';
 import { createPhone } from './phone.js';
 import { OfficeHub } from './officeHub.js';
@@ -62,7 +63,13 @@ const everyTwoMinutes = () => {
 };
 
 const versions = createVersionStore();
-const cleanVersions = () => versions.clean().then((freed) => { if (freed > 1e6) console.log(`Old restore points removed: ${(freed / 1e9).toFixed(1)} GB`); }).catch((error) => console.error(`Restore points were not cleaned: ${error.message}`));
+/** Disk space: copies nobody needs any more, and the drafts of public videos. */
+async function tidyDisk() {
+  try {
+    const freed = await versions.clean() + removeDrafts();
+    if (freed > 1e6) console.log(`Disk space freed: ${(freed / 1e9).toFixed(1)} GB`);
+  } catch (error) { console.error(`Old files were not cleaned: ${error.message}`); }
+}
 const server = createOfficeServer(hub, { versions, news: () => ({ newVersion: updates.newer(), notesToCompare }), phone });
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') console.error(`The office server already seems to be running (port ${serverPort}).`);
@@ -76,6 +83,6 @@ server.listen(serverPort, '127.0.0.1', () => {
   void postToInstagram();
   setInterval(postToInstagram, 60_000);
   setInterval(askPhone, 30_000);
-  setTimeout(cleanVersions, 60_000);
-  setInterval(cleanVersions, 24 * 3_600_000);
+  setTimeout(tidyDisk, 60_000);
+  setInterval(tidyDisk, 24 * 3_600_000);
 });
