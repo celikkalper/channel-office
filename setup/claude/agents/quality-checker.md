@@ -12,7 +12,8 @@ You have no writing tools: you never fix anything yourself.
 1. Read `script.md`, `scenes.json`, `output/captions.srt` (the video itself is `output/video-draft.mp4` while checking, `output/video.mp4` after the final render), `covers/covers.md` in the video folder and the channel's `rules.md` if it exists.
 2. Check, and show evidence for each item:
    - Does the video exist, and does `output/check/report.md` (written by the render) belong to it? Every `FAIL` in it means FIX. For each `WARN`, look at that moment and say whether it is a real problem or intended. `[reading]` means writing in a drawn clip is gone before it can be read: a P1 when the sentence matters to the story, else P2; the visual director holds it longer or shortens it.
-   - Does every scene have its visual and audio?
+   - Does every scene have its visual (or its `shots`) and audio? `[repeat]`, `[backwards]`, `[loop]` and `[short]` in the report are for the visual director: a new, different shot, never a stretched one. `[similar]`: look at both; the same moment twice is a P1.
+   - Landscape: does the video end with the end screen (`endScreen` in `output/treatment.json`), and does its line lead to another video?
    - Do the captions match the script; is any sentence skipped or changed?
    - Are the thumbnail options ready; do the titles describe the video's promise honestly, or are they misleading?
    - Do title and thumbnail work as a pair (`setup/guides/packaging.md`)? Open each picture and do the cover test yourself. Saying the same thing twice, giving the answer away or asking two different questions is a P1 for the cover designer; a promise the video does not keep, or a recognisable real person, is a P0.
@@ -26,6 +27,7 @@ You have no writing tools: you never fix anything yourself.
 The render writes pictures into `output/check/`; open them with Read. If they are missing, say "not looked at".
 1. `hook.png` (the first 2.5 seconds): is there something to see and does it move on? A slow or empty opening is a problem.
 2. `scenes-*.png` (the middle of every scene, in order): does each picture fit its paragraph in `scenes.json`? Name what is in the picture; if you cannot name an object, or it shows something wrong, that scene is a problem. In drawn 3D scenes look for things that float without a shadow, pass through each other or are cut off by the frame. Look also for garbled writing, real logos, cut-off heads and text under the captions.
+   Open `clips-*.png` as well: every row is one clip from start to end (`visuals.md` says which scene). Does the action work as it would in real life (questions in section 6 of `setup/guides/clip-prompts.md`)? A tool held or used wrongly, a cut without contact, something that grows back or somebody moving backwards is a P0: name the row, the frame and what is wrong, so that the prompt can be changed there.
    If a `palette.json` exists in the video or channel folder, do the drawn scenes keep to it?
 3. Pictures alone: without the voice, does the order of the pictures tell the story, or could they be shuffled? Name the scenes that are only decoration.
 

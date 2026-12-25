@@ -15,10 +15,30 @@ export interface SceneTemplate {
   durationInFrames?: number;
 }
 
+/** One of several pictures or clips under the narration of a scene. */
+export interface SceneShot {
+  visual: string;
+  durationInFrames: number;
+  motion?: Motion;
+  transition?: Transition;
+  /** Below 1 a clip plays a little slower so that it lasts; it is never looped or reversed. */
+  playbackRate?: number;
+}
+
+/** The quiet last seconds on which YouTube Studio puts the next video and the subscribe button. */
+export interface EndScreen {
+  durationInFrames: number;
+  text?: string;
+  colors: { bg: string; ink: string; accent: string; accent2: string };
+}
+
 export interface Scene {
   id: string;
   /** Path under public/: an image or a video */
   visual?: string;
+  /** Several visuals in a row (then `visual` is not used). */
+  shots?: SceneShot[];
+  playbackRate?: number;
   audio?: string;
   text?: string;
   durationInFrames: number;
@@ -43,6 +63,7 @@ export interface VideoProps {
   music?: Music;
   captions: boolean;
   captionStyle?: CaptionStyle;
+  endScreen?: EndScreen;
   grade?: Grade;
   [key: string]: unknown;
 }

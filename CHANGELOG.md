@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.22.0
+
+- **Every picture once:** a picture or clip that is used in two scenes, a clip that starts over and a clip that runs forward and then backwards are now found, with the scene and the second. The final render does not start until they are replaced (a draft still does). `npm run visuals -- "<video folder>"` checks it before any rendering, at no cost.
+- **Several shots in one scene:** `shots` in `scenes.json` puts different pictures and clips under one long narration, so nothing has to be stretched. A clip that is slightly short plays a little slower; what is still missing is reported with the number of new shots needed.
+- **End screen:** long videos end with 12 quiet seconds in the channel's colours, with room for the next video and the subscribe button. YouTube lets only you place those two in Studio; the upload checklist says where and from which second. `endScreen` in `scenes.json` changes the line and the length or turns it off.
+- **Clips with hands and tools:** a new guide (`setup/guides/clip-prompts.md`) for prompts that say who holds what, where it touches and what happens then, with examples for axe, knife, flint and steel. The visual director starts from a checked still, looks at eight frames of every clip and replaces what is wrong; the quality checker treats a wrongly used tool as a reason to send the video back.
+- The production estimate counts shots by the length of the narration and includes a reserve for clips that have to be made again.
+
 ## 1.21.3
 
 - **Antigravity's current models:** the agent settings now say where Gemini Neon, Carbon, Helium and Hydrogen are chosen (in the chat's model selector; Antigravity's agent files take only the session's model, `flash` or `pro`) and which one we suggest for each agent.

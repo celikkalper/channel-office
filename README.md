@@ -187,12 +187,15 @@ A downloaded video is deleted after measuring (`--keep` leaves it). YouTube's te
 
 ## Quality checks
 
-Every render measures itself and writes `output/check/` in the video folder: a report (black picture, stretches where nothing changes, flashes, silence, loudness, repeated pictures, scenes of equal length) and pictures of every scene and of the opening. The quality checker reads it and looks at the pictures. The sound is brought to -14 LUFS (`"render": { "loudness": -16 }` in `workspace/office.config.json` changes it, `false` turns it off).
+Every picture and clip is used once in a video, and clips are never looped or reversed: the final render stops if it finds that. A long scene takes several `shots`. Long videos get an end screen of 12 seconds (`"endScreen": { "text": "...", "seconds": 12 }` or `false` in `scenes.json`); the video and subscribe elements on it are placed in YouTube Studio.
+
+Every render measures itself and writes `output/check/` in the video folder: a report (black picture, stretches where nothing changes, flashes, silence, loudness, repeated, looped or reversed pictures, scenes of equal length) and pictures of every scene and of the opening. The quality checker reads it and looks at the pictures. The sound is brought to -14 LUFS (`"render": { "loudness": -16 }` in `workspace/office.config.json` changes it, `false` turns it off).
 
 ```bash
 npm run check -- "<video folder>"   # measure a finished video again
 npm run videos -- list             # every video by kind (tidy: move Shorts into their long video's folder)
 npm run words -- "<video folder>"   # check the script before recording
+npm run visuals -- "<video folder>" # check pictures and clips before rendering
 ```
 
 The words check finds places without a source, sentences copied from the channel's other videos, figures that are not in `research.md` and worn-out phrases. In `New video` and `New script` both run by themselves. Neither can judge pronunciation, tone or whether a joke works: you still watch the video before approving it. Parts adapted from [Vidbucks](https://github.com/eynalliomer/vidbucks) (MIT).

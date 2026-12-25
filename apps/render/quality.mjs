@@ -3,7 +3,6 @@
 // Writes output/check/report.md, report.json, scenes-N.png (one frame per scene) and hook.png (the first 2.5 seconds).
 // The ffmpeg that comes with Remotion is used, nothing has to be installed.
 // The idea of a measured gate and several of the checks come from Vidbucks (MIT, see THIRD_PARTY_NOTICES.md); the code is our own.
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,6 +228,9 @@ export async function checkVideo(videoDir, { draft = false, targetLoudness = DEF
   mkdirSync(outDir, { recursive: true });
   for (const old of readdirSync(outDir)) if (/^(scenes-\d+|hook)\.png$/.test(old)) rmSync(path.join(outDir, old));
 
+  // The end screen is quiet on purpose.
+  let endFrom = Infinity;
+  try { endFrom = JSON.parse(readFileSync(path.join(videoDir, 'output', 'treatment.json'), 'utf8')).endScreen?.from ?? Infinity; } catch { /* rendered before end screens */ }
   const findings = [];
   const add = (level, id, at, text) => findings.push({ level, id, ...(at === null ? {} : { at: Number(at.toFixed(2)) }), text });
   const info = await probe(file);
@@ -246,21 +248,19 @@ export async function checkVideo(videoDir, { draft = false, targetLoudness = DEF
   await eachFrame(file, { fps: SAMPLE_FPS, width: WIDTH, height: HEIGHT, pixelFormat: 'gray' }, (frame) => frames.push(Uint8Array.from(frame)));
   const picture = measureFrames(frames);
   for (const { start, end } of picture.black) add('FAIL', 'black', start, msg(`${(end - start).toFixed(1)} saniye siyah ekran.`, `Black picture for ${(end - start).toFixed(1)} seconds.`));
-  for (const { start, end } of picture.still) add('WARN', 'still', start, msg(`Görüntü ${(end - start).toFixed(1)} saniye hiç değişmiyor.`, `Nothing in the picture changes for ${(end - start).toFixed(1)} seconds.`));
+  for (const { start, end } of picture.still) if (start < endFrom - 1) add('WARN', 'still', start, msg(`Görüntü ${(end - start).toFixed(1)} saniye hiç değişmiyor.`, `Nothing in the picture changes for ${(end - start).toFixed(1)} seconds.`));
   if (picture.flashAt !== null) add('FAIL', 'flash', picture.flashAt, msg('Saniyede 3\'ten fazla parlama var (ışığa duyarlı izleyiciler için riskli).', 'More than 3 flashes in a second (a risk for photosensitive viewers).'));
   if (picture.hookChange < limits.hookStep) add('WARN', 'hook', 0, msg('İlk 2 saniyede görüntü neredeyse hiç hareket etmiyor.', 'The picture hardly moves in the first 2 seconds.'));
 
   // Rhythm and repeated pictures
   const times = existsSync(srtFile) ? readSceneTimes(readFileSync(srtFile, 'utf8')) : [];
   if (isMetronome(times)) add('WARN', 'rhythm', null, msg('Bütün sahneler neredeyse aynı uzunlukta; kurgu metronom gibi hissettirir.', 'All scenes are nearly the same length; the edit feels like a metronome.'));
-  const seen = new Map();
-  for (const [index, scene] of (plan.scenes ?? []).entries()) {
-    const visual = scene.visual ? path.resolve(videoDir, scene.visual) : null;
-    if (!visual || !existsSync(visual)) continue;
-    const id = String(scene.id ?? index + 1);
-    const hash = createHash('sha256').update(readFileSync(visual)).digest('hex');
-    if (seen.has(hash)) add('WARN', 'repeat', times[index]?.start ?? null, msg(`Sahne ${id}, sahne ${seen.get(hash)} ile aynı görseli kullanıyor.`, `Scene ${id} uses the same picture as scene ${seen.get(hash)}.`));
-    else seen.set(hash, id);
+  if (Array.isArray(plan.scenes)) {
+    const { checkVisuals } = await import('./visuals.mjs');
+    for (const { level, id, scene, text } of (await checkVisuals(videoDir)).findings) {
+      const index = plan.scenes.findIndex((item, at) => String(item.id ?? at + 1) === scene);
+      add(level, id, times[index]?.start ?? null, text);
+    }
   }
 
   // Writing in drawn clips
@@ -281,6 +281,7 @@ export async function checkVideo(videoDir, { draft = false, targetLoudness = DEF
     const starts = [...log.matchAll(/silence_start: (-?[\d.]+)/g)].map(([, value]) => Math.max(0, Number(value)));
     const ends = [...log.matchAll(/silence_end: ([\d.]+)/g)].map(([, value]) => Number(value));
     starts.forEach((start, index) => {
+      if (start >= endFrom - 1) return;
       const end = ends[index] ?? info.audio;
       add('WARN', 'silence', start, msg(`${(end - start).toFixed(1)} saniye sessizlik.`, `Silence for ${(end - start).toFixed(1)} seconds.`));
     });
@@ -327,6 +328,7 @@ export async function checkVideo(videoDir, { draft = false, targetLoudness = DEF
     '', `## ${msg('Bakılacak resimler', 'Pictures to look at')}`, '',
     `- hook.png: ${msg('ilk 2,5 saniye, yarım saniyede bir (soldan sağa)', 'the first 2.5 seconds, one every half second (left to right)')}`,
     ...sheets.map(({ file: name, first, last }) => `- ${name}: ${msg(`sahne ${first}-${last}, her sahnenin ortası`, `scenes ${first}-${last}, the middle of each`)} (${cell.columns} ${msg('sütun, soldan sağa, yukarıdan aşağı', 'columns, left to right, top to bottom')})`),
+    ...(existsSync(path.join(outDir, 'clips-1.png')) ? [`- clips-*.png: ${msg('her satır bir klip, baştan sona 8 kare (hangi satır hangi sahne: visuals.md)', 'every row is one clip, 8 frames from start to end (which row is which scene: visuals.md)')}`] : []),
     '', msg('Ölçülmeyenler: sesin tonu ve telaffuz, resmin anlatıma uyması, yazı hataları, mizah. Bunlara bakmak ve dinlemek gerekir.', 'Not measured: tone and pronunciation, whether a picture fits the words, typos, humour. Those need looking and listening.'), '',
   ];
   writeFileSync(path.join(outDir, 'report.md'), lines.join('\n'));

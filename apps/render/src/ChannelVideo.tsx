@@ -1,6 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import type { CaptionStyle, Grade, Motion, Music, Scene, Transition, VideoProps } from './types';
+import type { CaptionStyle, EndScreen, Grade, Motion, Music, Scene, Transition, VideoProps } from './types';
 import { packRegistry } from './packs/registry';
 
 /** Frames a scene takes to come in. The scene before it stays underneath for the same time. */
@@ -31,16 +31,38 @@ function motionStyle(motion: Motion, progress: number): React.CSSProperties {
   }
 }
 
-function Visual({ scene }: { scene: Scene }) {
+function SingleVisual({ file, motion, durationInFrames, playbackRate = 1 }: { file?: string; motion: Motion; durationInFrames: number; playbackRate?: number }) {
   const frame = useCurrentFrame();
-  const progress = Math.min(1, frame / Math.max(1, scene.durationInFrames));
-  if (!scene.visual) return <AbsoluteFill style={{ backgroundColor: '#10282f' }} />;
-  const style: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', ...motionStyle(scene.motion ?? 'zoom-in', progress) };
+  const progress = Math.min(1, frame / Math.max(1, durationInFrames));
+  if (!file) return <AbsoluteFill style={{ backgroundColor: '#10282f' }} />;
+  const style: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover', ...motionStyle(motion, progress) };
   return (
     <AbsoluteFill style={{ overflow: 'hidden', backgroundColor: '#000' }}>
-      {isVideo(scene.visual)
-        ? <OffthreadVideo src={staticFile(scene.visual)} muted style={style} />
-        : <Img src={staticFile(scene.visual)} style={style} />}
+      {isVideo(file)
+        ? <OffthreadVideo src={staticFile(file)} muted style={style} playbackRate={playbackRate} />
+        : <Img src={staticFile(file)} style={style} />}
+    </AbsoluteFill>
+  );
+}
+
+/** The picture of a scene, or its shots one after another under the same narration. */
+function Visual({ scene, overlap }: { scene: Scene; overlap: number }) {
+  if (!scene.shots?.length) return <SingleVisual file={scene.visual} motion={scene.motion ?? 'zoom-in'} durationInFrames={scene.durationInFrames} playbackRate={scene.playbackRate} />;
+  let cursor = 0;
+  return (
+    <AbsoluteFill style={{ overflow: 'hidden', backgroundColor: '#000' }}>
+      {scene.shots.map((shot, index) => {
+        const from = cursor;
+        cursor += shot.durationInFrames;
+        const length = shot.durationInFrames + (index < scene.shots!.length - 1 ? TRANSITION_FRAMES : overlap);
+        return (
+          <Sequence key={index} from={from} durationInFrames={length} layout="none">
+            <Enter transition={index === 0 ? 'cut' : shot.transition ?? 'fade'}>
+              <SingleVisual file={shot.visual} motion={shot.motion ?? scene.motion ?? 'zoom-in'} durationInFrames={length} playbackRate={shot.playbackRate} />
+            </Enter>
+          </Sequence>
+        );
+      })}
     </AbsoluteFill>
   );
 }
@@ -165,8 +187,32 @@ function TemplateLayer({ scene, available }: { scene: Scene; available: number }
   );
 }
 
-export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', grade = 'none' }: VideoProps) {
-  const total = scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
+/**
+ * Plain ground with an empty frame on the left (the next video) and a circle on the right (subscribe).
+ * YouTube Studio lays its own elements over them; nothing else in the picture asks for attention.
+ */
+function EndScreenView({ endScreen }: { endScreen: EndScreen }) {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const { bg, ink, accent, accent2 } = endScreen.colors;
+  const enter = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
+  const glide = (speed: number, phase: number) => Math.sin(frame * speed + phase);
+  const glow = (colour: string, x: number, y: number, size: number): React.CSSProperties => ({ position: 'absolute', left: width * x - size / 2, top: height * y - size / 2, width: size, height: size, borderRadius: '50%', background: `radial-gradient(circle, ${colour} 0%, transparent 68%)`, opacity: 0.34 });
+  const line = Math.max(3, width * 0.0022);
+  return (
+    <AbsoluteFill style={{ backgroundColor: bg, opacity: enter, overflow: 'hidden' }}>
+      <div style={glow(accent, 0.2 + glide(0.022, 0) * 0.16, 0.85 + glide(0.017, 1) * 0.14, width * 0.8)} />
+      <div style={glow(accent2, 0.85 + glide(0.019, 2) * 0.14, 0.15 + glide(0.024, 3) * 0.16, width * 0.7)} />
+      {endScreen.text && <div style={{ position: 'absolute', left: width * 0.07, right: width * 0.07, top: height * 0.09, fontFamily: 'Arial, Helvetica, sans-serif', fontWeight: 700, fontSize: height * 0.058, lineHeight: 1.2, color: ink }}>{endScreen.text}</div>}
+      <div style={{ position: 'absolute', left: width * 0.07, top: height * 0.3, width: width * 0.5, height: width * 0.5 * 9 / 16, border: `${line}px solid ${ink}`, borderRadius: height * 0.018, opacity: 0.55, boxSizing: 'border-box' }} />
+      <div style={{ position: 'absolute', left: width * 0.69, top: height * 0.38, width: height * 0.34, height: height * 0.34, border: `${line}px solid ${ink}`, borderRadius: '50%', opacity: 0.55, boxSizing: 'border-box' }} />
+    </AbsoluteFill>
+  );
+}
+
+export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', grade = 'none', endScreen }: VideoProps) {
+  const spoken = scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
+  const total = spoken + (endScreen?.durationInFrames ?? 0);
   let start = 0;
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
@@ -175,12 +221,12 @@ export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', gr
           const from = start;
           start += scene.durationInFrames;
           // The scene stays a little longer under the next one so slides and wipes have something to cover.
-          const overlap = index < scenes.length - 1 ? TRANSITION_FRAMES : 0;
+          const overlap = index < scenes.length - 1 || endScreen ? TRANSITION_FRAMES : 0;
           return (
             <Sequence key={scene.id} from={from} durationInFrames={scene.durationInFrames + overlap} name={`Scene ${scene.id}`} layout="none">
               <AbsoluteFill>
                 <Enter transition={scene.transition ?? (index === 0 ? 'cut' : 'fade')}>
-                  <Visual scene={scene} />
+                  <Visual scene={scene} overlap={overlap} />
                   <TemplateLayer scene={scene} available={scene.durationInFrames + overlap} />
                 </Enter>
               </AbsoluteFill>
@@ -202,6 +248,7 @@ export function ChannelVideo({ scenes, music, captions, captionStyle = 'box', gr
           </Sequence>
         );
       })}
+      {endScreen && <Sequence from={spoken} durationInFrames={endScreen.durationInFrames} name="End screen"><EndScreenView endScreen={endScreen} /></Sequence>}
       {music && <BackgroundMusic music={music} total={total} />}
     </AbsoluteFill>
   );

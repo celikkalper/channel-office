@@ -187,12 +187,15 @@ npm run reference -- study "<link ya da dosya>" "workspace/channels/<kanal>"
 
 ## Kalite denetimleri
 
-Her render kendini ölçer ve video klasöründe `output/check/` içine yazar: bir rapor (siyah ekran, hiçbir şeyin değişmediği yerler, parlamalar, sessizlik, ses seviyesi, tekrar eden görseller, eşit uzunlukta sahneler) ve her sahnenin ve açılışın resimleri. Kalite denetçisi raporu okur ve resimlere bakar. Ses -14 LUFS seviyesine getirilir (`workspace/office.config.json` içinde `"render": { "loudness": -16 }` değiştirir, `false` kapatır).
+Bir videoda her görsel ve klip bir kez kullanılır; klipler başa sarılmaz, ters oynatılmaz. Son render bunu bulursa durur. Uzun bir sahne birden çok çekim (`shots`) alır. Uzun videoların sonuna 12 saniyelik bitiş ekranı eklenir (`scenes.json` içinde `"endScreen": { "text": "...", "seconds": 12 }` ya da `false`); üstündeki video ve abone ol öğeleri YouTube Studio'da yerleştirilir.
+
+Her render kendini ölçer ve video klasöründe `output/check/` içine yazar: bir rapor (siyah ekran, hiçbir şeyin değişmediği yerler, parlamalar, sessizlik, ses seviyesi, tekrar eden, başa saran ya da ters oynayan görseller, eşit uzunlukta sahneler) ve her sahnenin ve açılışın resimleri. Kalite denetçisi raporu okur ve resimlere bakar. Ses -14 LUFS seviyesine getirilir (`workspace/office.config.json` içinde `"render": { "loudness": -16 }` değiştirir, `false` kapatır).
 
 ```bash
 npm run check -- "<video klasörü>"   # bitmiş videoyu yeniden ölç
 npm run videos -- list             # bütün videolar, türüne göre (tidy: kısaları uzun videolarının klasörüne taşır)
 npm run words -- "<video klasörü>"   # seslendirmeden önce senaryoyu denetle
+npm run visuals -- "<video klasörü>" # renderdan önce görselleri ve klipleri denetle
 ```
 
 Metin denetimi kaynağı olmayan yerleri, kanalın başka videolarından kopyalanmış cümleleri, `research.md` içinde olmayan sayıları ve kalıp ifadeleri bulur. `Yeni video` ve `Yeni senaryo` akışlarında ikisi de kendiliğinden çalışır. Telaffuzu, ses tonunu ya da bir esprinin tutup tutmadığını ölçemezler: onaylamadan önce videoyu yine sen izlersin. Bir kısmı [Vidbucks](https://github.com/eynalliomer/vidbucks) projesinden (MIT) uyarlandı.

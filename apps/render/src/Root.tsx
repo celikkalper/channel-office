@@ -33,7 +33,7 @@ export function Root() {
       height={1080}
       durationInFrames={90}
       calculateMetadata={({ props }) => ({
-        durationInFrames: Math.max(1, props.scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0)),
+        durationInFrames: Math.max(1, props.scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0) + (props.endScreen?.durationInFrames ?? 0)),
         width: Number(props.width ?? 1920),
         height: Number(props.height ?? 1080),
       })}

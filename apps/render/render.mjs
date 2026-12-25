@@ -2,6 +2,7 @@
 //   --draft     half size, faster encoding, written as output/video-draft.mp4 (for checking; the final render is done once at the end)
 //   --gpu       the graphics card draws the frames and encodes the video (faster where it works; try it once; or "render": { "gpu": true } in office.config.json)
 //   --fast      normal priority (the computer is slower to use meanwhile, the render a little faster)
+//   --allow-visuals  final render although the check of the visuals failed (only when the user wants it so)
 //   --no-cache  rebuild the Remotion bundle even if the code did not change
 // Reads scenes.json (and sound.json, if the sound designer wrote one) in the video folder;
 // joins visuals, voice, music and effects into output/video.mp4 and output/captions.srt.
@@ -19,7 +20,9 @@ import { readPorts } from '../server/src/ports.js';
 import { putInPlace } from './putInPlace.mjs';
 import { waitForTurn } from './renderQueue.mjs';
 import { checkVideo, DEFAULT_LOUDNESS, normalizeLoudness } from './quality.mjs';
-import { resolveTreatment } from './treatment.mjs';
+import { endScreenSeconds, shareTime, shotsOf } from './shots.mjs';
+import { MOTIONS, resolveTreatment } from './treatment.mjs';
+import { checkVisuals } from './visuals.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -61,6 +64,15 @@ await waitForTurn(path.join(here, '.cache', 'render.lock'), videoLabel, { onWait
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
 const plan = JSON.parse(readFileSync(path.join(videoDir, 'scenes.json'), 'utf8'));
 const fps = 30;
+// Repeated, looped or reversed pictures are found before the long part of the work. A draft is made all the same, to be looked at.
+report({ phase: 'bundle', percent: 0 });
+const visualCheck = await checkVisuals(videoDir);
+for (const { level, id, text } of visualCheck.findings) console.log(`  ${level} [${id}] ${text}`);
+if (visualCheck.verdict === 'FAIL' && !draft && !args.includes('--allow-visuals')) {
+  const message = msg('Son render başlamadı: görsellerde tekrar, başa sarma, ters oynatma ya da eksik çekim var. Ayrıntı: output/check/visuals.md', 'The final render did not start: visuals are repeated, looped, reversed or missing. See output/check/visuals.md');
+  await report({ phase: 'failed', percent: 0, message });
+  fail(message);
+}
 // The generated template registry must exist for the bundle to compile (an empty one when no pack is enabled).
 const generatedRegistry = path.join(here, 'src', 'packs', 'registry.generated.ts');
 if (!existsSync(generatedRegistry)) {
@@ -133,20 +145,40 @@ for (const [index, scene] of (plan.scenes ?? []).entries()) {
     from: Math.max(0, Math.round((Number(scene.template.at) || 0) * fps)),
     ...(Number(scene.template.seconds) > 0 ? { durationInFrames: Math.round(Number(scene.template.seconds) * fps) } : {}),
   } : undefined;
-  scenes.push({ id, visual: stage(scene.visual), audio: stage(scene.audio), text: scene.text, durationInFrames, motion: look.motion, transition: look.transition, ...(template ? { template } : {}), ...(sfx.length ? { sfx } : {}) });
+  // One picture or several shots share the narration; a clip may play a little slower, never twice and never backwards.
+  const sources = shotsOf(scene);
+  const clips = await Promise.all(sources.map(async ({ visual }) => (/\.(mp4|mov|webm|m4v)$/i.test(visual) && existsSync(path.resolve(videoDir, visual)) ? durationOf(visual) : 0)));
+  const shared = shareTime(sources.map(({ seconds: wanted }, at) => ({ seconds: Number(wanted) || 0, clip: clips[at] })), seconds).shots;
+  let used = 0;
+  const shots = sources.length > 1 ? sources.map((shot, at) => {
+    const length = at === sources.length - 1 ? durationInFrames - used : Math.round(shared[at].seconds * fps);
+    used += length;
+    const motion = MOTIONS.includes(shot.motion) ? shot.motion : clips[at] ? 'still' : at === 0 ? look.motion : treatment.motionSet[(index + at) % treatment.motionSet.length];
+    return { visual: stage(shot.visual), durationInFrames: Math.max(1, length), motion, playbackRate: shared[at].rate, ...(shot.transition ? { transition: shot.transition } : {}) };
+  }) : undefined;
+  scenes.push({ id, visual: stage(sources[0]?.visual), ...(shots ? { shots } : shared[0]?.rate < 1 ? { playbackRate: shared[0].rate } : {}), audio: stage(scene.audio), text: scene.text, durationInFrames, motion: look.motion, transition: look.transition, ...(template ? { template } : {}), ...(sfx.length ? { sfx } : {}) });
 }
 if (!scenes.length) fail('scenes.json has no scenes.');
+const spokenFrames = scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0);
+const endSeconds = endScreenSeconds(plan, spokenFrames / fps);
+const endColors = () => {
+  for (let dir = videoDir; dir !== path.dirname(dir) && path.basename(dir) !== 'channels'; dir = path.dirname(dir)) {
+    try { const { roles } = JSON.parse(readFileSync(path.join(dir, 'palette.json'), 'utf8')); if (roles?.bg && roles.ink) return { bg: roles.bg, ink: roles.ink, accent: roles.accent ?? roles.ink, accent2: roles.accent2 ?? roles.accent ?? roles.ink }; } catch { /* no palette here */ }
+  }
+  return { bg: '#10282f', ink: '#ffffff', accent: '#2f6f7e', accent2: '#b5651d' };
+};
+const endScreen = endSeconds ? { durationInFrames: Math.round(endSeconds * fps), ...(plan.endScreen?.text ? { text: String(plan.endScreen.text).slice(0, 90) } : {}), colors: endColors() } : undefined;
 
 const music = musicSpec?.file ? {
   src: stage(musicSpec.file), volume: level(musicSpec.volume, 0.15),
   fadeInFrames: Math.round((Number(musicSpec.fadeIn) || 1.5) * fps), fadeOutFrames: Math.round((Number(musicSpec.fadeOut) || 3) * fps),
 } : undefined;
-const inputProps = { scenes, ...(music ? { music } : {}), captions: plan.burnCaptions !== false, captionStyle: treatment.captionStyle, grade: treatment.grade, ...size };
+const inputProps = { scenes, ...(music ? { music } : {}), captions: plan.burnCaptions !== false, captionStyle: treatment.captionStyle, grade: treatment.grade, ...(endScreen ? { endScreen } : {}), ...size };
 // What was picked is written down, so the next video's planning can avoid repeating it.
 const outputDirEarly = path.join(videoDir, 'output');
 mkdirSync(outputDirEarly, { recursive: true });
-writeFileSync(path.join(outputDirEarly, 'treatment.json'), JSON.stringify({ captionStyle: treatment.captionStyle, grade: treatment.grade, motionSet: treatment.motionSet, transitionSet: treatment.transitionSet, scenes: scenes.map((scene) => ({ id: scene.id, motion: scene.motion, transition: scene.transition, template: scene.template?.id })) }, null, 2));
-console.log(`${scenes.length} scenes, ${(scenes.reduce((sum, scene) => sum + scene.durationInFrames, 0) / fps).toFixed(1)} seconds. Rendering...`);
+writeFileSync(path.join(outputDirEarly, 'treatment.json'), JSON.stringify({ captionStyle: treatment.captionStyle, grade: treatment.grade, motionSet: treatment.motionSet, transitionSet: treatment.transitionSet, ...(endScreen ? { endScreen: { from: spokenFrames / fps, seconds: endSeconds } } : {}), scenes: scenes.map((scene) => ({ id: scene.id, motion: scene.motion, transition: scene.transition, template: scene.template?.id })) }, null, 2));
+console.log(`${scenes.length} scenes, ${(spokenFrames / fps).toFixed(1)} seconds${endScreen ? ` and an end screen of ${endSeconds} seconds from ${clock(spokenFrames / fps)}` : ''}. Rendering...`);
 
 // Render settings from workspace/office.config.json: { "render": { "cores": 4, "gpu": true, "priority": "low" } }.
 // By default half of the cores are used and the render runs at low priority, so the computer stays usable:
