@@ -11,6 +11,7 @@ import { OfficeHub } from './officeHub.js';
 import { openFiles } from './publicFiles.js';
 import { createOfficeServer } from './server.js';
 import { createUpdateCheck } from './updates.js';
+import { createVersionStore } from './versions.js';
 import { refreshAll } from './youtubeStatus.js';
 
 const { version } = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
@@ -60,7 +61,9 @@ const everyTwoMinutes = () => {
   try { notesToCompare = autoSync(projectRoot)?.toCompare ?? []; } catch (error) { console.error(`Notes were not synced: ${error.message}`); }
 };
 
-const server = createOfficeServer(hub, { news: () => ({ newVersion: updates.newer(), notesToCompare }), phone });
+const versions = createVersionStore();
+const cleanVersions = () => versions.clean().then((freed) => { if (freed > 1e6) console.log(`Old restore points removed: ${(freed / 1e9).toFixed(1)} GB`); }).catch((error) => console.error(`Restore points were not cleaned: ${error.message}`));
+const server = createOfficeServer(hub, { versions, news: () => ({ newVersion: updates.newer(), notesToCompare }), phone });
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') console.error(`The office server already seems to be running (port ${serverPort}).`);
   else console.error(error);
@@ -73,4 +76,6 @@ server.listen(serverPort, '127.0.0.1', () => {
   void postToInstagram();
   setInterval(postToInstagram, 60_000);
   setInterval(askPhone, 30_000);
+  setTimeout(cleanVersions, 60_000);
+  setInterval(cleanVersions, 24 * 3_600_000);
 });

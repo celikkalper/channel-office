@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from './config.js';
 import { isVideoFolder, platformFolders } from './videoFolders.js';
@@ -9,7 +9,12 @@ import { isVideoFolder, platformFolders } from './videoFolders.js';
  * Each point lists every file with its content hash; contents are stored once in objects/, so
  * unchanged videos and images take no extra space. Restoring first saves the current state,
  * so a restore can itself be undone, and files that did not exist at the point are moved aside, never deleted.
+ * Finished renders are left out: they are by far the largest files and `npm run render` makes them again without credits.
  */
+const HUGE = 200 * 1024 * 1024;
+const isRender = (name, size) => size > HUGE || /(^|\/)output\/video[^/]*\.mp4$/i.test(name);
+const DAY = 86_400_000;
+
 export function createVersionStore({
   channelsDir = path.join(projectRoot, 'workspace', 'channels'),
   dir = path.join(projectRoot, 'workspace', '.versions'),
@@ -49,7 +54,7 @@ export function createVersionStore({
         if (entry.name.startsWith('.') || (own && current === root && entry.isDirectory() && platformFolders.includes(entry.name))) continue;
         const full = path.join(current, entry.name);
         if (entry.isDirectory()) visit(full);
-        else if (entry.isFile() && !outside.includes(entry.name)) files.push(full);
+        else if (entry.isFile() && !outside.includes(entry.name) && !isRender(path.relative(channelsDir, full).split(path.sep).join('/'), statSync(full).size)) files.push(full);
       }
     };
     visit(root);
@@ -70,7 +75,11 @@ export function createVersionStore({
     return { hash: digest, size };
   }
 
-  async function save(folder, { label = '', stageId = null, jobTitle = null, reason = 'stage' } = {}) {
+  // One after the other, so that cleaning never removes what a point being saved is about to name.
+  let turn = Promise.resolve();
+  const inTurn = (work) => { const next = turn.then(work); turn = next.catch(() => {}); return next; };
+
+  async function savePoint(folder, { label = '', stageId = null, jobTitle = null, reason = 'stage' } = {}) {
     const root = resolveFolder(folder);
     if (!root) return null;
     mkdirSync(objects, { recursive: true });
@@ -111,13 +120,40 @@ export function createVersionStore({
       .sort((a, b) => b.at - a.at);
   }
 
-  async function restore(id) {
+  /** Removes renders kept by older versions, points older than `days` (the newest of every folder stays) and contents no point names. Returns the bytes freed. */
+  function cleanUp({ days = 30 } = {}) {
+    if (!existsSync(points) || !existsSync(objects)) return 0;
+    const names = readdirSync(points).filter((name) => name.endsWith('.json'));
+    const all = names.map((name) => readPoint(name.slice(0, -5)));
+    // A point that cannot be read could still need its contents: then nothing is removed.
+    if (all.some((point) => !point?.files)) return 0;
+    const seen = new Set();
+    const used = new Set();
+    for (const point of all.sort((a, b) => b.at - a.at)) {
+      const file = path.join(points, `${point.id}.json`);
+      const newest = !seen.has(point.folder);
+      seen.add(point.folder);
+      if (!newest && point.at < now() - days * DAY) { rmSync(file); continue; }
+      const kept = Object.entries(point.files).filter(([name, { size }]) => !isRender(`${point.folder}/${name}`, size));
+      if (kept.length < Object.keys(point.files).length) writeFileSync(file, JSON.stringify({ ...point, files: Object.fromEntries(kept) }));
+      for (const [, { hash }] of kept) used.add(hash);
+    }
+    let freed = 0;
+    for (const name of readdirSync(objects)) {
+      if (used.has(name) || !/^[0-9a-f]{64}$/.test(name)) continue;
+      const file = path.join(objects, name);
+      try { const { size } = statSync(file); rmSync(file); freed += size; } catch { /* in use: next time */ }
+    }
+    return freed;
+  }
+
+  async function restorePoint(id) {
     const point = readPoint(id);
     if (!point) return null;
     const root = path.join(channelsDir, point.folder);
     if (!root.startsWith(channelsDir + path.sep)) return null;
     mkdirSync(root, { recursive: true });
-    const backup = await save(point.folder, { label: point.label, stageId: point.stageId, jobTitle: point.jobTitle, reason: 'beforeRestore' });
+    const backup = await savePoint(point.folder, { label: point.label, stageId: point.stageId, jobTitle: point.jobTitle, reason: 'beforeRestore' });
     const aside = path.join(dir, 'moved-aside', String(now()));
     for (const file of walk(root)) {
       const name = path.relative(root, file).split(path.sep).join('/');
@@ -129,7 +165,7 @@ export function createVersionStore({
     for (const [name, { hash }] of Object.entries(point.files)) {
       const target = path.resolve(root, name);
       if (!target.startsWith(root + path.sep) || outside.includes(path.basename(name))) continue;
-      if (backup?.files[name]?.hash === hash) continue;
+      if (backup?.files[name]?.hash === hash || !existsSync(path.join(objects, hash))) continue;
       mkdirSync(path.dirname(target), { recursive: true });
       copyFileSync(path.join(objects, hash), target);
     }
@@ -137,5 +173,5 @@ export function createVersionStore({
     return { restored: point, backup };
   }
 
-  return { save, list, restore, resolveFolder, folderOf: (id) => readPoint(id)?.folder ?? null };
+  return { save: (...args) => inTurn(() => savePoint(...args)), restore: (id) => inTurn(() => restorePoint(id)), clean: (options) => inTurn(() => cleanUp(options)), list, resolveFolder, folderOf: (id) => readPoint(id)?.folder ?? null };
 }

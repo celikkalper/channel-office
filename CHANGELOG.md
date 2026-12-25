@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.21.1
+
+- **Restore points no longer fill the disk:** the office kept a copy of every rendered video at every stage and never cleaned up (tens of GB after a week). Rendered videos and files over 200 MB are not copied any more; going back leaves them where they are, and a new render costs no credits.
+- One minute after the office opens, and once a day, it removes such copies made by older versions, points older than 30 days (the newest of every folder stays) and contents no point needs. Your videos in `workspace/channels/` are not touched.
+
 ## 1.21.0
 
 - **The office posts to Instagram by itself:** Reels, carousels, single pictures and stories, through Meta's official interface and your own free Meta app. Say `Connect Instagram`; the setup is described step by step in `docs/instagram-setup.md`. Every channel has its own connection, and the access token is pasted on a page on your own computer, never in the chat.

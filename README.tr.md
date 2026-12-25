@@ -234,7 +234,7 @@ Görsel yönetmen her video için küçük bir proje yazar, kontrol eder ve klib
 
 ## Sürüm noktaları
 
-Her aşama başlarken ofis iş klasörünü kaydeder (yalnızca değişen dosyalar yer kaplar). İş çubuğundaki **Sürümler** düğmesinden ya da Claude'a `Geri al` diyerek herhangi bir aşamanın başına dönersin. Önce şimdiki hâl kaydedilir, yani geri almak da geri alınabilir.
+Her aşama başlarken ofis iş klasörünü kaydeder (yalnızca değişen dosyalar yer kaplar). İş çubuğundaki **Sürümler** düğmesinden ya da Claude'a `Geri al` diyerek herhangi bir aşamanın başına dönersin. Önce şimdiki hâl kaydedilir, yani geri almak da geri alınabilir. Render edilmiş videolar ve 200 MB üstü dosyalar kopyalanmaz (geri dönünce yeniden render alınır); 30 günden eski kayıtlar silinir, her klasörün en yenisi kalır.
 
 ## Nasıl çalışır
 

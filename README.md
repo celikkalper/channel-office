@@ -234,7 +234,7 @@ The visual director writes a small project for each video, checks it and builds 
 
 ## Restore points
 
-Whenever a stage starts, the office saves the job folder (only changed files take extra space). Open **Versions** on the job bar, or tell Claude `Go back`, to return to the start of any stage. The current state is saved first, so going back can be undone too.
+Whenever a stage starts, the office saves the job folder (only changed files take extra space). Open **Versions** on the job bar, or tell Claude `Go back`, to return to the start of any stage. The current state is saved first, so going back can be undone too. Rendered videos and files over 200 MB are not copied (render again after going back), and points older than 30 days are removed, except the newest of each folder.
 
 ## How it works
 
