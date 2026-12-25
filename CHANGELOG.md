@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Instagram texts: at most 5 hashtags (Instagram's limit) and a reminder to switch on the AI label for realistic AI pictures, clips and voices.
+
 ## 1.19.0
 
 - **Calendar, videos uploaded by hand:** a video you uploaded in YouTube Studio no longer stays an idea. For a connected channel the office reads the channel's 50 newest uploads and recognises planned ideas and finished videos by their title (capitals, signs and hashtags do not matter), with their real date, state and views.
