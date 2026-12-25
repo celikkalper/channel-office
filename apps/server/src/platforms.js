@@ -8,12 +8,12 @@ export const platformNames = { claude: 'Claude', gemini: 'Gemini CLI', antigravi
 
 /**
  * Model choices per tool. Claude Code takes haiku / sonnet / opus; Antigravity subagents take the tiers
- * inherit / flash / pro; Gemini CLI takes a model name, so flash and pro are written as the "latest" names.
+ * inherit / flash / pro and no model names ("session" is their inherit, "inherit" is the office's default); Gemini CLI takes a model name, so flash and pro are written as the "latest" names.
  */
 export const platformModels = {
   claude: ['inherit', 'haiku', 'sonnet', 'opus'],
   gemini: ['inherit', 'flash', 'pro'],
-  antigravity: ['inherit', 'flash', 'pro'],
+  antigravity: ['inherit', 'session', 'flash', 'pro'],
   codex: ['inherit', 'fast', 'strong'],
 };
 /** Codex agents name a model. These are examples from OpenAI's documentation; change them with `codexModels` in workspace/office.config.json. */
@@ -36,7 +36,7 @@ const agentNameById = Object.fromEntries(Object.entries(agentIdByName).map(([nam
 
 /** The `model:` value to write into an agent file of the tool, or null when the tool takes none (Claude Code). */
 export function modelFileValue(platform, model, codexModels = {}) {
-  if (platform === 'antigravity') return model;
+  if (platform === 'antigravity') return model === 'session' ? 'inherit' : model;
   if (platform === 'codex') return { ...codexModelDefaults, ...codexModels }[model] ?? 'inherit';
   if (platform === 'gemini') return geminiModelNames[model] ?? 'inherit';
   return null;

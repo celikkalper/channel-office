@@ -228,7 +228,7 @@ test('model choices follow the tool in use and each tool keeps its own', () => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'agents-')), 'agent-settings.json');
   updateAgentSettings('scriptwriter', { model: 'opus' }, file, 'claude');
   const anti = readAgentSettings(file, 'antigravity');
-  assert.deepEqual(anti.scriptwriter.models, ['inherit', 'flash', 'pro']);
+  assert.deepEqual(anti.scriptwriter.models, ['inherit', 'session', 'flash', 'pro']);
   assert.equal(anti.scriptwriter.model, 'inherit');
   assert.equal(anti.scriptwriter.defaultModel, 'inherit');
   assert.equal(anti.voiceArtist.defaultModel, 'flash');
@@ -257,7 +257,9 @@ test('the tool in use is found from its hooks and the choice is written into the
   await fetch(`${base}/hooks`, { method: 'POST', headers: json, body: JSON.stringify({ hookEventName: 'PreToolUse', toolCall: { name: 'other', args: {} } }) });
   assert.equal(JSON.parse(readFileSync(configFile, 'utf8')).platform, 'antigravity');
   const settings = await (await fetch(`${base}/agents/settings`)).json();
-  assert.deepEqual(settings.scriptwriter.models, ['inherit', 'flash', 'pro']);
+  assert.deepEqual(settings.scriptwriter.models, ['inherit', 'session', 'flash', 'pro']);
+  await fetch(`${base}/agents/scriptwriter/settings`, { method: 'POST', headers: json, body: JSON.stringify({ model: 'session' }) });
+  assert.match(readFileSync(agentFile, 'utf8'), /^model: inherit$/m);
   await fetch(`${base}/agents/scriptwriter/settings`, { method: 'POST', headers: json, body: JSON.stringify({ model: 'pro' }) });
   assert.match(readFileSync(agentFile, 'utf8'), /^model: pro$/m);
   assert.doesNotMatch(readFileSync(agentFile, 'utf8'), /^model: inherit$/m);

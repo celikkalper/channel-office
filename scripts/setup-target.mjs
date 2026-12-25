@@ -59,7 +59,7 @@ export function convertAgent(text, target, chosenModel = 'inherit', codexModels 
     lines.push('max_turns: 60', 'timeout_mins: 30');
   } else {
     // Antigravity: default tools; the model tier is the one chosen on the office screen (light jobs: flash, the rest: the session's model).
-    lines.push(`model: ${chosenModel}`);
+    lines.push(`model: ${chosenModel === 'session' ? 'inherit' : chosenModel}`);
     if (/Bash/.test(tools ?? 'Bash')) lines.push('commandExecutionPolicy: auto');
   }
   lines.push('---', '');
@@ -82,7 +82,7 @@ function instructions() {
     '',
     '- **Agents in Gemini CLI:** installed as `.gemini/agents/*.md`. Where CLAUDE.md says "the Agent tool", call the tool with the agent\'s name (for example `scriptwriter`) and give it the whole brief. The office screen sees agents start and finish by itself.',
     '- **Agents in Antigravity:** installed as `.agents/agents/*.md`. Where CLAUDE.md says "the Agent tool", use `invoke_subagent` with the agent\'s name and the whole brief. Subagents run in the background: wait for each report before the next stage. When a report comes back, call `office_agent_status` (state `finished`, with the report) so the office screen shows it; call it with state `started` too if the screen does not show the agent working.',
-    '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md and never pass a `model` when you start an agent. Each agent uses the model in its own file (a Flash or Pro tier, or the session\'s model); the "Agent settings" model choice on the office screen is written into those files by the office and shows this tool\'s model names.',
+    '- **Models:** ignore Haiku / Sonnet / Opus in CLAUDE.md and never pass a `model` when you start an agent. Each agent uses the model in its own file (a Flash or Pro tier, or the session\'s model); the "Agent settings" model choice on the office screen is written into those files by the office and shows this tool\'s model names. In Antigravity the named models (Gemini Neon, Carbon, Helium, Hydrogen) can only be picked by the user in the chat\'s model selector, never written into an agent file.',
     '- **Office tools:** the `office` MCP server is the same: `office_start_job`, `office_enter_stage`, approvals, versions and the rest work exactly as CLAUDE.md says.',
     '- **Approvals:** `office_wait_approval` comes back with WAITING every 45 seconds; call it again as often as needed. If your turn ends first, tell the user to decide on the screen and then write "continue" / "devam" here, and call `office_wait_approval` first when they do.',
     '- **Providers:** ai33, Flow, Canva, ElevenLabs, Higgsfield, Topview, vidIQ and NexLev are used only if their MCP servers are added to this tool too. If one is missing, say which and how to add it, and offer the "manual" option.',

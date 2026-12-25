@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.21.3
+
+- **Antigravity's current models:** the agent settings now say where Gemini Neon, Carbon, Helium and Hydrogen are chosen (in the chat's model selector; Antigravity's agent files take only the session's model, `flash` or `pro`) and which one we suggest for each agent.
+- In Antigravity the light agents (voice, sound, edit, publish planning, comments) can now also be set to the session's model.
+
 ## 1.21.2
 
 - **The office stays open when Antigravity opens it (Windows):** Antigravity ends everything a command started as soon as the command is done, so "The office is open" was followed by a closed office. On Windows the office is now started by Windows itself, apart from the program that asked for it; if that is not possible, it starts as before.

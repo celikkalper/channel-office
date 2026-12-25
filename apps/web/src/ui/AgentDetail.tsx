@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { suggestedAntigravityModel } from '../domain/antigravityModels';
 import { loadAgentSettings, saveAgentSettings, type AgentModel, type AgentSettings, type Platform } from '../live/liveConnection';
 import { getAgent, getDepartment } from '../domain/catalog';
 import type { AgentState } from '../domain/officeState';
@@ -27,13 +28,13 @@ function AgentSettingsForm({ id, officePlatform }: { id: AgentId; officePlatform
   const change = (patch: Partial<AgentSettings>) => { setSaved(false); setSettings({ ...settings, ...patch }); };
   const platform: Platform = settings.platform ?? 'claude';
   const models: AgentModel[] = settings.models ?? ['inherit', 'haiku', 'sonnet', 'opus'];
-  const shortName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', flash: platform === 'antigravity' ? s.agentTierFast : 'Gemini Flash', pro: platform === 'antigravity' ? s.agentTierStrong : 'Gemini Pro', fast: s.agentCodexFast, strong: s.agentCodexStrong };
-  const longName: Record<AgentModel, string> = { inherit: s.agentModelSession, haiku: s.agentModelHaiku, sonnet: s.agentModelSonnet, opus: s.agentModelOpus, flash: platform === 'antigravity' ? s.agentTierFast : s.agentModelFlash, pro: platform === 'antigravity' ? s.agentTierStrong : s.agentModelPro, fast: s.agentCodexFast, strong: s.agentCodexStrong };
+  const shortName: Record<AgentModel, string> = { inherit: s.agentModelSession, session: s.agentModelSession, haiku: 'Haiku', sonnet: 'Sonnet', opus: 'Opus', flash: platform === 'antigravity' ? s.agentTierFast : 'Gemini Flash', pro: platform === 'antigravity' ? s.agentTierStrong : 'Gemini Pro', fast: s.agentCodexFast, strong: s.agentCodexStrong };
+  const longName: Record<AgentModel, string> = { inherit: s.agentModelSession, session: s.agentTierSession, haiku: s.agentModelHaiku, sonnet: s.agentModelSonnet, opus: s.agentModelOpus, flash: platform === 'antigravity' ? s.agentTierFast : s.agentModelFlash, pro: platform === 'antigravity' ? s.agentTierStrong : s.agentModelPro, fast: s.agentCodexFast, strong: s.agentCodexStrong };
   return (
     <form className="my-4 grid gap-2.5 rounded-lg border bg-card p-3 text-[13px]" onSubmit={(event) => { event.preventDefault(); saveAgentSettings(id, settings).then(() => setSaved(true)).catch(() => setFailed(true)); }}>
       <h3 className="text-[15px] font-semibold">{s.agentSettings}</h3>
       <Hint className="mt-0">{s.agentSettingsHelp(platformNames[platform])}</Hint>
-      {platform === 'antigravity' && <Hint className="mt-0">{s.agentTierHint}</Hint>}
+      {platform === 'antigravity' && <><Hint className="mt-0">{s.agentTierHint}</Hint><p className="font-medium">{s.agentTierSuggested(suggestedAntigravityModel(id))}</p></>}
       {platform === 'codex' && <Hint className="mt-0">{s.agentCodexHint}</Hint>}
       <label className="flex items-center gap-2"><Checkbox checked={settings.enabled} onCheckedChange={(on) => change({ enabled: on === true })} /> {s.agentEnabled}</label>
       <label className="grid gap-1.5">{s.agentModel}

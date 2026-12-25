@@ -65,3 +65,10 @@ test('Codex: a subagent start shows the agent on screen and its stop finishes it
   assert.equal(finished[0].type, 'agent.finished');
   assert.equal(finished[0].agentId, 'factChecker');
 });
+
+test('Antigravity agent files never get a model name of the office', async () => {
+  const { convertAgent } = await import('../../../scripts/setup-target.mjs');
+  const text = '---\nname: editor\ndescription: x\nmodel: haiku\n---\nBody\n';
+  assert.match(convertAgent(text, 'antigravity', 'session'), /^model: inherit$/m);
+  assert.match(convertAgent(text, 'antigravity', 'flash'), /^model: flash$/m);
+});
