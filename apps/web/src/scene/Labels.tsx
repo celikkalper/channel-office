@@ -30,7 +30,10 @@ export function LabelProjector({ layer }: { layer: RefObject<HTMLDivElement | nu
       element.style.visibility = visible ? 'visible' : 'hidden';
       const margin = element.offsetWidth / 2 + 6;
       const x = Math.min(Math.max((point.x * 0.5 + 0.5) * size.width, margin), size.width - margin);
-      element.style.transform = `translate(${x.toFixed(1)}px, ${((0.5 - point.y * 0.5) * size.height).toFixed(1)}px) translate(-50%, -50%)`;
+      // The same above and below: the stage panel would cut a label at the lower edge.
+      const high = element.offsetHeight / 2 + 8;
+      const y = Math.min(Math.max((0.5 - point.y * 0.5) * size.height, high), size.height - high);
+      element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
     }
   });
   return null;

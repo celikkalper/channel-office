@@ -2,6 +2,10 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.23.1
+
+- The name of a department at the lower or upper edge of the 3D office ("Social media") is no longer cut off, also when the bar above the stages grows.
+
 ## 1.23.0
 
 - **The bar above the stages says what is happening right now:** the agent at work and its task, the stage the main chat is in, the render, or the card that waits for you. A finished render no longer stays there when the job has gone on.
