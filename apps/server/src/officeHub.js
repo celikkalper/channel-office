@@ -5,6 +5,7 @@ import { projectRoot } from './config.js';
 import { OfficeStore } from './officeStore.js';
 import { platformIds } from './platforms.js';
 import { noteAlive, working } from './renderProgress.js';
+import { WorkHistory, durationsOf, progressOf } from './workProgress.js';
 import { isVideoFolder, platformFolders } from './videoFolders.js';
 
 const keepFinished = 6;
@@ -52,10 +53,12 @@ export class OfficeHub {
     this.sessions = new Map();
     this.pendingSessions = [];
     this.listeners = new Set();
+    this.history = new WorkHistory(dataDir ? path.join(dataDir, 'durations.json') : null);
     if (this.dir) {
       mkdirSync(this.dir, { recursive: true });
       this.adoptOldJob(path.join(dataDir, 'current-job.jsonl'));
       this.load();
+      this.history.seed(this.list().map((job) => job.store.events), path.join(projectRoot, 'workspace', 'channels'));
     }
     this.lobby = { id: lobbyId, store: lobby ?? new OfficeStore({ now }), platform: null, clientId: null };
     this.watch(this.lobby);
@@ -103,6 +106,9 @@ export class OfficeHub {
     job.store.subscribe((event) => {
       this.broadcast({ type: 'event', jobId: job.id, event });
       if (job.id !== lobbyId) for (const approval of leftBehind(event, job.store.pendingApprovals(), this.stages(job), (id) => job.store.isListening(id))) job.store.closeApproval(approval.id);
+      // One more measured piece of work for the next estimate.
+      if (['agent.finished', 'stage.entered', 'job.finished'].includes(event.type)) this.history.add(durationsOf(job.store.events).slice(durationsOf(job.store.events.slice(0, -1)).length));
+      if (event.type.startsWith('agent.st') || event.type === 'stage.entered') this.sweepProgress(job);
       if (event.folder || event.type.startsWith('approval.')) this.broadcast({ type: 'job', job: this.info(job) });
     });
   }
@@ -116,7 +122,7 @@ export class OfficeHub {
 
   info(job) {
     const folder = this.folder(job);
-    return { id: job.id, platform: job.platform ?? null, clientName: job.clientName ?? null, folder, channel: channelOf(folder), startedAt: job.startedAt ?? 0, connected: this.connected(job), ...this.hearing(job) };
+    return { id: job.id, platform: job.platform ?? null, clientName: job.clientName ?? null, folder, channel: channelOf(folder), startedAt: job.startedAt ?? 0, connected: this.connected(job), progress: job.progress ?? {}, ...this.hearing(job) };
   }
 
   /** Whether the chat waits for the open card, and whether it still has to hear a decision. */
@@ -131,6 +137,19 @@ export class OfficeHub {
       const state = JSON.stringify(this.hearing(job));
       if (job.hearing !== undefined && job.hearing !== state) this.broadcast({ type: 'job', job: this.info(job) });
       job.hearing = state;
+    }
+  }
+
+  /** How far the running work is; the screen is told when that changes. */
+  sweepProgress(...only) {
+    for (const job of only.length ? only : this.active()) {
+      if (job.id === lobbyId) continue;
+      const folder = this.folder(job);
+      let progress = {};
+      try { progress = progressOf(job.store.events, folder ? path.resolve(projectRoot, folder) : null, this.history); } catch { /* a file is being written: next time */ continue; }
+      if (JSON.stringify(progress) === JSON.stringify(job.progress ?? {})) continue;
+      job.progress = progress;
+      this.broadcast({ type: 'job', job: this.info(job) });
     }
   }
 

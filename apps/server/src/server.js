@@ -342,6 +342,7 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
     if ((origin && !allowedOrigins.has(origin)) || !request.url?.startsWith('/live')) return socket.destroy();
     sockets.handleUpgrade(request, socket, head, (client) => {
       screens += 1;
+      hub.sweepProgress();
       client.send(JSON.stringify({ ...hub.snapshot(), ...place(), type: 'snapshot' }));
       const unsubscribe = hub.subscribe((message) => client.send(JSON.stringify(message)));
       client.on('close', () => { screens -= 1; unsubscribe(); });
@@ -350,6 +351,7 @@ export function createOfficeServer(source, { configFile = defaultConfigFile, age
   const sweeper = setInterval(() => {
     hub.sweep();
     hub.sweepHearing();
+    if (screens) hub.sweepProgress();
     for (const body of quietRenders()) { const event = normalizeRenderProgress(body); if (event) hub.forFolder(body.folder).store.emit(event); }
     if (screens) sendPlace();
   }, 5_000);

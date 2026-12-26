@@ -35,6 +35,9 @@ export interface OfficeState {
   stages: StageInfo[];
   jobFinished: boolean;
   stageId: string | null;
+  /** When the stage was entered and when the open card was asked. */
+  stageAt: number;
+  approvalAt: number;
   completedStageIds: string[];
   agents: Record<AgentId, AgentState>;
   approval: Approval | null;
@@ -51,6 +54,8 @@ export function createOfficeState(): OfficeState {
     stages: [],
     jobFinished: false,
     stageId: null,
+    stageAt: 0,
+    approvalAt: 0,
     completedStageIds: [],
     agents: Object.fromEntries(agents.map((agent) => [agent.id, { status: 'idle', runs: [] }])) as unknown as Record<AgentId, AgentState>,
     approval: null,
@@ -80,7 +85,7 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
       return { ...next, jobFinished: true, stageId: null, completedStageIds: [...stageOrder] };
     case 'stage.entered':
       // The job goes on, so a failed render is behind it.
-      return { ...next, render: state.render && ['failed', 'stopped'].includes(state.render.phase) ? null : state.render, stageId: event.stageId, completedStageIds: stageOrder.slice(0, stageOrder.indexOf(event.stageId)) };
+      return { ...next, render: state.render && ['failed', 'stopped'].includes(state.render.phase) ? null : state.render, stageId: event.stageId, stageAt: state.stageId === event.stageId ? state.stageAt : event.at, completedStageIds: stageOrder.slice(0, stageOrder.indexOf(event.stageId)) };
     case 'agent.started':
       return updateAgent(next, event.agentId, (agent) => ({
         status: 'working',
@@ -100,7 +105,7 @@ export function applyEvent(state: OfficeState, event: TimedEvent): OfficeState {
         status: event.reason,
       }));
     case 'approval.requested':
-      return { ...next, approval: event.approval };
+      return { ...next, approval: event.approval, approvalAt: event.at };
     case 'version.restored':
       return next;
     case 'render.progress': {

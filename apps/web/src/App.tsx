@@ -21,7 +21,7 @@ import { VersionsPanel } from './ui/VersionsPanel';
 import { livePromptStore, localPromptStore, type PromptState } from './prompts/promptStore';
 import { Actions, Hint, Notice, Panel, Segmented, Tabbed, Title } from './ui/kit';
 import { DepartmentList, Feed, SimpleOffice, StageStrip } from './ui/Panels';
-import { RenderBar } from './ui/RenderBar';
+import { WorkBar } from './ui/WorkBar';
 import { getLang, setLang, type Lang } from './i18n/lang';
 import { t } from './i18n/strings';
 
@@ -237,7 +237,7 @@ export function App() {
             </>
           )}
         </div>
-        <RenderBar render={office.render} />
+        <WorkBar office={office} progress={live ? liveJob?.info.progress : undefined} chatClosed={live && liveJob?.info.connected === false} />
         {!simple && <StageStrip office={office} />}
       </section>
 

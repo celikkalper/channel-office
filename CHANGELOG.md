@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## 1.23.0
+
+- **The bar above the stages says what is happening right now:** the agent at work and its task, the stage the main chat is in, the render, or the card that waits for you. A finished render no longer stays there when the job has gone on.
+- **Time left for every kind of work:** pictures, clips and recordings are counted as they arrive ("12/40 visuals, about 14 min left"). For other work the office uses how long the same agent or stage took before; without earlier runs it says so instead of guessing.
+
 ## 1.22.0
 
 - **Every picture once:** a picture or clip that is used in two scenes, a clip that starts over and a clip that runs forward and then backwards are now found, with the scene and the second. The final render does not start until they are replaced (a draft still does). `npm run visuals -- "<video folder>"` checks it before any rendering, at no cost.

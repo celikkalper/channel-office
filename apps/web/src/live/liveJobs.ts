@@ -8,9 +8,13 @@ export const generalTab = '-';
 /** The calendar of all channels; a channel folder cannot have this name. */
 export const calendarTab = '~calendar';
 
+/** What the server knows about running work, by agent id or `stage:<id>`. */
+export interface WorkProgress { endsAt?: number; unit?: 'visuals' | 'recordings'; done?: number; total?: number }
+
 export interface JobInfo { id: string; platform: Platform | null; clientName: string | null; folder: string | null; channel: string | null; startedAt: number; connected: boolean;
   /** Nobody in the chat waits for the open card. */ silent?: boolean;
-  /** A decision the chat still has to pick up. */ unheard?: boolean }
+  /** A decision the chat still has to pick up. */ unheard?: boolean;
+  progress?: Record<string, WorkProgress> }
 export interface LiveClient { id: string; platform: Platform | null; name: string }
 export interface LiveJob { info: JobInfo; office: OfficeState }
 export interface ChannelVideo { slug: string; title: string; status: 'idea' | 'production' | 'ready' | 'uploaded' }

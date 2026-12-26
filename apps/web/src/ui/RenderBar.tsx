@@ -47,7 +47,7 @@ export function RenderBar({ render }: { render: RenderState | null }) {
   const unknown = ['waiting', 'bundle', 'finishing'].includes(render.phase);
   const detail = render.message ?? (unknown || render.phase === 'frames' ? render.video : '');
   return (
-    <div className={cn('mt-2.5 rounded-lg border px-2.5 py-2 text-xs', render.phase === 'failed' && 'border-primary')} data-render={render.phase}>
+    <div className={cn('rounded-lg border px-2.5 py-2 text-xs', render.phase === 'failed' && 'border-primary')} data-render={render.phase}>
       <div className="flex items-baseline gap-2.5">
         <strong className="font-semibold">{s.title(render.draft)}</strong>
         {['frames', 'done', 'stopped'].includes(render.phase) && <span>{s.frames(render.percent)}</span>}
