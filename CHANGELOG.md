@@ -5,6 +5,7 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 ## 1.23.1
 
 - The name of a department at the lower or upper edge of the 3D office ("Social media") is no longer cut off, also when the bar above the stages grows.
+- Agents that work at the same time stand side by side in that bar on wide screens, so the office keeps its size.
 
 ## 1.23.0
 

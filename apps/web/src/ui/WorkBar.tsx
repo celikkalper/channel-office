@@ -60,7 +60,7 @@ function Row({ row, now }: { row: WorkRow; now: number }) {
   const { text, percent } = rowTime(row, now);
   const asks = row.kind === 'approval';
   return (
-    <div className={cn('rounded-lg border px-2.5 py-2 text-xs', asks && 'border-primary')} data-work={row.key}>
+    <div className={cn('min-w-0 rounded-lg border px-2.5 py-2 text-xs', asks && 'border-primary')} data-work={row.key}>
       <div className="flex flex-wrap items-baseline gap-x-2.5">
         <strong className={cn('font-semibold', asks && 'text-primary')}>{row.title}</strong>
         <em className="ml-auto text-muted-foreground not-italic">{text}</em>
@@ -88,7 +88,8 @@ export function WorkBar({ office, progress, chatClosed = false }: { office: Offi
   return (
     <div className="mt-2.5 grid gap-1.5" role="group" aria-label={t().work.label}>
       {render && <RenderBar render={office.render} />}
-      {rows.slice(0, shown).map((row) => <Row key={row.key} row={row} now={now} />)}
+      {/* Side by side on wide screens: three rows above each other would leave no room for the office. */}
+      {busy && <div className="grid gap-1.5 lg:auto-cols-fr lg:grid-flow-col">{rows.slice(0, shown).map((row) => <Row key={row.key} row={row} now={now} />)}</div>}
       {rows.length > shown && <small className="px-1 text-xs text-muted-foreground">{t().work.more(rows.length - shown)}</small>}
     </div>
   );
